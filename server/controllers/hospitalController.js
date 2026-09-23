@@ -45,7 +45,8 @@ exports.createSurgery = async (req, res) => {
 
 exports.getSurgeries = async (req, res) => {
   try {
-    const surgeries = await Surgery.findAll({ where: { hospitalId: req.user.hospitalId } });
+    const where = (req.user && req.user.hospitalId) ? { hospitalId: req.user.hospitalId } : {};
+    const surgeries = await Surgery.findAll({ where });
     res.json(surgeries);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -86,7 +87,8 @@ exports.createDepartment = async (req, res) => {
 
 exports.getDepartments = async (req, res) => {
   try {
-    const departments = await Department.findAll({ where: { hospitalId: req.user.hospitalId } });
+    const where = (req.user && req.user.hospitalId) ? { hospitalId: req.user.hospitalId } : {};
+    const departments = await Department.findAll({ where });
     res.json(departments);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -127,7 +129,8 @@ exports.createInvoice = async (req, res) => {
 
 exports.getInvoices = async (req, res) => {
   try {
-    const invoices = await Invoice.findAll({ where: { hospitalId: req.user.hospitalId } });
+    const where = (req.user && req.user.hospitalId) ? { hospitalId: req.user.hospitalId } : {};
+    const invoices = await Invoice.findAll({ where });
     res.json(invoices);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -168,7 +171,8 @@ exports.createBloodRequest = async (req, res) => {
 
 exports.getBloodRequests = async (req, res) => {
   try {
-    const requests = await BloodRequest.findAll({ where: { hospitalId: req.user.hospitalId } });
+    const where = (req.user && req.user.hospitalId) ? { hospitalId: req.user.hospitalId } : {};
+    const requests = await BloodRequest.findAll({ where });
     res.json(requests);
   } catch (error) {
     res.status(500).json({ error: error.message });

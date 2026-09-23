@@ -404,21 +404,21 @@ function AnalyticsPage() {
 const PAGES = { dashboard: DashboardPage, inventory: InventoryPage, donors: DonorsPage, camps: CampsPage, requests: RequestsPage, emergency: EmergencyPage, analytics: AnalyticsPage };
 
 function Logo({ collapsed }) {
-  return (<div className="flex items-center gap-2.5 px-1"><svg width="30" height="30" viewBox="0 0 30 30" className="shrink-0"><circle cx="15" cy="15" r="15" fill="#DC2626" /><path d="M15 8 C11 13 8 16.5 8 19.5 C8 22.5 11 25 15 25 C19 25 22 22.5 22 19.5 C22 16.5 19 13 15 8 Z" fill="#fff" /></svg>{!collapsed && <span className="mv-display font-extrabold text-white text-[15px] tracking-tight">MediVerse <span className="text-red-400">Blood</span></span>}</div>);
+  return (<div className="flex items-center gap-2.5 px-1"><svg width="30" height="30" viewBox="0 0 30 30" className="shrink-0"><circle cx="15" cy="15" r="15" fill="#DC2626" /><path d="M15 8 C11 13 8 16.5 8 19.5 C8 22.5 11 25 15 25 C19 25 22 22.5 22 19.5 C22 16.5 19 13 15 8 Z" fill="#fff" /></svg>{!collapsed && <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">MediVerse <span className="text-rose-600">Blood</span></span>}</div>);
 }
 
 function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapsed }) {
   return (
     <>
-      {mobileOpen && <div className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden" onClick={() => setMobileOpen(false)} />}
-      <aside className={`fixed lg:sticky top-0 h-screen bg-slate-900 z-50 flex flex-col transition-all duration-300 ${collapsed ? "w-20" : "w-72"} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
-        <div className="h-16 flex items-center justify-between px-5 border-b border-white/10 shrink-0"><Logo collapsed={collapsed} /><button className="lg:hidden text-white/60" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
+      {mobileOpen && <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden" onClick={() => setMobileOpen(false)} />}
+      <aside className={`fixed lg:sticky top-0 h-screen mv-sidebar-matching z-50 flex flex-col transition-all duration-300 shadow-sm ${collapsed ? "w-20" : "w-72"} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
+        <div className="h-16 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0"><Logo collapsed={collapsed} /><button className="lg:hidden text-slate-400 hover:text-slate-700" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
         <nav className="flex-1 overflow-y-auto mv-scroll py-4 px-3 space-y-6">
-          {NAV.map((group) => (<div key={group.group}>{!collapsed && <p className="text-[10px] uppercase tracking-wider text-white/30 font-semibold px-3 mb-2">{group.group}</p>}<div className="space-y-1">{group.items.map((item) => { const isActive = active === item.id; return (<button key={item.id} onClick={() => { go(item.id); setMobileOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors relative ${isActive ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5 hover:text-white/90"}`}>{isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-1 bg-red-400 rounded-r-full" />}<item.icon size={17} className="shrink-0" />{!collapsed && <span className="truncate">{item.label}</span>}</button>); })}</div></div>))}
+          {NAV.map((group) => (<div key={group.group}>{!collapsed && <p className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold px-3 mb-2">{group.group}</p>}<div className="space-y-1">{group.items.map((item) => { const isActive = active === item.id; return (<button key={item.id} onClick={() => { go(item.id); setMobileOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${isActive ? "bg-gradient-to-r from-rose-600 to-red-600 text-white font-extrabold shadow-md shadow-rose-500/25" : "text-slate-600 hover:bg-rose-50/70 hover:text-rose-600"}`}><item.icon size={17} className={`shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />{!collapsed && <span className="truncate">{item.label}</span>}</button>); })}</div></div>))}
         </nav>
-        <div className="p-3 border-t border-white/10 shrink-0">
-          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-white/50 hover:bg-white/5 hover:text-white/80 text-xs font-medium">{collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse</>}</button>
-          <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/50 hover:bg-white/5 hover:text-red-300 text-sm"><LogOut size={17} /> {!collapsed && "Sign out"}</button>
+        <div className="p-3 border-t border-slate-200/80 shrink-0 space-y-1">
+          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 text-xs font-semibold cursor-pointer transition-colors">{collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse</>}</button>
+          <button onClick={() => { localStorage.removeItem("mediverse_session"); window.location.href = "/auth.html"; }} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold cursor-pointer transition-colors"><LogOut size={16} /> {!collapsed && "Sign out"}</button>
         </div>
       </aside>
     </>
@@ -429,13 +429,13 @@ function Topbar({ active, setMobileOpen }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const meta = PAGE_TITLES[active];
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/80 backdrop-blur-md border-b border-slate-200/70 flex items-center justify-between px-4 sm:px-6 gap-3">
+    <header className="sticky top-0 z-30 h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 gap-3 shadow-2xs">
       <div className="flex items-center gap-3 min-w-0"><button className="lg:hidden text-slate-500" onClick={() => setMobileOpen(true)}><Menu size={20} /></button><div className="hidden sm:block min-w-0"><p className="text-[11px] text-slate-400 flex items-center gap-1 truncate"><Home size={11} /> Blood Bank <ChevronRight size={11} /> {meta?.group}</p><p className="text-sm font-bold text-slate-800 mv-display truncate">{meta?.label}</p></div></div>
       <div className="hidden md:flex items-center flex-1 max-w-sm relative"><Search size={15} className="absolute left-3 text-slate-400" /><input placeholder="Search donors, requests…" className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100/80 text-sm text-slate-600 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200" /></div>
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <button className="relative h-9 w-9 rounded-xl border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-50"><Bell size={17} /><span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 text-white text-[9px] flex items-center justify-center font-bold">2</span></button>
         <div className="relative"><button onClick={() => setMenuOpen((m) => !m)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-slate-50"><div className="h-8 w-8 rounded-lg bg-gradient-to-br from-red-500 to-orange-400 text-white flex items-center justify-center text-xs font-bold mv-display">BB</div><ChevronDown size={14} className="text-slate-400 hidden sm:block" /></button>
-          {menuOpen && (<div className="absolute right-0 mt-2 w-48 bg-white rounded-xl border border-slate-200 shadow-lg py-1.5 mv-fade-up"><p className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50">bloodbank@mediverse.ai</p><button className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 flex items-center gap-2"><User size={14} /> Profile</button><button className="w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-red-50 flex items-center gap-2"><LogOut size={14} /> Sign out</button></div>)}
+          {menuOpen && (<div className="absolute right-0 mt-2 w-48 bg-white rounded-xl border border-slate-200 shadow-lg py-1.5 mv-fade-up"><p className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50">bloodbank@mediverse.ai</p><button className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 flex items-center gap-2"><User size={14} /> Profile</button><button onClick={() => { localStorage.removeItem("mediverse_session"); window.location.href = "/auth.html"; }} className="w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-red-50 flex items-center gap-2"><LogOut size={14} /> Sign out</button></div>)}
         </div>
       </div>
     </header>
@@ -468,10 +468,13 @@ export default function App() {
 
   const Page = PAGES[active] || DashboardPage;
   return (
-    <div className="mv-root min-h-screen bg-slate-50 flex">
+    <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-hidden">
+      {/* Decorative ambient glowing orbs */}
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-rose-500/10 via-orange-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-cyan-400/8 via-blue-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <style>{FONTS}</style>
       <Sidebar active={active} go={setActive} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} collapsed={collapsed} setCollapsed={setCollapsed} />
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative z-10">
         <Topbar active={active} setMobileOpen={setMobileOpen} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto"><div key={active} className="mv-fade-up"><Page go={setActive} bloodBags={bloodBags} setBloodBags={setBloodBags} bloodRequests={reqs} setBloodRequests={setReqs} showToast={showToast} /></div></main>
       </div>

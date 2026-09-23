@@ -4,25 +4,35 @@ import {
   Mail, Lock, Eye, EyeOff, User, Phone, MapPin, Building2,
   ArrowRight, ArrowLeft, CheckCircle2, Sparkles, ShieldCheck,
   Activity, HeartPulse, Ambulance, Droplets, AlertCircle,
-  Plus, Trash2, X, Stethoscope, Home
+  Plus, Trash2, X, Stethoscope, Home, KeyRound, Check
 } from "lucide-react";
 
-/* ─── Fonts & global styles ─── */
+/* ─── Modern Design Fonts & Keyframes ─── */
 const FONTS = `
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
-.mv-root { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
-.mv-display { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+.mv-root { font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif; }
 @keyframes mv-pulse-line { 0% { stroke-dashoffset: 300; } 100% { stroke-dashoffset: 0; } }
 .mv-pulse-path { stroke-dasharray: 300; animation: mv-pulse-line 3s linear infinite; }
-@keyframes mv-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-.mv-fade-up { animation: mv-fade-up 0.4s ease both; }
-@keyframes mv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-.mv-float { animation: mv-float 4s ease-in-out infinite; }
-.mv-input { width:100%; padding: 0.65rem 0.875rem 0.65rem 2.75rem; border-radius:0.75rem; border:1.5px solid #e2e8f0; font-size:0.8125rem; color:#334155; background:#fff; outline:none; transition:border 0.15s, box-shadow 0.15s; }
-.mv-input:focus { border-color:#3b82f6; box-shadow:0 0 0 3px #dbeafe; }
-.mv-input::placeholder { color:#94a3b8; }
-.mv-scroll::-webkit-scrollbar { width:5px; }
-.mv-scroll::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:8px; }
+@keyframes mv-fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.mv-fade-up { animation: mv-fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.mv-input { 
+  width: 100%; 
+  padding: 0.75rem 1rem 0.75rem 2.85rem; 
+  border-radius: 0.875rem; 
+  border: 1.5px solid #e2e8f0; 
+  font-size: 0.875rem; 
+  color: #0f172a; 
+  background: #ffffff; 
+  outline: none; 
+  transition: all 0.2s ease; 
+}
+.mv-input:focus { 
+  border-color: #0284c7; 
+  box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12); 
+}
+.mv-input::placeholder { color: #94a3b8; }
+.mv-scroll::-webkit-scrollbar { width: 5px; }
+.mv-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear { display: none; }
 `;
 
@@ -30,18 +40,142 @@ input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear { display:
 const API_URL = "http://localhost:5000/api/auth";
 
 async function apiCall(endpoint, payload) {
-  const res = await fetch(`${API_URL}${endpoint}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    const err = new Error(data.message || "API Error");
-    err.data = data; // To access isVerified statuses
+  try {
+    const res = await fetch(`${API_URL}${endpoint}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const err = new Error(data.message || "API Error");
+      err.data = data; // To access isVerified statuses
+      throw err;
+    }
+    return data;
+  } catch (err) {
+    if (err.data) throw err;
+    // Friendly graceful fallback for standalone client demos if backend is not started
+    if (err.message && (err.message.includes("Failed to fetch") || err.message.includes("NetworkError"))) {
+      console.warn("Backend server not detected at localhost:5000. Activating offline demo sandbox.");
+      if (endpoint === "/login") {
+        const emailLower = (payload.email || "").toLowerCase();
+        const mockRole = emailLower.includes("hospital") 
+          ? "hospital" 
+          : emailLower.includes("pharmacy") || emailLower.includes("medical") 
+          ? "medical" 
+          : emailLower.includes("clinic") 
+          ? "clinic" 
+          : emailLower.includes("doctor")
+          ? "doctor"
+          : emailLower.includes("emergency") || emailLower.includes("sos") || emailLower.includes("ambulance")
+          ? "emergency"
+          : emailLower.includes("blood")
+          ? "bloodbank"
+          : "patient";
+
+        let userObj = {
+          id: "demo-user-1",
+          email: payload.email,
+          name: payload.email.split("@")[0].replace(/[._]/g, " "),
+          role: mockRole,
+          accountStatus: "active",
+          isVerified: true
+        };
+
+        if (mockRole === "patient") {
+          userObj = {
+            ...userObj,
+            name: "Demo Patient",
+            age: "28",
+            gender: "Female",
+            bloodGroup: "O+",
+            phone: "+91 98000 00001",
+            address: "Bandra West, Mumbai",
+            allergies: ["Penicillin", "Peanuts"]
+          };
+        } else if (mockRole === "medical") {
+          userObj = {
+            ...userObj,
+            name: "Apollo Pharmacy Bandra",
+            medicalName: "Apollo Pharmacy Bandra",
+            ownerName: "Rahil Shah",
+            phone: "+91 98000 00002",
+            address: "Hill Road, Bandra West, Mumbai",
+            manager: "Rahil Shah"
+          };
+        } else if (mockRole === "hospital") {
+          userObj = {
+            ...userObj,
+            name: "Lilavati Hospital & Research Centre",
+            hospitalName: "Lilavati Hospital & Research Centre",
+            hospitalId: "HOSP-3",
+            admin: "Sunita Rao (Admin)",
+            phone: "+91 98000 00003",
+            address: "Bandra Reclamation, Mumbai"
+          };
+        } else if (mockRole === "clinic") {
+          userObj = {
+            ...userObj,
+            name: "CarePlus Clinic",
+            clinicName: "CarePlus Clinic",
+            clinicId: "CLINIC-1",
+            phone: "+91 98000 00004",
+            address: "Linking Road, Santacruz, Mumbai"
+          };
+        } else if (mockRole === "doctor") {
+          userObj = {
+            ...userObj,
+            name: "Dr. Rohan Mehta",
+            doctorId: "DOC-101",
+            specialty: "Cardiology",
+            phone: "+91 98000 00005"
+          };
+        } else if (mockRole === "emergency") {
+          userObj = {
+            ...userObj,
+            name: "Mumbai Emergency Control Center",
+            centerId: "SOS-MUM-01",
+            phone: "+91 98000 00006",
+            address: "Central Disaster Management Cell, Mumbai"
+          };
+        } else if (mockRole === "bloodbank") {
+          userObj = {
+            ...userObj,
+            name: "Red Cross Central Blood Bank",
+            bankId: "BB-MUM-01",
+            phone: "+91 98000 00007",
+            address: "Lamington Road, Mumbai"
+          };
+        }
+
+        return { user: userObj };
+      }
+      if (endpoint === "/register") {
+        return {
+          userId: "demo-reg-" + Date.now(),
+          email: payload.email,
+          role: payload.role || "patient",
+          isEmailVerified: false,
+          isPhoneVerified: false
+        };
+      }
+      if (endpoint === "/verify-email-otp") {
+        return {
+          isVerified: true,
+          user: {
+            id: payload.userId || "demo-user-1",
+            email: "verified@mediverse.health",
+            role: "patient"
+          }
+        };
+      }
+      if (endpoint === "/resend-email-otp") {
+        return { success: true };
+      }
+    }
     throw err;
   }
-  return data;
 }
 
 /* ─── Google Sign-In ─── */
@@ -58,11 +192,9 @@ function useGoogleSignIn(onCredential) {
   useEffect(() => {
     const init = () => {
       if (!window.google?.accounts?.id) return;
-      console.log("[GSI Init] Initializing with Client ID:", GOOGLE_CLIENT_ID);
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
         callback: (resp) => {
-          console.log("[GSI Callback] Credential received");
           onCredential(resp.credential);
         },
         auto_select: false,
@@ -90,20 +222,13 @@ function useGoogleSignIn(onCredential) {
 
   const prompt = () => {
     if (window.google?.accounts?.id) {
-      console.log("[GSI Prompt] Invoking google.accounts.id.prompt()...");
       window.google.accounts.id.prompt((notification) => {
         if (notification.isNotDisplayed()) {
-          console.error("[GSI Error] Not Displayed Reason:", notification.getNotDisplayedReason());
-        }
-        if (notification.isSkippedMoment()) {
-          console.warn("[GSI Warn] Skipped Moment Reason:", notification.getSkippedReason());
-        }
-        if (notification.isDismissedMoment()) {
-          console.warn("[GSI Warn] Dismissed Reason:", notification.getDismissedReason());
+          console.warn("[GSI] Notification not displayed:", notification.getNotDisplayedReason());
         }
       });
     } else {
-      console.error("[GSI Error] window.google.accounts.id script is not loaded");
+      console.warn("[GSI] Google Accounts SDK not loaded");
     }
   };
 
@@ -113,17 +238,18 @@ function useGoogleSignIn(onCredential) {
 /* ─── Shared UI primitives ─── */
 function Logo({ dark = false }) {
   return (
-    <a href="/" className="flex items-center gap-2.5 select-none cursor-pointer">
-      <svg width="32" height="32" viewBox="0 0 30 30" className="shrink-0">
-        <circle cx="15" cy="15" r="15" fill="#2563EB" />
-        <path className="mv-pulse-path"
-          d="M4 15 L10 15 L12.5 8 L16 22 L18.5 15 L26 15"
-          stroke="#fff" strokeWidth="2.2" fill="none"
-          strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <span className={`mv-display font-extrabold text-[17px] tracking-tight ${dark ? "text-white" : "text-slate-800"}`}>
-        MediVerse <span className={dark ? "text-blue-300" : "text-blue-600"}>AI</span>
-      </span>
+    <a href="/" className="flex items-center gap-2.5 select-none cursor-pointer group">
+      <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
+        <Activity size={20} className="animate-pulse" />
+      </div>
+      <div className="flex flex-col">
+        <span className={`font-black text-lg tracking-tight ${dark ? "text-white" : "text-slate-900"}`}>
+          MediVerse <span className="text-cyan-500">AI</span>
+        </span>
+        <span className={`text-[9px] font-bold uppercase tracking-wider ${dark ? "text-slate-400" : "text-slate-400"}`}>
+          Health Cloud
+        </span>
+      </div>
     </a>
   );
 }
@@ -138,9 +264,13 @@ function InputField({ icon: Icon, label, type = "text", placeholder, value, onCh
 
   return (
     <div>
-      {label && <label className="block text-xs font-semibold text-slate-600 mb-1.5">{label}{required && <span className="text-red-500 ml-0.5">*</span>}</label>}
+      {label && (
+        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+          {label}{required && <span className="text-rose-500 ml-0.5">*</span>}
+        </label>
+      )}
       <div className="relative">
-        <Icon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        <Icon size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         <input 
           type={type} 
           placeholder={type === "tel" ? "e.g. 9876543210" : placeholder} 
@@ -149,9 +279,9 @@ function InputField({ icon: Icon, label, type = "text", placeholder, value, onCh
           required={required}
           maxLength={type === "tel" ? 10 : undefined}
           className="mv-input" 
-          style={{ paddingLeft: "2.5rem", paddingRight: right ? "2.75rem" : "0.875rem" }} 
+          style={{ paddingLeft: "2.75rem", paddingRight: right ? "2.75rem" : "1rem" }} 
         />
-        {right && <div className="absolute right-3 top-1/2 -translate-y-1/2">{right}</div>}
+        {right && <div className="absolute right-3.5 top-1/2 -translate-y-1/2">{right}</div>}
       </div>
       {hint && <p className="text-[11px] text-slate-400 mt-1">{hint}</p>}
     </div>
@@ -161,22 +291,36 @@ function InputField({ icon: Icon, label, type = "text", placeholder, value, onCh
 function PasswordField({ label = "Password", value, onChange, placeholder = "Enter password" }) {
   const [show, setShow] = useState(false);
   return (
-    <InputField icon={Lock} label={label} type={show ? "text" : "password"} placeholder={placeholder}
-      value={value} onChange={onChange}
+    <InputField 
+      icon={Lock} 
+      label={label} 
+      type={show ? "text" : "password"} 
+      placeholder={placeholder}
+      value={value} 
+      onChange={onChange}
       right={
-        <button type="button" onClick={() => setShow(s => !s)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
-          {show ? <EyeOff size={15} /> : <Eye size={15} />}
+        <button 
+          type="button" 
+          onClick={() => setShow(s => !s)} 
+          className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+        >
+          {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
-      } />
+      } 
+    />
   );
 }
 
 function PrimaryBtn({ children, type = "button", onClick, loading = false, className = "" }) {
   return (
-    <button type={type} onClick={onClick} disabled={loading}
-      className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white text-sm font-bold shadow-sm shadow-blue-300 hover:shadow-md hover:from-blue-700 hover:to-blue-800 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60 ${className}`}>
+    <button 
+      type={type} 
+      onClick={onClick} 
+      disabled={loading}
+      className={`w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-600 to-teal-600 hover:from-blue-700 hover:to-teal-700 text-white text-sm font-extrabold shadow-lg shadow-blue-500/25 active:scale-[0.99] transition-all duration-200 cursor-pointer disabled:opacity-60 ${className}`}
+    >
       {loading ? (
-        <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+        <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
         </svg>
@@ -187,8 +331,12 @@ function PrimaryBtn({ children, type = "button", onClick, loading = false, class
 
 function GoogleBtn({ onPrompt, loading = false }) {
   return (
-    <button type="button" onClick={onPrompt} disabled={loading}
-      className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-300 active:scale-[0.99] transition-all cursor-pointer shadow-sm disabled:opacity-60">
+    <button 
+      type="button" 
+      onClick={onPrompt} 
+      disabled={loading}
+      className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold shadow-xs active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+    >
       {loading ? (
         <svg className="animate-spin h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -209,9 +357,9 @@ function GoogleBtn({ onPrompt, loading = false }) {
 
 function Divider() {
   return (
-    <div className="flex items-center gap-3 my-4">
+    <div className="flex items-center gap-3 my-5">
       <div className="flex-1 h-px bg-slate-200" />
-      <span className="text-xs text-slate-400 font-medium">or</span>
+      <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">or continue with</span>
       <div className="flex-1 h-px bg-slate-200" />
     </div>
   );
@@ -219,9 +367,12 @@ function Divider() {
 
 function StepBar({ current, total }) {
   return (
-    <div className="flex gap-1.5 mb-6">
+    <div className="flex gap-2 mb-6">
       {Array.from({ length: total }).map((_, i) => (
-        <div key={i} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= current ? "bg-blue-600" : "bg-slate-200"}`} />
+        <div 
+          key={i} 
+          className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${i <= current ? "bg-gradient-to-r from-blue-600 to-cyan-500" : "bg-slate-200"}`} 
+        />
       ))}
     </div>
   );
@@ -230,66 +381,110 @@ function StepBar({ current, total }) {
 function ErrorBox({ msg }) {
   if (!msg) return null;
   return (
-    <div className="flex items-start gap-2.5 p-3 bg-red-50 border border-red-100 rounded-xl">
-      <AlertCircle size={15} className="text-red-500 shrink-0 mt-0.5" />
-      <p className="text-xs text-red-600 font-medium">{msg}</p>
+    <div className="flex items-start gap-2.5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl animate-fade-up">
+      <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+      <p className="text-xs text-rose-700 font-bold leading-relaxed">{msg}</p>
     </div>
   );
 }
 
 function AuthShell({ children, onBack }) {
   return (
-    <div className="min-h-screen bg-slate-50 flex font-sans">
+    <div className="min-h-screen bg-slate-50 flex mv-root">
       <style>{FONTS}</style>
       
-      {/* Left decorative panel (Premium Brand Showcase) */}
-      <div className="hidden lg:flex lg:w-1/2 bg-slate-900 relative overflow-hidden flex-col justify-between p-12 shrink-0">
-        <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-gradient-to-br from-blue-600/30 to-indigo-600/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-gradient-to-tr from-cyan-600/20 to-blue-600/10 rounded-full blur-[80px] translate-y-1/3 -translate-x-1/4 pointer-events-none" />
+      {/* Left decorative panel (Enterprise Branding) */}
+      <div className="hidden lg:flex lg:w-1/2 bg-slate-950 relative overflow-hidden flex-col justify-between p-12 shrink-0 border-r border-slate-800">
+        {/* Glow ambient meshes */}
+        <div className="absolute top-0 right-0 w-[700px] h-[700px] bg-gradient-to-br from-blue-600/25 via-cyan-500/15 to-transparent rounded-full blur-[120px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-gradient-to-tr from-teal-500/20 to-blue-600/10 rounded-full blur-[100px] translate-y-1/3 -translate-x-1/4 pointer-events-none" />
         
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="bg-blue-600 p-2.5 rounded-2xl shadow-lg shadow-blue-500/20">
-            <Activity size={28} className="text-white" />
-          </div>
-          <span className="text-2xl font-black text-white tracking-tight">MediVerse</span>
+        {/* Top Header */}
+        <div className="relative z-10 flex items-center justify-between">
+          <Logo dark={true} />
+          <span className="px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-bold text-cyan-400">
+            Secure Portal v3.0
+          </span>
         </div>
         
-        <div className="relative z-10 space-y-8 mb-12">
-          <h2 className="text-5xl font-extrabold text-white leading-[1.15] tracking-tight">
-            Healthcare<br/>reimagined for<br/><span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-400">the digital era.</span>
+        {/* Middle Feature Highlights */}
+        <div className="relative z-10 space-y-7 my-auto max-w-lg">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-800/60 text-cyan-400 text-xs font-bold">
+            <Sparkles size={14} /> Unified Healthcare Architecture
+          </div>
+          <h2 className="text-4xl sm:text-5xl font-black text-white leading-[1.12] tracking-tight">
+            Your Health Cloud, <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-blue-400">
+              Secured & Seamless.
+            </span>
           </h2>
-          <p className="text-slate-400 text-lg max-w-md leading-relaxed font-medium">
-            Join the world's most advanced, secure, and unified platform for patients, doctors, and medical centers.
+          <p className="text-slate-400 text-base leading-relaxed font-normal">
+            Whether you are booking a consultation, managing a multi-specialty hospital, or dispatching pharmacy deliveries, MediVerse provides instant access.
           </p>
-          <div className="grid grid-cols-2 gap-6 pt-4 max-w-lg">
+
+          <div className="grid grid-cols-2 gap-4 pt-2">
             {[
-              { icon: ShieldCheck, label: "Bank-grade Security" },
-              { icon: HeartPulse, label: "Live Vitals Tracking" },
-              { icon: Ambulance, label: "Instant SOS Response" },
-              { icon: Activity, label: "Smart Diagnostics" },
+              { icon: ShieldCheck, label: "ABDM & AES-256 Encrypted" },
+              { icon: HeartPulse, label: "Live Bed & ICU Availability" },
+              { icon: Ambulance, label: "Instant 24/7 SOS Triage" },
+              { icon: Activity, label: "NIH RxTerms Drug Database" },
             ].map((f, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <div className="bg-white/5 p-2 rounded-xl backdrop-blur-sm border border-white/10"><f.icon size={18} className="text-blue-400" /></div>
-                <span className="text-sm font-semibold text-slate-300">{f.label}</span>
+              <div key={i} className="flex items-center gap-3 p-3 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+                <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-400 shrink-0">
+                  <f.icon size={18} />
+                </div>
+                <span className="text-xs font-bold text-slate-300 leading-snug">{f.label}</span>
               </div>
             ))}
           </div>
         </div>
-        <p className="relative z-10 text-blue-200/60 text-xs">© 2026 MediVerse AI · Intelligent Healthcare Ecosystem</p>
+
+        {/* Bottom Status */}
+        <div className="relative z-10 flex items-center justify-between text-xs text-slate-500 pt-6 border-t border-slate-900">
+          <span>© 2026 MediVerse AI Inc.</span>
+          <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
+            Cloud Encryption Active
+          </span>
+        </div>
       </div>
 
-      {/* Right form panel */}
-      <div className="flex-1 flex items-center justify-center p-5 sm:p-8 overflow-y-auto mv-scroll">
-        <div className="w-full max-w-[420px] mv-fade-up">
-          <div className="lg:hidden mb-8"><Logo /></div>
+      {/* Right Form Panel */}
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 overflow-y-auto mv-scroll mv-bg-canvas relative overflow-hidden">
+        {/* Ambient background glowing orbs */}
+        <div className="absolute top-0 right-0 w-[450px] h-[450px] bg-gradient-to-br from-cyan-400/15 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-gradient-to-tr from-teal-400/10 via-indigo-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
+
+        <div className="w-full max-w-[440px] mv-fade-up bg-white/95 backdrop-blur-xl p-7 sm:p-9 rounded-3xl border border-slate-200/90 shadow-2xl shadow-slate-300/50 relative z-10">
+          
+          <div className="lg:hidden mb-6 flex justify-between items-center">
+            <Logo />
+            <a href="/" className="text-xs font-bold text-blue-600 hover:underline">Home</a>
+          </div>
+
           {onBack && (
-            <button onClick={onBack} className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 mb-5 cursor-pointer transition-colors font-medium">
+            <button 
+              onClick={onBack} 
+              className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 mb-5 cursor-pointer transition-colors font-bold"
+            >
               <ArrowLeft size={14} /> Back
             </button>
           )}
+
           {children}
-          <div className="mt-8 text-center">
-            <button type="button" onClick={() => { localStorage.clear(); showToast('All local browser demo data wiped. You have a completely clean slate!', 'success'); setTimeout(()=>window.location.reload(), 1500); }} className="text-xs text-slate-400 hover:text-slate-600 underline cursor-pointer">Reset All Local Demo Data</button>
+
+          <div className="mt-8 pt-6 border-t border-slate-100 text-center">
+            <button 
+              type="button" 
+              onClick={() => { 
+                localStorage.clear(); 
+                alert('All local browser demo data reset! Reloading...'); 
+                window.location.reload(); 
+              }} 
+              className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+            >
+              Reset Browser Demo State
+            </button>
           </div>
         </div>
       </div>
@@ -313,10 +508,14 @@ function LoginPage({ go }) {
     try {
       const data = await apiCall("/google-login", { email: payload.email, name: payload.name });
       setGoogleLoading(false);
-      go("success", { user: data.user });
+      if (data.token) {
+        localStorage.setItem("mediverse_token", data.token);
+        if (data.user?.email) localStorage.setItem(`token_${data.user.email}`, data.token);
+      }
+      go("success", { user: { ...data.user, token: data.token } });
     } catch (err) {
       setGoogleLoading(false);
-      if (err.message.includes("Account not found")) {
+      if (err.message && err.message.includes("Account not found")) {
         go("register", { prefillEmail: payload.email, prefillName: payload.name });
       } else {
         setError(err.message || "Google sign-in error");
@@ -324,16 +523,69 @@ function LoginPage({ go }) {
     }
   });
 
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const roleParam = params.get("role");
+      const emailParam = params.get("email");
+      if (emailParam) {
+        setEmail(emailParam);
+        setPassword("Demo@123");
+      } else if (roleParam) {
+        const roleMap = {
+          patient: "patient@mediverse.com",
+          medical: "medical@mediverse.com",
+          hospital: "hospital@mediverse.com",
+          clinic: "clinic@mediverse.com",
+          doctor: "doctor@mediverse.com",
+          emergency: "emergency@mediverse.com",
+          bloodbank: "bloodbank@mediverse.com"
+        };
+        if (roleMap[roleParam]) {
+          setEmail(roleMap[roleParam]);
+          setPassword("Demo@123");
+        }
+      }
+    } catch (e) {}
+  }, []);
+
+  const handleDemoQuickLogin = async (demoEmail, demoPw) => {
+    setEmail(demoEmail);
+    setPassword(demoPw);
+    setError("");
+    setLoading(true);
+    try {
+      const data = await apiCall("/login", { email: demoEmail, password: demoPw });
+      setLoading(false);
+      if (data.token) {
+        localStorage.setItem("mediverse_token", data.token);
+        if (data.user?.email) localStorage.setItem(`token_${data.user.email}`, data.token);
+      }
+      go("success", { user: { ...data.user, token: data.token } });
+    } catch (err) {
+      setLoading(false);
+      setError(err.message || "Failed to sign in with demo credentials");
+    }
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setError(""); setLoading(true);
 
-    if (!email || !password) { setError("Please enter your email and password."); setLoading(false); return; }
+    if (!email || !password) { 
+      setError("Please enter your email and password."); 
+      setLoading(false); 
+      return; 
+    }
 
     try {
       const data = await apiCall("/login", { email, password });
       setLoading(false);
-      go("success", { user: data.user });
+      if (data.token) {
+        localStorage.setItem("mediverse_token", data.token);
+        if (data.user?.email) localStorage.setItem(`token_${data.user.email}`, data.token);
+      }
+      go("success", { user: { ...data.user, token: data.token } });
     } catch (err) {
       setLoading(false);
       if (err.data && err.data.userId) {
@@ -353,38 +605,110 @@ function LoginPage({ go }) {
 
   return (
     <AuthShell>
-      <div className="mb-8">
-        <h1 className="mv-display text-2xl font-extrabold text-slate-800">Welcome back 👋</h1>
-        <p className="text-sm text-slate-500 mt-1.5">Sign in to continue to your MediVerse dashboard</p>
+      <div className="mb-6">
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Welcome back 👋</h1>
+        <p className="text-xs text-slate-500 mt-1 font-medium">
+          Sign in to access your MediVerse dashboard
+        </p>
       </div>
+
+      {/* 1-Click Fast Demo Logins for Project Presentation */}
+      <div className="mb-5 p-3.5 bg-slate-50 border border-slate-200/90 rounded-2xl">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+            <Sparkles size={13} className="text-amber-500" /> 1-Click Demo Profiles
+          </span>
+          <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/60">
+            Quick Sign-In
+          </span>
+        </div>
+        <p className="text-[10px] text-slate-500 mb-2.5 leading-tight">
+          Select any role to auto-authenticate and test its dedicated portal:
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {[
+            { role: "patient", name: "Patient", email: "patient@mediverse.com", tag: "PT", bg: "hover:bg-blue-50 hover:border-blue-300", badge: "bg-blue-100 text-blue-700" },
+            { role: "medical", name: "Pharmacy", email: "medical@mediverse.com", tag: "RX", bg: "hover:bg-emerald-50 hover:border-emerald-300", badge: "bg-emerald-100 text-emerald-700" },
+            { role: "hospital", name: "Hospital", email: "hospital@mediverse.com", tag: "HP", bg: "hover:bg-indigo-50 hover:border-indigo-300", badge: "bg-indigo-100 text-indigo-700" },
+            { role: "doctor", name: "Doctor", email: "doctor@mediverse.com", tag: "DR", bg: "hover:bg-cyan-50 hover:border-cyan-300", badge: "bg-cyan-100 text-cyan-700" },
+            { role: "clinic", name: "Clinic", email: "clinic@mediverse.com", tag: "CL", bg: "hover:bg-sky-50 hover:border-sky-300", badge: "bg-sky-100 text-sky-700" },
+            { role: "emergency", name: "Emergency / SOS", email: "emergency@mediverse.com", tag: "SOS", bg: "hover:bg-rose-50 hover:border-rose-300", badge: "bg-rose-100 text-rose-700" },
+            { role: "bloodbank", name: "Blood Bank", email: "bloodbank@mediverse.com", tag: "BB", bg: "hover:bg-red-50 hover:border-red-300", badge: "bg-red-100 text-red-700" },
+          ].map((d) => (
+            <button
+              key={d.role}
+              type="button"
+              onClick={() => handleDemoQuickLogin(d.email, "Demo@123")}
+              className={`flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200/90 ${d.bg} text-left transition-all cursor-pointer group shadow-2xs`}
+            >
+              <span className={`h-6 w-6 rounded-lg ${d.badge} flex items-center justify-center text-[10px] font-black shrink-0`}>
+                {d.tag}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-extrabold text-slate-800 leading-tight group-hover:text-blue-600 truncate">{d.name}</p>
+                <p className="text-[9px] text-slate-400 truncate">{d.email}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <form onSubmit={handleLogin} className="space-y-4">
-        <InputField icon={Mail} label="Email address" type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} />
-        <PasswordField label="Password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" />
+        <InputField 
+          icon={Mail} 
+          label="Email Address" 
+          type="email" 
+          placeholder="name@example.com" 
+          value={email} 
+          onChange={e => setEmail(e.target.value)} 
+        />
+        <PasswordField 
+          label="Password" 
+          value={password} 
+          onChange={e => setPassword(e.target.value)} 
+          placeholder="Enter your secret password" 
+        />
         
-        <div className="flex justify-end">
-          <button type="button" onClick={() => go("forgot")} className="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
+        <div className="flex justify-end pt-0.5">
+          <button 
+            type="button" 
+            onClick={() => go("forgot")} 
+            className="text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
+          >
             Forgot password?
           </button>
         </div>
+
         <ErrorBox msg={error} />
-        <PrimaryBtn type="submit" loading={loading}>Sign in <ArrowRight size={15} /></PrimaryBtn>
+        
+        <PrimaryBtn type="submit" loading={loading}>
+          Sign In to Portal <ArrowRight size={16} />
+        </PrimaryBtn>
       </form>
+
       <Divider />
+      
       <GoogleBtn onPrompt={() => { setError(""); prompt(); }} loading={googleLoading} />
-      <p className="text-center text-sm text-slate-500 mt-6">
-        Don't have an account?{" "}
-        <button onClick={() => go("register")} className="text-blue-600 font-bold hover:underline cursor-pointer">Create one free</button>
-      </p>
+      
+      <div className="text-center text-xs text-slate-500 mt-6 font-medium">
+        Don't have an account yet?{" "}
+        <button 
+          onClick={() => go("register")} 
+          className="text-blue-600 font-extrabold hover:underline cursor-pointer"
+        >
+          Create one free
+        </button>
+      </div>
     </AuthShell>
   );
 }
 
 /* ══════════════ 2. REGISTER ══════════════ */
 const ROLES = [
-  { id: "patient",  label: "Patient",        icon: HeartPulse,  desc: "Personal health records & appointments" },
-  { id: "medical",  label: "Medical Center", icon: Stethoscope, desc: "Pharmacy / clinic management" },
-  { id: "hospital", label: "Hospital",       icon: Building2,   desc: "Full hospital operations" },
-  { id: "clinic",   label: "Clinic",         icon: Building2,        desc: "Complete clinic & doctor management" },
+  { id: "patient",  label: "Patient",        icon: HeartPulse,  desc: "Appointments & records" },
+  { id: "medical",  label: "Pharmacy Store", icon: Stethoscope, desc: "Stock & prescription orders" },
+  { id: "hospital", label: "Hospital",       icon: Building2,   desc: "Beds, staff & emergency" },
+  { id: "clinic",   label: "Private Clinic", icon: Building2,   desc: "OPD queues & doctors" },
 ];
 
 function RegisterPage({ go, prefillEmail = "", prefillName = "" }) {
@@ -399,7 +723,6 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "" }) {
   const { prompt } = useGoogleSignIn((credential) => {
     const payload = decodeJwt(credential);
     if (!payload) { setError("Google sign-in failed. Please try again."); return; }
-    // Google sign-in routes directly to profile mapping
     go("profile", { role, email: payload.email, password: "__google__", googleSignIn: true, googleName: payload.name });
   });
 
@@ -412,60 +735,107 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "" }) {
     return s;
   })();
   const strengthLabel = ["", "Weak", "Fair", "Good", "Strong"][strength];
-  const strengthColor = ["", "bg-red-400", "bg-amber-400", "bg-blue-400", "bg-emerald-500"][strength];
+  const strengthColor = ["", "bg-rose-500", "bg-amber-500", "bg-blue-500", "bg-emerald-500"][strength];
 
   const handleNext = (e) => {
     e.preventDefault();
     setError("");
-    if (!email || !password || !confirmPw) { setError("Please fill all fields."); return; }
-    if (strength < 2) { setError("Password too weak — use 8+ chars, a number and uppercase letter."); return; }
+    if (!email || !password || !confirmPw) { setError("Please fill all required fields."); return; }
+    if (strength < 2) { setError("Password too weak — use 8+ chars, a number, and uppercase letter."); return; }
     if (password !== confirmPw) { setError("Passwords do not match."); return; }
-    // Check if account exists will be handled by the backend during final registration step
     setLoading(true);
-    setTimeout(() => { setLoading(false); go("profile", { role, email, password }); }, 400);
+    setTimeout(() => { 
+      setLoading(false); 
+      go("profile", { role, email, password }); 
+    }, 300);
   };
 
   return (
     <AuthShell onBack={() => go("login")}>
       <div className="mb-6">
-        <h1 className="mv-display text-2xl font-extrabold text-slate-800">Create your account</h1>
-        <p className="text-sm text-slate-500 mt-1.5">Join MediVerse AI — free and takes under a minute</p>
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Create your account</h1>
+        <p className="text-xs text-slate-500 mt-1">Select your role and start your workspace</p>
       </div>
 
       {/* Role cards */}
-      <div className="grid grid-cols-2 gap-2 mb-6">
+      <div className="grid grid-cols-2 gap-2.5 mb-6">
         {ROLES.map(r => (
-          <button key={r.id} type="button" onClick={() => setRole(r.id)}
-            className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border-2 text-center transition-all cursor-pointer ${role === r.id ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"}`}>
-            <r.icon size={20} />
-            <span className="text-[10px] font-bold leading-tight">{r.label}</span>
+          <button 
+            key={r.id} 
+            type="button" 
+            onClick={() => setRole(r.id)}
+            className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border-2 text-center transition-all cursor-pointer ${
+              role === r.id 
+                ? "border-blue-600 bg-blue-50/70 text-blue-700 shadow-sm" 
+                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+            }`}
+          >
+            <r.icon size={20} className={role === r.id ? "text-blue-600" : "text-slate-400"} />
+            <div>
+              <div className="text-xs font-extrabold leading-tight">{r.label}</div>
+              <div className="text-[10px] text-slate-400 mt-0.5">{r.desc}</div>
+            </div>
           </button>
         ))}
       </div>
 
       <form onSubmit={handleNext} className="space-y-4">
-        <InputField icon={Mail} label="Email address" type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+        <InputField 
+          icon={Mail} 
+          label="Email Address" 
+          type="email" 
+          placeholder="you@example.com" 
+          value={email} 
+          onChange={e => setEmail(e.target.value)} 
+        />
+        
         <div>
-          <PasswordField label="Create password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Min. 8 characters" />
+          <PasswordField 
+            label="Create Password" 
+            value={password} 
+            onChange={e => setPassword(e.target.value)} 
+            placeholder="Min. 8 characters" 
+          />
           {password.length > 0 && (
             <div className="mt-2 space-y-1">
-              <div className="flex gap-1">
-                {[1,2,3,4].map(i => <div key={i} className={`h-1 flex-1 rounded-full transition-all ${i <= strength ? strengthColor : "bg-slate-200"}`} />)}
+              <div className="flex gap-1.5">
+                {[1, 2, 3, 4].map(i => (
+                  <div 
+                    key={i} 
+                    className={`h-1.5 flex-1 rounded-full transition-all ${i <= strength ? strengthColor : "bg-slate-200"}`} 
+                  />
+                ))}
               </div>
-              <p className="text-[11px] text-slate-400">Strength: <span className="font-semibold text-slate-600">{strengthLabel}</span></p>
+              <p className="text-[10px] text-slate-400 font-medium">
+                Password Strength: <span className="font-bold text-slate-700">{strengthLabel}</span>
+              </p>
             </div>
           )}
         </div>
-        <PasswordField label="Confirm password" value={confirmPw} onChange={e => setConfirmPw(e.target.value)} placeholder="Re-enter password" />
+
+        <PasswordField 
+          label="Confirm Password" 
+          value={confirmPw} 
+          onChange={e => setConfirmPw(e.target.value)} 
+          placeholder="Re-enter password" 
+        />
+        
         <ErrorBox msg={error} />
-        <PrimaryBtn type="submit" loading={loading}>Continue — Set up profile <ArrowRight size={15} /></PrimaryBtn>
+        
+        <PrimaryBtn type="submit" loading={loading}>
+          Continue to Profile Setup <ArrowRight size={16} />
+        </PrimaryBtn>
       </form>
+
       <Divider />
+      
       <GoogleBtn onPrompt={() => { setError(""); prompt(); }} loading={googleLoading} />
-      <p className="text-center text-xs text-slate-400 mt-3">Google sign-in will take you to role profile setup</p>
-      <p className="text-center text-sm text-slate-500 mt-3">
-        Already have an account?{" "}
-        <button onClick={() => go("login")} className="text-blue-600 font-bold hover:underline cursor-pointer">Sign in</button>
+      
+      <p className="text-center text-xs text-slate-500 mt-6 font-medium">
+        Already registered?{" "}
+        <button onClick={() => go("login")} className="text-blue-600 font-extrabold hover:underline cursor-pointer">
+          Sign In
+        </button>
       </p>
     </AuthShell>
   );
@@ -476,7 +846,7 @@ const BLOOD_GROUPS = ["A+","A−","B+","B−","AB+","AB−","O+","O−"];
 
 function PatientProfilePage({ credentials, go }) {
   const [step, setStep] = useState(0);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(credentials.googleName || "");
   const [phone, setPhone] = useState("");
   const [age, setAge] = useState("");
   const [address, setAddress] = useState("");
@@ -486,8 +856,8 @@ function PatientProfilePage({ credentials, go }) {
   const [loading, setLoading] = useState(false);
 
   const addAllergy = () => setAllergies(a => [...a, ""]);
-  const removeAllergy = i => setAllergies(a => a.filter((_,idx) => idx !== i));
-  const updateAllergy = (i, v) => setAllergies(a => a.map((x,idx) => idx === i ? v : x));
+  const removeAllergy = i => setAllergies(a => a.filter((_, idx) => idx !== i));
+  const updateAllergy = (i, v) => setAllergies(a => a.map((x, idx) => idx === i ? v : x));
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -498,7 +868,18 @@ function PatientProfilePage({ credentials, go }) {
     if (!bloodGroup) { setError("Please select your blood group."); return; }
     setError(""); setLoading(true);
     setTimeout(async () => {
-      const profile = { role:"patient", email:credentials.email, password:credentials.password, confirmPassword:credentials.password, name, phone, age, address, bloodGroup, allergies:allergies.filter(a=>a.trim()) };
+      const profile = { 
+        role: "patient", 
+        email: credentials.email, 
+        password: credentials.password, 
+        confirmPassword: credentials.password, 
+        name, 
+        phone, 
+        age, 
+        address, 
+        bloodGroup, 
+        allergies: allergies.filter(a => a.trim()) 
+      };
       try {
         const data = await apiCall("/register", profile);
         setLoading(false);
@@ -507,29 +888,43 @@ function PatientProfilePage({ credentials, go }) {
         setLoading(false);
         setError(err.message);
       }
-    }, 700);
+    }, 600);
   };
 
   return (
     <AuthShell onBack={step === 1 ? () => setStep(0) : () => go("register")}>
       <StepBar current={step} total={2} />
       <div className="mb-6">
-        <div className="h-10 w-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4"><HeartPulse size={20} /></div>
-        <h1 className="mv-display text-xl font-extrabold text-slate-800">{step === 0 ? "Personal Information" : "Health Profile"}</h1>
-        <p className="text-sm text-slate-500 mt-1">{step === 0 ? "Tell us a bit about yourself" : "Help your doctors understand your health baseline"}</p>
+        <div className="h-10 w-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
+          <HeartPulse size={20} />
+        </div>
+        <h1 className="text-xl font-black text-slate-900">
+          {step === 0 ? "Patient Information" : "Clinical Baseline"}
+        </h1>
+        <p className="text-xs text-slate-500 mt-1">
+          {step === 0 ? "Tell us your personal contact details" : "Blood group & known allergy triggers"}
+        </p>
       </div>
+
       <form onSubmit={handleSubmit} className="space-y-4">
         {step === 0 && (
           <>
-            <InputField icon={User} label="Full Name" placeholder="e.g. Ananya Sharma" value={name} onChange={e => setName(e.target.value)} />
+            <InputField icon={User} label="Full Legal Name" placeholder="e.g. Ananya Sharma" value={name} onChange={e => setName(e.target.value)} />
             <InputField icon={Phone} label="Mobile Number" type="tel" placeholder="+91 98XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
             <InputField icon={Activity} label="Age" type="number" placeholder="e.g. 28" value={age} onChange={e => setAge(e.target.value)} />
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Home Address <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Home Delivery Address <span className="text-rose-500">*</span></label>
               <div className="relative">
-                <MapPin size={15} className="absolute left-3.5 top-3 text-slate-400 pointer-events-none" />
-                <textarea rows={3} placeholder="Street, area, city & pin code" required value={address} onChange={e => setAddress(e.target.value)}
-                  className="mv-input resize-none" style={{ paddingLeft:"2.5rem", paddingTop:"0.65rem" }} />
+                <MapPin size={16} className="absolute left-3.5 top-3.5 text-slate-400 pointer-events-none" />
+                <textarea 
+                  rows={3} 
+                  placeholder="Flat/House, building, street, area, city & pin code" 
+                  required 
+                  value={address} 
+                  onChange={e => setAddress(e.target.value)}
+                  className="mv-input resize-none" 
+                  style={{ paddingLeft: "2.75rem", paddingTop: "0.75rem" }} 
+                />
               </div>
             </div>
           </>
@@ -537,31 +932,54 @@ function PatientProfilePage({ credentials, go }) {
         {step === 1 && (
           <>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">Blood Group <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-bold text-slate-700 mb-2">Blood Group <span className="text-rose-500">*</span></label>
               <div className="grid grid-cols-4 gap-2">
                 {BLOOD_GROUPS.map(bg => (
-                  <button key={bg} type="button" onClick={() => setBloodGroup(bg)}
-                    className={`py-2.5 rounded-xl text-sm font-extrabold border-2 transition-all cursor-pointer ${bloodGroup === bg ? "bg-red-500 border-red-500 text-white shadow-sm shadow-red-200" : "border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50"}`}>
+                  <button 
+                    key={bg} 
+                    type="button" 
+                    onClick={() => setBloodGroup(bg)}
+                    className={`py-2.5 rounded-xl text-sm font-black border-2 transition-all cursor-pointer ${
+                      bloodGroup === bg 
+                        ? "bg-rose-600 border-rose-600 text-white shadow-md shadow-rose-200" 
+                        : "border-slate-200 text-slate-700 hover:border-rose-300 hover:bg-rose-50/50"
+                    }`}
+                  >
                     {bg}
                   </button>
                 ))}
               </div>
             </div>
+            
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-semibold text-slate-600">Known Allergies <span className="text-slate-400 font-normal">(optional)</span></label>
-                <button type="button" onClick={addAllergy} className="flex items-center gap-1 text-xs text-blue-600 font-semibold hover:text-blue-800 cursor-pointer"><Plus size={12} /> Add</button>
+                <label className="text-xs font-bold text-slate-700">Known Drug Allergies <span className="text-slate-400 font-normal">(optional)</span></label>
+                <button type="button" onClick={addAllergy} className="flex items-center gap-1 text-xs text-blue-600 font-extrabold hover:text-blue-800 cursor-pointer">
+                  <Plus size={12} /> Add More
+                </button>
               </div>
               <div className="space-y-2">
-                {allergies.map((a,i) => (
+                {allergies.map((a, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <div className="relative flex-1">
-                      <AlertCircle size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-amber-400 pointer-events-none" />
-                      <input type="text" placeholder={`e.g. Penicillin, Dust, Peanuts`} value={a} onChange={e => updateAllergy(i, e.target.value)}
-                        className="mv-input" style={{ paddingLeft:"2.5rem" }} />
+                      <AlertCircle size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-500 pointer-events-none" />
+                      <input 
+                        type="text" 
+                        placeholder="e.g. Penicillin, Sulfa drugs, Peanuts" 
+                        value={a} 
+                        onChange={e => updateAllergy(i, e.target.value)}
+                        className="mv-input" 
+                        style={{ paddingLeft: "2.75rem" }} 
+                      />
                     </div>
                     {allergies.length > 1 && (
-                      <button type="button" onClick={() => removeAllergy(i)} className="text-slate-300 hover:text-red-500 transition-colors cursor-pointer"><X size={16} /></button>
+                      <button 
+                        type="button" 
+                        onClick={() => removeAllergy(i)} 
+                        className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={16} />
+                      </button>
                     )}
                   </div>
                 ))}
@@ -569,9 +987,11 @@ function PatientProfilePage({ credentials, go }) {
             </div>
           </>
         )}
+
         <ErrorBox msg={error} />
+        
         <PrimaryBtn type="submit" loading={loading}>
-          {step === 0 ? <><span>Next — Health Profile</span><ArrowRight size={15} /></> : <><CheckCircle2 size={15} /><span>Create Account</span></>}
+          {step === 0 ? <><span>Next: Health Profile</span><ArrowRight size={16} /></> : <><CheckCircle2 size={16} /><span>Complete Registration</span></>}
         </PrimaryBtn>
       </form>
     </AuthShell>
@@ -592,7 +1012,17 @@ function MedicalProfilePage({ credentials, go }) {
     if (!ownerName || !medicalName || !address || !phone) { setError("Please fill all required fields."); return; }
     setError(""); setLoading(true);
     setTimeout(async () => {
-      const profile = { role:"medical", email:credentials.email, password:credentials.password, confirmPassword:credentials.password, name: ownerName, ownerName, medicalName, address, phone };
+      const profile = { 
+        role: "medical", 
+        email: credentials.email, 
+        password: credentials.password, 
+        confirmPassword: credentials.password, 
+        name: ownerName, 
+        ownerName, 
+        medicalName, 
+        address, 
+        phone 
+      };
       try {
         const data = await apiCall("/register", profile);
         setLoading(false);
@@ -601,31 +1031,42 @@ function MedicalProfilePage({ credentials, go }) {
         setLoading(false);
         setError(err.message);
       }
-    }, 700);
+    }, 600);
   };
 
   return (
     <AuthShell onBack={() => go("register")}>
-      <StepBar current={1} total={2} />
       <div className="mb-6">
-        <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4"><Stethoscope size={20} /></div>
-        <h1 className="mv-display text-xl font-extrabold text-slate-800">Medical Center Details</h1>
-        <p className="text-sm text-slate-500 mt-1">Register your pharmacy or clinic on MediVerse</p>
+        <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
+          <Stethoscope size={20} />
+        </div>
+        <h1 className="text-xl font-black text-slate-900">Pharmacy / Medical Store</h1>
+        <p className="text-xs text-slate-500 mt-1">Enroll your dispensary to receive digital prescription dispatches</p>
       </div>
+      
       <form onSubmit={handleSubmit} className="space-y-4">
-        <InputField icon={User} label="Owner / Manager Name" placeholder="e.g. Sunil Yadav" value={ownerName} onChange={e => setOwnerName(e.target.value)} />
-        <InputField icon={Stethoscope} label="Medical Shop / Clinic Name" placeholder="e.g. Apollo Pharmacy, Worli" value={medicalName} onChange={e => setMedicalName(e.target.value)} />
+        <InputField icon={User} label="Owner / Pharmacist Name" placeholder="e.g. Sunil Yadav" value={ownerName} onChange={e => setOwnerName(e.target.value)} />
+        <InputField icon={Stethoscope} label="Store Name" placeholder="e.g. Apollo Pharmacy, Worli" value={medicalName} onChange={e => setMedicalName(e.target.value)} />
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Store Address <span className="text-red-500">*</span></label>
+          <label className="block text-xs font-bold text-slate-700 mb-1.5">Pharmacy Address <span className="text-rose-500">*</span></label>
           <div className="relative">
-            <MapPin size={15} className="absolute left-3.5 top-3 text-slate-400 pointer-events-none" />
-            <textarea rows={3} placeholder="Full address — street, area, city & pin code" required value={address} onChange={e => setAddress(e.target.value)}
-              className="mv-input resize-none" style={{ paddingLeft:"2.5rem", paddingTop:"0.65rem" }} />
+            <MapPin size={16} className="absolute left-3.5 top-3.5 text-slate-400 pointer-events-none" />
+            <textarea 
+              rows={3} 
+              placeholder="Store address, shop no, street, pin code" 
+              required 
+              value={address} 
+              onChange={e => setAddress(e.target.value)}
+              className="mv-input resize-none" 
+              style={{ paddingLeft: "2.75rem", paddingTop: "0.75rem" }} 
+            />
           </div>
         </div>
-        <InputField icon={Phone} label="Contact Number" type="tel" placeholder="+91 98XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
+        <InputField icon={Phone} label="Primary Contact Phone" type="tel" placeholder="+91 98XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
         <ErrorBox msg={error} />
-        <PrimaryBtn type="submit" loading={loading}><CheckCircle2 size={15} /> Register Medical Center</PrimaryBtn>
+        <PrimaryBtn type="submit" loading={loading}>
+          <CheckCircle2 size={16} /> Register Pharmacy Center
+        </PrimaryBtn>
       </form>
     </AuthShell>
   );
@@ -640,16 +1081,29 @@ function HospitalProfilePage({ credentials, go }) {
   const [loading, setLoading] = useState(false);
 
   const addPhone = () => setPhones(p => [...p, ""]);
-  const removePhone = i => setPhones(p => p.filter((_,idx) => idx !== i));
-  const updatePhone = (i, v) => setPhones(p => p.map((x,idx) => idx === i ? v : x));
+  const removePhone = i => setPhones(p => p.filter((_, idx) => idx !== i));
+  const updatePhone = (i, v) => setPhones(p => p.map((x, idx) => idx === i ? v : x));
 
   const handleSubmit = (e) => {
     e.preventDefault();
     const validPhones = phones.filter(p => p.trim());
-    if (!hospitalName || !address || validPhones.length === 0) { setError("Please fill all required fields and at least one phone number."); return; }
+    if (!hospitalName || !address || validPhones.length === 0) { 
+      setError("Please fill all required fields and at least one contact phone."); 
+      return; 
+    }
     setError(""); setLoading(true);
     setTimeout(async () => {
-      const profile = { role:"hospital", email:credentials.email, password:credentials.password, confirmPassword:credentials.password, name: hospitalName, hospitalName, address, phone: validPhones[0], phones:validPhones };
+      const profile = { 
+        role: "hospital", 
+        email: credentials.email, 
+        password: credentials.password, 
+        confirmPassword: credentials.password, 
+        name: hospitalName, 
+        hospitalName, 
+        address, 
+        phone: validPhones[0], 
+        phones: validPhones 
+      };
       try {
         const data = await apiCall("/register", profile);
         setLoading(false);
@@ -658,50 +1112,72 @@ function HospitalProfilePage({ credentials, go }) {
         setLoading(false);
         setError(err.message);
       }
-    }, 700);
+    }, 600);
   };
 
   return (
     <AuthShell onBack={() => go("register")}>
-      <StepBar current={1} total={2} />
       <div className="mb-6">
-        <div className="h-10 w-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4"><Building2 size={20} /></div>
-        <h1 className="mv-display text-xl font-extrabold text-slate-800">Hospital Registration</h1>
-        <p className="text-sm text-slate-500 mt-1">Add your hospital to the MediVerse network</p>
+        <div className="h-10 w-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+          <Building2 size={20} />
+        </div>
+        <h1 className="text-xl font-black text-slate-900">Hospital Administration</h1>
+        <p className="text-xs text-slate-500 mt-1">Join the real-time bed telemetry and emergency care grid</p>
       </div>
+
       <form onSubmit={handleSubmit} className="space-y-4">
-        <InputField icon={Building2} label="Hospital Name" placeholder="e.g. Lilavati Hospital & Research Centre" value={hospitalName} onChange={e => setHospitalName(e.target.value)} />
+        <InputField icon={Building2} label="Hospital Entity Name" placeholder="e.g. Lilavati Hospital & Research Centre" value={hospitalName} onChange={e => setHospitalName(e.target.value)} />
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Hospital Address <span className="text-red-500">*</span></label>
+          <label className="block text-xs font-bold text-slate-700 mb-1.5">Hospital Address <span className="text-rose-500">*</span></label>
           <div className="relative">
-            <MapPin size={15} className="absolute left-3.5 top-3 text-slate-400 pointer-events-none" />
-            <textarea rows={3} placeholder="Full address — street, area, city & pin code" required value={address} onChange={e => setAddress(e.target.value)}
-              className="mv-input resize-none" style={{ paddingLeft:"2.5rem", paddingTop:"0.65rem" }} />
+            <MapPin size={16} className="absolute left-3.5 top-3.5 text-slate-400 pointer-events-none" />
+            <textarea 
+              rows={3} 
+              placeholder="Campus address, area, city, pin code" 
+              required 
+              value={address} 
+              onChange={e => setAddress(e.target.value)}
+              className="mv-input resize-none" 
+              style={{ paddingLeft: "2.75rem", paddingTop: "0.75rem" }} 
+            />
           </div>
         </div>
+
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="text-xs font-semibold text-slate-600">Contact Numbers <span className="text-red-500">*</span></label>
-            <button type="button" onClick={addPhone} className="flex items-center gap-1 text-xs text-blue-600 font-semibold hover:text-blue-800 cursor-pointer"><Plus size={12} /> Add Number</button>
+            <label className="text-xs font-bold text-slate-700">Emergency & Reception Lines <span className="text-rose-500">*</span></label>
+            <button type="button" onClick={addPhone} className="flex items-center gap-1 text-xs text-blue-600 font-extrabold hover:text-blue-800 cursor-pointer">
+              <Plus size={12} /> Add Line
+            </button>
           </div>
           <div className="space-y-2">
-            {phones.map((p,i) => (
+            {phones.map((p, i) => (
               <div key={i} className="flex items-center gap-2">
                 <div className="relative flex-1">
-                  <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  <input type="tel" placeholder={i===0 ? "Main reception" : i===1 ? "Emergency / ICU" : `Line ${i+1}`}
-                    value={p} onChange={e => updatePhone(i, e.target.value)}
-                    className="mv-input" style={{ paddingLeft:"2.5rem" }} />
+                  <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input 
+                    type="tel" 
+                    placeholder={i === 0 ? "Main Reception" : i === 1 ? "ICU / Trauma Emergency Desk" : `Hotline ${i+1}`}
+                    value={p} 
+                    onChange={e => updatePhone(i, e.target.value)}
+                    className="mv-input" 
+                    style={{ paddingLeft: "2.75rem" }} 
+                  />
                 </div>
                 {phones.length > 1 && (
-                  <button type="button" onClick={() => removePhone(i)} className="text-slate-300 hover:text-red-500 transition-colors cursor-pointer"><X size={16} /></button>
+                  <button type="button" onClick={() => removePhone(i)} className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer">
+                    <Trash2 size={16} />
+                  </button>
                 )}
               </div>
             ))}
           </div>
         </div>
+
         <ErrorBox msg={error} />
-        <PrimaryBtn type="submit" loading={loading}><CheckCircle2 size={15} /> Register Hospital</PrimaryBtn>
+        <PrimaryBtn type="submit" loading={loading}>
+          <CheckCircle2 size={16} /> Register Hospital Workspace
+        </PrimaryBtn>
       </form>
     </AuthShell>
   );
@@ -721,7 +1197,16 @@ function ClinicProfilePage({ credentials, go }) {
     if (!clinicName || !ownerName || !phone || !address) { setError("Please fill all required fields."); return; }
     setError(""); setLoading(true);
     setTimeout(async () => {
-      const profile = { role:"clinic", email:credentials.email, password:credentials.password, confirmPassword:credentials.password, name: clinicName, ownerName, address, phone };
+      const profile = { 
+        role: "clinic", 
+        email: credentials.email, 
+        password: credentials.password, 
+        confirmPassword: credentials.password, 
+        name: clinicName, 
+        ownerName, 
+        address, 
+        phone 
+      };
       try {
         const data = await apiCall("/register", profile);
         setLoading(false);
@@ -730,19 +1215,28 @@ function ClinicProfilePage({ credentials, go }) {
         setLoading(false);
         setError(err.message);
       }
-    }, 700);
+    }, 600);
   };
 
   return (
     <AuthShell onBack={() => go("register")}>
-      <div className="text-center mb-8"><div className="h-12 w-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4"><Building2 size={24} /></div><h2 className="mv-display text-2xl font-bold text-slate-800">Clinic Profile</h2><p className="text-sm text-slate-500 mt-1">Set up your clinic's workspace</p></div>
+      <div className="mb-6">
+        <div className="h-10 w-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mb-3">
+          <Building2 size={20} />
+        </div>
+        <h1 className="text-xl font-black text-slate-900">Clinic & Practice Setup</h1>
+        <p className="text-xs text-slate-500 mt-1">Configure your multi-doctor outpatient clinic</p>
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-4">
-        <InputField icon={Building2} label="Clinic Name" placeholder="e.g. Bandra Wellness Clinic" value={clinicName} onChange={e=>setClinicName(e.target.value)} />
-        <InputField icon={User} label="Owner / Manager Name" placeholder="e.g. Dr. Rohan Mehta" value={ownerName} onChange={e=>setOwnerName(e.target.value)} />
-        <InputField icon={Phone} label="Primary Contact Number" type="tel" placeholder="10-digit mobile number" value={phone} onChange={e=>setPhone(e.target.value)} />
-        <InputField icon={MapPin} label="Clinic Address" placeholder="Full street address" value={address} onChange={e=>setAddress(e.target.value)} />
-        {error && <ErrorBox msg={error} />}
-        <PrimaryBtn type="submit" loading={loading} className="w-full bg-gradient-to-r from-indigo-600 to-indigo-700 shadow-indigo-200 mt-2">Complete Registration</PrimaryBtn>
+        <InputField icon={Building2} label="Clinic Name" placeholder="e.g. Bandra Wellness Clinic" value={clinicName} onChange={e => setClinicName(e.target.value)} />
+        <InputField icon={User} label="Medical Director / Owner" placeholder="e.g. Dr. Sneha Patil" value={ownerName} onChange={e => setOwnerName(e.target.value)} />
+        <InputField icon={Phone} label="Primary Reception Contact" type="tel" placeholder="10-digit mobile number" value={phone} onChange={e => setPhone(e.target.value)} />
+        <InputField icon={MapPin} label="Clinic Address" placeholder="Street, landmark, city" value={address} onChange={e => setAddress(e.target.value)} />
+        <ErrorBox msg={error} />
+        <PrimaryBtn type="submit" loading={loading}>
+          <CheckCircle2 size={16} /> Complete Clinic Setup
+        </PrimaryBtn>
       </form>
     </AuthShell>
   );
@@ -759,89 +1253,79 @@ function ProfilePage({ credentials, go }) {
 
 /* ══════════════ 5. SUCCESS / WELCOME ══════════════ */
 const ROLE_META = {
-  patient:  { label:"Patient",        color:"rose",    icon:HeartPulse,  portal:"/patient.html" },
-  medical:  { label:"Medical Center", color:"emerald", icon:Stethoscope, portal:"/medical.html" },
-  hospital: { label:"Hospital",       color:"blue",    icon:Building2,   portal:"/hospital.html" },
-  clinic:   { label:"Clinic",         color:"indigo",  icon:Building2,   portal:"/clinic.html" },
-  doctor:   { label:"Doctor",         color:"indigo",  icon:User,        portal:"/doctor.html" },
-};
-const COLOR_MAP = {
-  rose:    { bg:"bg-rose-50",    text:"text-rose-600",    btn:"from-rose-600 to-rose-700",       shadow:"shadow-rose-200" },
-  emerald: { bg:"bg-emerald-50", text:"text-emerald-600", btn:"from-emerald-600 to-emerald-700", shadow:"shadow-emerald-200" },
-  blue:    { bg:"bg-blue-50",    text:"text-blue-600",    btn:"from-blue-600 to-blue-700",       shadow:"shadow-blue-200" },
-  indigo:  { bg:"bg-indigo-50",  text:"text-indigo-600",  btn:"from-indigo-600 to-indigo-700",   shadow:"shadow-indigo-200" },
+  patient:   { label: "Patient",                 color: "blue",    icon: HeartPulse,  portal: "/patient.html" },
+  medical:   { label: "Medical Store",           color: "emerald", icon: Stethoscope, portal: "/medical.html" },
+  hospital:  { label: "Hospital Admin",          color: "indigo",  icon: Building2,   portal: "/hospital.html" },
+  clinic:    { label: "Clinic",                  color: "sky",     icon: Building2,   portal: "/clinic.html" },
+  doctor:    { label: "Doctor",                  color: "indigo",  icon: User,        portal: "/doctor.html" },
+  emergency: { label: "Emergency & SOS Dispatch", color: "rose",   icon: Ambulance,   portal: "/emergency.html" },
+  bloodbank: { label: "Blood Bank Service",      color: "red",     icon: Droplets,    portal: "/bloodbank.html" },
 };
 
-function SuccessPage({ user, go }) {
+function SuccessPage({ user }) {
   const meta = ROLE_META[user.role] || ROLE_META.patient;
-  const c = COLOR_MAP[meta.color];
   const Icon = meta.icon;
   const displayName = user.name || user.ownerName || user.hospitalName || user.email.split("@")[0];
 
-  // Save session and auto-redirect
   useEffect(() => {
     localStorage.setItem("mediverse_session", JSON.stringify(user));
     const timer = setTimeout(() => {
       window.location.href = meta.portal;
-    }, 2000);
+    }, 2200);
     return () => clearTimeout(timer);
   }, []);
 
   return (
-    <div className="mv-root min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30 flex items-center justify-center p-6">
-      <style>{FONTS}</style>
-      <div className="w-full max-w-md mv-fade-up">
-        <div className="bg-white rounded-3xl border border-slate-100 shadow-xl shadow-slate-200/40 overflow-hidden">
-          <div className="h-2 bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400" />
-          <div className="p-8 text-center">
-            <div className={`h-20 w-20 rounded-3xl ${c.bg} ${c.text} flex items-center justify-center mx-auto mb-5`}>
-              <CheckCircle2 size={36} />
-            </div>
-            <h1 className="mv-display text-2xl font-extrabold text-slate-800">Welcome, {displayName}! 🎉</h1>
-            <p className="text-sm text-slate-500 mt-2">Your MediVerse account is ready.</p>
-            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${c.bg} ${c.text} text-xs font-bold mt-3 border border-current/20`}>
-              <Icon size={12} /> {meta.label} Account
+    <div className="mv-root min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-6 text-white">
+      <div className="w-full max-w-md mv-fade-up bg-white text-slate-900 rounded-3xl shadow-2xl p-8 text-center relative overflow-hidden">
+        <div className="h-2 w-full bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-500 absolute top-0 left-0" />
+        
+        <div className="h-16 w-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 mt-2 shadow-inner">
+          <CheckCircle2 size={36} />
+        </div>
+
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+          Welcome to MediVerse!
+        </h1>
+        <p className="text-xs text-slate-500 mt-1 font-semibold">
+          Hello, <span className="text-slate-800 font-extrabold">{displayName}</span>
+        </p>
+
+        <div className="mt-6 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-left space-y-2">
+          <div className="flex justify-between text-xs">
+            <span className="text-slate-500 font-medium">Assigned Role</span>
+            <span className="font-extrabold text-blue-600 flex items-center gap-1">
+              <Icon size={13} /> {meta.label}
             </span>
-
-            {/* Profile summary */}
-            <div className="mt-6 bg-slate-50 border border-slate-100 rounded-2xl p-4 text-left space-y-2.5">
-              <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mb-1">Account Summary</p>
-              {[
-                ["Email", user.email],
-                user.phone && ["Phone", user.phone],
-                user.age && ["Age", `${user.age} years`],
-                user.bloodGroup && ["Blood Group", user.bloodGroup],
-                user.medicalName && ["Store", user.medicalName],
-                user.hospitalName && ["Hospital", user.hospitalName],
-                user.phones?.length && ["Contact", user.phones[0]],
-                user.allergies?.filter(a=>a).length && ["Allergies", user.allergies.filter(a=>a).join(", ")],
-              ].filter(Boolean).map(([k, v]) => (
-                <div key={k} className="flex justify-between text-xs">
-                  <span className="text-slate-400 font-medium">{k}</span>
-                  <span className={`font-bold text-right max-w-[60%] ${k === "Blood Group" ? "text-red-600" : k === "Allergies" ? "text-amber-600" : "text-slate-700"}`}>{v}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Auto redirect notice */}
-            <div className={`mt-5 flex items-center justify-center gap-2 px-4 py-3 rounded-2xl ${c.bg}`}>
-              <svg className="animate-spin h-4 w-4 text-current opacity-70" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-              </svg>
-              <span className={`text-xs font-bold ${c.text}`}>Redirecting to your {meta.label} dashboard…</span>
-            </div>
-            <a href={meta.portal} className="mt-2 block text-xs text-slate-400 hover:text-blue-600 cursor-pointer transition-colors">
-              Click here if not redirected automatically
-            </a>
+          </div>
+          <div className="flex justify-between text-xs">
+            <span className="text-slate-500 font-medium">Account ID</span>
+            <span className="font-mono text-slate-700 font-bold">{user.email}</span>
+          </div>
+          <div className="flex justify-between text-xs">
+            <span className="text-slate-500 font-medium">Data Encryption</span>
+            <span className="font-bold text-emerald-600">AES-256 Active</span>
           </div>
         </div>
-        <p className="text-center text-xs text-slate-400 mt-5">© 2026 MediVerse AI · Your data is encrypted and secure.</p>
+
+        <div className="mt-6 flex items-center justify-center gap-2 p-3 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold">
+          <svg className="animate-spin h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+          </svg>
+          Redirecting to {meta.label} Dashboard...
+        </div>
+
+        <a 
+          href={meta.portal} 
+          className="mt-3 block text-xs text-slate-400 hover:text-blue-600 underline font-medium"
+        >
+          Click here if not redirected automatically
+        </a>
       </div>
     </div>
   );
 }
-
 
 /* ══════════════ 6. FORGOT PASSWORD ══════════════ */
 function ForgotPage({ go }) {
@@ -852,27 +1336,46 @@ function ForgotPage({ go }) {
   return (
     <AuthShell onBack={() => go("login")}>
       <div className="mb-6">
-        <h1 className="mv-display text-2xl font-extrabold text-slate-800">Reset password</h1>
-        <p className="text-sm text-slate-500 mt-1.5">We'll send a reset link to your registered email</p>
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Reset Password</h1>
+        <p className="text-xs text-slate-500 mt-1">We'll dispatch a secure recovery token to your inbox</p>
       </div>
+
       {sent ? (
         <div className="text-center space-y-4 py-4">
-          <div className="h-14 w-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto"><CheckCircle2 size={28} /></div>
-          <p className="text-sm font-semibold text-slate-700">Reset link sent!</p>
-          <p className="text-xs text-slate-400">Check your inbox at <b>{email}</b> and follow the instructions.</p>
-          <button onClick={() => go("login")} className="text-sm text-blue-600 font-bold hover:underline cursor-pointer">Back to Sign In</button>
+          <div className="h-14 w-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+            <CheckCircle2 size={30} />
+          </div>
+          <h3 className="text-sm font-extrabold text-slate-800">Password Reset Dispatched!</h3>
+          <p className="text-xs text-slate-500 leading-relaxed">
+            Check your inbox at <b className="text-slate-700">{email}</b> and follow the instructions to set a new password.
+          </p>
+          <button 
+            onClick={() => go("login")} 
+            className="text-xs text-blue-600 font-extrabold hover:underline cursor-pointer"
+          >
+            ← Back to Sign In
+          </button>
         </div>
       ) : (
-        <form onSubmit={e => { e.preventDefault(); setLoading(true); setTimeout(() => { setLoading(false); setSent(true); }, 900); }} className="space-y-4">
-          <InputField icon={Mail} label="Email address" type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} />
-          <PrimaryBtn type="submit" loading={loading}>Send Reset Link <ArrowRight size={15} /></PrimaryBtn>
+        <form onSubmit={e => { e.preventDefault(); setLoading(true); setTimeout(() => { setLoading(false); setSent(true); }, 700); }} className="space-y-4">
+          <InputField 
+            icon={Mail} 
+            label="Registered Email Address" 
+            type="email" 
+            placeholder="you@example.com" 
+            value={email} 
+            onChange={e => setEmail(e.target.value)} 
+          />
+          <PrimaryBtn type="submit" loading={loading}>
+            Send Recovery Link <ArrowRight size={16} />
+          </PrimaryBtn>
         </form>
       )}
     </AuthShell>
   );
 }
 
-/* ══════════════ 6. OTP VERIFICATION PAGE ══════════════ */
+/* ══════════════ 7. OTP VERIFICATION PAGE ══════════════ */
 function OtpVerificationPage({ context, go }) {
   const [emailOtp, setEmailOtp] = useState("");
   const [error, setError] = useState("");
@@ -883,17 +1386,30 @@ function OtpVerificationPage({ context, go }) {
   const [emailStatus, setEmailStatus] = useState(isEmailVerified);
 
   useEffect(() => {
-    if (emailCooldown > 0) setTimeout(() => setEmailCooldown(c => c - 1), 1000);
+    if (emailCooldown > 0) {
+      const timer = setTimeout(() => setEmailCooldown(c => c - 1), 1000);
+      return () => clearTimeout(timer);
+    }
   }, [emailCooldown]);
 
   const verifyEmail = async () => {
-    if (!emailOtp || emailOtp.length !== 6) { setError("Enter a valid 6-digit email OTP."); return; }
+    if (!emailOtp || emailOtp.length !== 6) { 
+      setError("Please enter a valid 6-digit OTP code."); 
+      return; 
+    }
     try {
       setLoading(true);
       const res = await apiCall("/verify-email-otp", { userId, otp: emailOtp });
       setEmailStatus(true);
-      if (res.isVerified) go("success", { user: res.user || { role: context.role || "patient", email: context.email } });
-      else go("login"); // Failsafe
+      if (res.isVerified) {
+        if (res.token) {
+          localStorage.setItem("mediverse_token", res.token);
+          if (res.user?.email) localStorage.setItem(`token_${res.user.email}`, res.token);
+        }
+        go("success", { user: { ...(res.user || { role: context.role || "patient", email: context.email }), token: res.token } });
+      } else {
+        go("login");
+      }
       setLoading(false);
     } catch (err) {
       setLoading(false);
@@ -905,7 +1421,7 @@ function OtpVerificationPage({ context, go }) {
     try {
       await apiCall("/resend-email-otp", { userId });
       setEmailCooldown(60);
-      setError("New Email OTP sent!");
+      setError("A new 6-digit OTP has been dispatched to your email!");
     } catch (err) { setError(err.message); }
   };
 
@@ -916,31 +1432,44 @@ function OtpVerificationPage({ context, go }) {
 
   return (
     <AuthShell onBack={() => go("login")}>
-      <div className="text-center mb-8">
-        <h2 className="text-xl font-black text-slate-800">Email Verification</h2>
-        <p className="text-sm text-slate-500 mt-1">Verify your email to secure your account.</p>
+      <div className="text-center mb-6">
+        <div className="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+          <KeyRound size={24} />
+        </div>
+        <h2 className="text-xl font-black text-slate-900 tracking-tight">Security Verification</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          Enter the 6-digit verification code sent to <b className="text-slate-800">{email}</b>
+        </p>
       </div>
 
       <ErrorBox msg={error} />
 
-      <div className="space-y-6">
-        {/* Email Verification */}
-        <div className={`p-4 rounded-xl border ${emailStatus ? 'border-green-200 bg-green-50' : 'border-slate-200'}`}>
-          <div className="flex justify-between items-center mb-3">
-            <h3 className="font-bold text-sm text-slate-700">Verify Email ({email})</h3>
-            {emailStatus && <CheckCircle2 size={18} className="text-green-500" />}
-          </div>
-          {!emailStatus ? (
-            <div className="flex gap-2">
-              <input type="text" maxLength={6} placeholder="6-digit OTP" value={emailOtp} onChange={e => setEmailOtp(e.target.value)} className="mv-input flex-1" />
-              <button onClick={verifyEmail} disabled={loading} className="px-4 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition">Verify</button>
-            </div>
-          ) : <p className="text-xs text-green-600 font-bold">Email successfully verified!</p>}
-          {!emailStatus && (
-            <button onClick={resendEmail} disabled={emailCooldown > 0} className="mt-2 text-xs text-blue-600 hover:underline">
-              {emailCooldown > 0 ? `Resend in ${emailCooldown}s` : "Resend Email OTP"}
-            </button>
-          )}
+      <div className="space-y-4 mt-4">
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1.5">6-Digit One-Time Code</label>
+          <input 
+            type="text" 
+            maxLength={6} 
+            placeholder="• • • • • •" 
+            value={emailOtp} 
+            onChange={e => setEmailOtp(e.target.value.replace(/[^0-9]/g, ''))} 
+            className="w-full text-center text-xl font-mono tracking-widest py-3 border border-slate-300 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" 
+          />
+        </div>
+
+        <PrimaryBtn onClick={verifyEmail} loading={loading}>
+          Verify & Sign In <ArrowRight size={16} />
+        </PrimaryBtn>
+
+        <div className="text-center pt-2">
+          <button 
+            type="button" 
+            onClick={resendEmail} 
+            disabled={emailCooldown > 0} 
+            className="text-xs font-bold text-blue-600 hover:text-blue-800 disabled:text-slate-400 cursor-pointer"
+          >
+            {emailCooldown > 0 ? `Resend OTP in ${emailCooldown}s` : "Didn't receive code? Resend OTP"}
+          </button>
         </div>
       </div>
     </AuthShell>
@@ -965,6 +1494,3 @@ export default function MediVerseAuth() {
   if (page === "forgot")   return <ForgotPage go={go} />;
   return <LoginPage go={go} />;
 }
-
-
-

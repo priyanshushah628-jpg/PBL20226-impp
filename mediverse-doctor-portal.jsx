@@ -44,20 +44,59 @@ const doctor = {
   phone: "+91 98220 55671",
 };
 
-const initialAppointments = [];
-const initialSlots = [];
+const initialAppointments = [
+  { id: 1, patient: "Ananya Sharma", age: 32, time: "9:00 AM", reason: "Follow-up — Hypertension", mode: "In-person", status: "CONFIRMED" },
+  { id: 2, patient: "Suresh Nair", age: 54, time: "9:30 AM", reason: "Chest pain evaluation", mode: "In-person", status: "BOOKED" },
+  { id: 3, patient: "Priya Menon", age: 41, time: "10:15 AM", reason: "Post-op review", mode: "Video", status: "COMPLETED" },
+  { id: 4, patient: "Farhan Ali", age: 29, time: "11:00 AM", reason: "Routine ECG", mode: "In-person", status: "NO_SHOW" },
+  { id: 5, patient: "Leela Krishnan", age: 63, time: "11:45 AM", reason: "Medication review", mode: "Video", status: "BOOKED" },
+];
 
+const initialSlots = [
+  { id: 's1', time: "9:00 AM", status: "Booked", appointmentId: 1, day: "Today" },
+  { id: 's2', time: "9:30 AM", status: "Booked", appointmentId: 2, day: "Today" },
+  { id: 's3', time: "10:00 AM", status: "Blocked", appointmentId: null, day: "Today" },
+  { id: 's4', time: "10:15 AM", status: "Booked", appointmentId: 3, day: "Today" },
+  { id: 's5', time: "11:00 AM", status: "Booked", appointmentId: 4, day: "Today" },
+  { id: 's6', time: "11:45 AM", status: "Booked", appointmentId: 5, day: "Today" },
+  { id: 's7', time: "12:30 PM", status: "Available", appointmentId: null, day: "Today" },
+  { id: 's8', time: "1:00 PM", status: "Available", appointmentId: null, day: "Today" },
+  { id: 's9', time: "1:30 PM", status: "Available", appointmentId: null, day: "Today" },
+  { id: 's10', time: "2:00 PM", status: "Blocked", appointmentId: null, day: "Today" },
+];
 
-const patientsList = [];
+const patientsList = [
+  { name: "Ananya Sharma", age: 32, gender: "F", condition: "Hypertension", lastVisit: "02 Jul 2026", risk: "Low" },
+  { name: "Suresh Nair", age: 54, gender: "M", condition: "CAD, evaluation", lastVisit: "Today", risk: "High" },
+  { name: "Priya Menon", age: 41, gender: "F", condition: "Post-cardiac surgery", lastVisit: "Today", risk: "Medium" },
+  { name: "Farhan Ali", age: 29, gender: "M", condition: "Palpitations", lastVisit: "20 Jul 2026", risk: "Low" },
+  { name: "Leela Krishnan", age: 63, gender: "F", condition: "Arrhythmia", lastVisit: "15 Jul 2026", risk: "Medium" },
+];
 
-const weeklyPatientLoad = [];
+const weeklyPatientLoad = [
+  { day: "Mon", patients: 12 }, { day: "Tue", patients: 15 }, { day: "Wed", patients: 9 },
+  { day: "Thu", patients: 14 }, { day: "Fri", patients: 17 }, { day: "Sat", patients: 8 }, { day: "Sun", patients: 3 },
+];
 
-const outcomeSplit = [];
+const outcomeSplit = [
+  { name: "Recovered", value: 62 }, { name: "Ongoing care", value: 28 }, { name: "Referred", value: 10 },
+];
 const OUTCOME_COLORS = ["#10B981", "#2563EB", "#F59E0B"];
 
-const treatmentHistory = [];
+const treatmentHistory = [
+  { patient: "Ananya Sharma", date: "02 Jul 2026", diagnosis: "Mild hypertension", treatment: "Amlodipine 5mg started", outcome: "Improving" },
+  { patient: "Suresh Nair", date: "01 Jul 2026", diagnosis: "Suspected CAD", treatment: "Angiography scheduled", outcome: "Under evaluation" },
+  { patient: "Priya Menon", date: "28 Jun 2026", diagnosis: "Post-CABG recovery", treatment: "Cardiac rehab plan", outcome: "Stable" },
+];
 
-const availabilitySlots = [];
+const availabilitySlots = [
+  { day: "Monday", slots: "9:00 AM – 1:00 PM", status: "Open" },
+  { day: "Tuesday", slots: "9:00 AM – 1:00 PM", status: "Open" },
+  { day: "Wednesday", slots: "2:00 PM – 6:00 PM", status: "Open" },
+  { day: "Thursday", slots: "9:00 AM – 1:00 PM", status: "Open" },
+  { day: "Friday", slots: "Fully booked", status: "Closed" },
+  { day: "Saturday", slots: "10:00 AM – 12:00 PM", status: "Open" },
+];
 
 /* ------------------------------------------------------------------ */
 /* NAVIGATION                                                           */
@@ -636,7 +675,7 @@ function Logo({ collapsed }) {
         <circle cx="15" cy="15" r="15" fill="#2563EB" />
         <path className="mv-pulse-path" d="M4 15 L10 15 L12.5 8 L16 22 L18.5 15 L26 15" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      {!collapsed && <span className="mv-display font-extrabold text-white text-[15px] tracking-tight">MediVerse <span className="text-cyan-400">AI</span></span>}
+      {!collapsed && <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">MediVerse <span className="text-blue-600">AI</span></span>}
     </div>
   );
 }
@@ -644,20 +683,27 @@ function Logo({ collapsed }) {
 function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapsed }) {
   return (
     <>
-      {mobileOpen && <div className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden" onClick={() => setMobileOpen(false)} />}
-      <aside className={`fixed lg:sticky top-0 h-screen bg-slate-900 z-50 flex flex-col transition-all duration-300 ${collapsed ? "w-20" : "w-72"} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
-        <div className="h-16 flex items-center justify-between px-5 border-b border-white/10 shrink-0"><Logo collapsed={collapsed} /><button className="lg:hidden text-white/60" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
+      {mobileOpen && <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden" onClick={() => setMobileOpen(false)} />}
+      <aside className={`fixed lg:sticky top-0 h-screen mv-sidebar-matching z-50 flex flex-col transition-all duration-300 shadow-sm ${collapsed ? "w-20" : "w-72"} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
+        <div className="h-16 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0"><Logo collapsed={collapsed} /><button className="lg:hidden text-slate-400 hover:text-slate-700" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
         <nav className="flex-1 overflow-y-auto mv-scroll py-4 px-3 space-y-6">
           {NAV.map((group) => (
             <div key={group.group}>
-              {!collapsed && <p className="text-[10px] uppercase tracking-wider text-white/30 font-semibold px-3 mb-2">{group.group}</p>}
+              {!collapsed && <p className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold px-3 mb-2">{group.group}</p>}
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const isActive = active === item.id;
                   return (
-                    <button key={item.id} onClick={() => { go(item.id); setMobileOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors relative ${isActive ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5 hover:text-white/90"}`}>
-                      {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-1 bg-cyan-400 rounded-r-full" />}
-                      <item.icon size={17} className="shrink-0" />
+                    <button 
+                      key={item.id} 
+                      onClick={() => { go(item.id); setMobileOpen(false); }} 
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+                        isActive 
+                          ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-extrabold shadow-md shadow-blue-500/25" 
+                          : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-600"
+                      }`}
+                    >
+                      <item.icon size={17} className={`shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </button>
                   );
@@ -666,9 +712,9 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
             </div>
           ))}
         </nav>
-        <div className="p-3 border-t border-white/10 shrink-0">
-          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-white/50 hover:bg-white/5 hover:text-white/80 text-xs font-medium">{collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse</>}</button>
-          <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/50 hover:bg-white/5 hover:text-red-300 text-sm"><LogOut size={17} /> {!collapsed && "Sign out"}</button>
+        <div className="p-3 border-t border-slate-200/80 shrink-0 space-y-1">
+          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 text-xs font-semibold cursor-pointer transition-colors">{collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse</>}</button>
+          <button onClick={() => { localStorage.removeItem("mediverse_session"); window.location.href = "/auth.html"; }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold cursor-pointer transition-colors"><LogOut size={16} /> {!collapsed && "Sign out"}</button>
         </div>
       </aside>
     </>
@@ -700,7 +746,7 @@ function Topbar({ active, setMobileOpen }) {
               <p className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50">{doctor.email}</p>
               <button className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 flex items-center gap-2"><User size={14} /> Profile</button>
               <button className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 flex items-center gap-2"><Settings size={14} /> Settings</button>
-              <button className="w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-red-50 flex items-center gap-2"><LogOut size={14} /> Sign out</button>
+              <button onClick={() => { localStorage.removeItem("mediverse_session"); window.location.href = "/auth.html"; }} className="w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-red-50 flex items-center gap-2 cursor-pointer"><LogOut size={14} /> Sign out</button>
             </div>
           )}
         </div>
@@ -721,10 +767,13 @@ export default function App() {
 
   const Page = PAGES[active] || DashboardPage;
   return (
-    <div className="mv-root min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 flex">
+    <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-hidden">
+      {/* Decorative ambient glowing orbs */}
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-cyan-400/12 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-teal-400/8 via-indigo-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <style>{FONTS}</style>
       <Sidebar active={active} go={setActive} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} collapsed={collapsed} setCollapsed={setCollapsed} />
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative z-10">
         <Topbar active={active} setMobileOpen={setMobileOpen} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto"><div key={active} className="mv-fade-up"><Page go={setActive} appointments={appointments} setAppointments={setAppointments} slots={slots} setSlots={setSlots} showToast={showToast} /></div></main>
       </div>

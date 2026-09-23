@@ -24,77 +24,76 @@ async function apiCall(endpoint, payload = null) {
   return data;
 }
 
-const session = { email: "admin@apollobandra.in" };
-const FONTS = `
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap');
-.mv-root { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
-.mv-display { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
-.mv-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-.mv-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
-@keyframes mv-pulse-line { 0% { stroke-dashoffset: 240; } 100% { stroke-dashoffset: 0; } }
-.mv-pulse-path { stroke-dasharray: 240; animation: mv-pulse-line 2.6s linear infinite; }
-@keyframes mv-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-.mv-fade-up { animation: mv-fade-up 0.35s ease both; }
-`;
-
-const Clinic = { name: "Apollo Clinic, Bandra", id: "MV-HSP-0091", type: "Multi-specialty · 320 beds", admin: "Sunita Rao (Admin)" };
-
-const departments = [];
-
-
-const BED_STATUSES = ['AVAILABLE', 'OCCUPIED', 'RESERVED', 'CLEANING', 'MAINTENANCE', 'UNAVAILABLE'];
-const BED_TYPES = ['General', 'ICU', 'Emergency', 'Private Room', 'Pediatric', 'Maternity'];
-
-const generateInitialBeds = () => {
-  const beds = [];
-  let idCounter = 1;
-  const addBeds = (ward, type, total, occupied) => {
-    for (let i = 0; i < total; i++) {
-      beds.push({
-        id: `B-${idCounter++}`,
-        ward,
-        room: `Rm ${Math.floor(i / 4) + 1}`,
-        type,
-        status: i < occupied ? 'OCCUPIED' : 'AVAILABLE',
-        patient: i < occupied ? `Patient ${idCounter}` : null
-      });
-    }
-  };
-  addBeds('General Ward', 'General', 120, 94);
-  addBeds('ICU', 'ICU', 40, 35);
-  addBeds('Pediatric Ward', 'Pediatric', 30, 12);
-  addBeds('Maternity Ward', 'Maternity', 25, 18);
-  addBeds('Emergency', 'Emergency', 20, 15);
-  return beds;
-};
-
-// We will load from localStorage or use initial
-const getBedRecords = () => {
+function getClinicSession() {
   try {
-    const saved = localStorage.getItem(`mediverse_bed_records_${session.email}`);
-    if (saved) return JSON.parse(saved);
+    const s = JSON.parse(localStorage.getItem("mediverse_session"));
+    if (s && (s.role === "clinic" || s.clinicName)) return s;
   } catch (e) {}
-  const initial = generateInitialBeds();
-  localStorage.setItem(`mediverse_bed_records_${session.email}`, JSON.stringify(initial));
-  return initial;
+  return {
+    email: "clinic@mediverse.com",
+    name: "CarePlus Clinic",
+    clinicName: "CarePlus Clinic",
+    clinicId: "CLINIC-1",
+    admin: "Dr. Anjali Deshmukh (Lead Physician)",
+    type: "Outpatient Clinic · 12 Consultation Rooms",
+    role: "clinic"
+  };
+}
+
+const session = getClinicSession();
+const Clinic = {
+  name: session.clinicName || session.name || "CarePlus Clinic",
+  id: session.clinicId || "MV-CLN-0042",
+  type: session.type || "Outpatient Clinic · 12 Consultation Rooms",
+  admin: session.admin || session.name || "Dr. Anjali Deshmukh (Lead Physician)",
+  email: session.email || "clinic@mediverse.com"
 };
+
+const departments = [
+  { name: "General Medicine", doctors: 4, patients: 28, occupancy: 75 },
+  { name: "Pediatrics", doctors: 3, patients: 18, occupancy: 60 },
+  { name: "Dermatology", doctors: 2, patients: 15, occupancy: 85 },
+  { name: "Dentistry", doctors: 2, patients: 12, occupancy: 50 },
+  { name: "Physiotherapy", doctors: 2, patients: 10, occupancy: 40 },
+];
+
+const revenueTrend = [
+  { month: "Jan", revenue: 18 },
+  { month: "Feb", revenue: 22 },
+  { month: "Mar", revenue: 26 },
+  { month: "Apr", revenue: 24 },
+  { month: "May", revenue: 29 },
+  { month: "Jun", revenue: 32 },
+];
+
+const doctorsList = [
+  { id: "DOC-201", name: "Dr. Anjali Deshmukh", dept: "General Medicine", role: "Lead Physician", status: "On duty", patients: 18, attendance: "Present", email: "anjali@careplus.in", phone: "+91 98210 11223" },
+  { id: "DOC-202", name: "Dr. Sneha Patil", dept: "Pediatrics", role: "Pediatric Consultant", status: "On duty", patients: 12, attendance: "Present", email: "sneha@careplus.in", phone: "+91 98210 22334" },
+  { id: "DOC-203", name: "Dr. Vikram Kulkarni", dept: "Dermatology", role: "Dermatologist", status: "On duty", patients: 9, attendance: "Present", email: "vikram@careplus.in", phone: "+91 98210 33445" }
+];
+
+const nursesList = [
+  { id: "NUR-101", name: "Nurse Priya Nair", dept: "OPD Triage", role: "Senior Clinic Nurse", status: "On duty", patients: 14, attendance: "Present", email: "priya@careplus.in", phone: "+91 98210 44556" },
+  { id: "NUR-102", name: "Nurse Sunita Patil", dept: "Vaccination", role: "Immunization Nurse", status: "On duty", patients: 8, attendance: "Present", email: "sunita@careplus.in", phone: "+91 98210 55667" }
+];
+
+const staffList = [
+  { id: "STF-101", name: "Amit Joshi", dept: "Reception", role: "Front Desk & Token Ops", status: "On duty", patients: 40, attendance: "Present", email: "amit@careplus.in", phone: "+91 98210 66778" },
+  { id: "STF-102", name: "Neha Shinde", dept: "Pharmacy", role: "Dispensing Chemist", status: "On duty", patients: 25, attendance: "Present", email: "neha@careplus.in", phone: "+91 98210 77889" }
+];
+
+const otSchedule = [
+  { room: "Procedure Rm 1", surgery: "Minor Suturing & Wound Debridement", surgeon: "Dr. Anjali Deshmukh", time: "10:30 AM", status: "Scheduled" },
+  { room: "Procedure Rm 2", surgery: "Dental Scaling & Extraction", surgeon: "Dr. Vikram Kulkarni", time: "02:00 PM", status: "In progress" }
+];
+
+const billing = [
+  { patient: "Sunil Kothari", invoice: "CLN-8101", amount: "₹650", status: "Paid" },
+  { patient: "Preeti Desai", invoice: "CLN-8102", amount: "₹1,200", status: "Paid" },
+  { patient: "Rajendra Shah", invoice: "CLN-8103", amount: "₹850", status: "Paid" }
+];
 
 const bedData = []; // fallback
-
-
-const doctorsList = [];
-
-const nursesList = [];
-
-const staffList = [];
-
-const revenueTrend = [];
-
-const inventory = [];
-
-const billing = [];
-
-const otSchedule = [];
 
 const NAV = [
   { group: "Overview", items: [{ id: "dashboard", label: "Clinic Overview", icon: LayoutDashboard }, { id: "departments", label: "Departments", icon: Building2 }] },
@@ -823,9 +822,18 @@ function BillingPage({ billing, refreshData }) {
   );
 }
 
-const initialUnifiedInventory = [];
+const initialUnifiedInventory = [
+  { id: "INV-C101", item: "Sterile Disposable Syringes 5ml", category: "Hospital Supply", stock: 600, reorder: 150, status: "In stock" },
+  { id: "INV-C102", item: "Digital Thermometer Probes", category: "Hospital Supply", stock: 40, reorder: 10, status: "In stock" },
+  { id: "INV-C103", item: "Blood Glucose Test Strips", category: "Reagents", stock: 250, reorder: 80, status: "In stock" },
+  { id: "INV-C104", item: "Antiseptic Betadine 500ml", category: "Pharmacy", stock: 35, reorder: 50, status: "Low stock" },
+  { id: "INV-C105", item: "Examination Gloves (L)", category: "PPE", stock: 400, reorder: 100, status: "In stock" }
+];
 
-const initialTransactions = [];
+const initialTransactions = [
+  { id: "TX-C901", date: "2026-09-23 11:00", item: "Sterile Disposable Syringes 5ml", type: "RECEIVED", qty: 200, user: "Dr. Anjali Deshmukh" },
+  { id: "TX-C902", date: "2026-09-22 16:15", item: "Antiseptic Betadine 500ml", type: "USED", qty: -10, user: "Nurse Priya Nair" }
+];
 
 function InventoryPage() {
   const [inventoryList, setInventoryList] = useState(initialUnifiedInventory);
@@ -1188,7 +1196,7 @@ function Logo({ collapsed }) {
   return (
     <div className="flex items-center gap-2.5 px-1">
       <svg width="30" height="30" viewBox="0 0 30 30" className="shrink-0"><circle cx="15" cy="15" r="15" fill="#2563EB" /><path className="mv-pulse-path" d="M4 15 L10 15 L12.5 8 L16 22 L18.5 15 L26 15" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      {!collapsed && <span className="mv-display font-extrabold text-white text-[15px] tracking-tight">MediVerse <span className="text-cyan-400">AI</span></span>}
+      {!collapsed && <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">MediVerse <span className="text-blue-600">AI</span></span>}
     </div>
   );
 }
@@ -1196,20 +1204,38 @@ function Logo({ collapsed }) {
 function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapsed }) {
   return (
     <>
-      {mobileOpen && <div className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden" onClick={() => setMobileOpen(false)} />}
-      <aside className={`fixed lg:sticky top-0 h-screen bg-slate-900 z-50 flex flex-col transition-all duration-300 ${collapsed ? "w-20" : "w-72"} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
-        <div className="h-16 flex items-center justify-between px-5 border-b border-white/10 shrink-0"><Logo collapsed={collapsed} /><button className="lg:hidden text-white/60" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
+      {mobileOpen && <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden" onClick={() => setMobileOpen(false)} />}
+      <aside className={`fixed lg:sticky top-0 h-screen mv-sidebar-matching z-50 flex flex-col transition-all duration-300 shadow-sm ${collapsed ? "w-20" : "w-72"} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
+        <div className="h-16 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0"><Logo collapsed={collapsed} /><button className="lg:hidden text-slate-400 hover:text-slate-700" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
         <nav className="flex-1 overflow-y-auto mv-scroll py-4 px-3 space-y-6">
           {NAV.map((group) => (
             <div key={group.group}>
-              {!collapsed && <p className="text-[10px] uppercase tracking-wider text-white/30 font-semibold px-3 mb-2">{group.group}</p>}
-              <div className="space-y-1">{group.items.map((item) => { const isActive = active === item.id; return (<button key={item.id} onClick={() => { go(item.id); setMobileOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors relative ${isActive ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5 hover:text-white/90"}`}>{isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-1 bg-cyan-400 rounded-r-full" />}<item.icon size={17} className="shrink-0" />{!collapsed && <span className="truncate">{item.label}</span>}</button>); })}</div>
+              {!collapsed && <p className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold px-3 mb-2">{group.group}</p>}
+              <div className="space-y-1">
+                {group.items.map((item) => { 
+                  const isActive = active === item.id; 
+                  return (
+                    <button 
+                      key={item.id} 
+                      onClick={() => { go(item.id); setMobileOpen(false); }} 
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+                        isActive 
+                          ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-extrabold shadow-md shadow-blue-500/25" 
+                          : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-600"
+                      }`}
+                    >
+                      <item.icon size={17} className={`shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </button>
+                  ); 
+                })}
+              </div>
             </div>
           ))}
         </nav>
-        <div className="p-3 border-t border-white/10 shrink-0">
-          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-white/50 hover:bg-white/5 hover:text-white/80 text-xs font-medium">{collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse</>}</button>
-          <button onClick={() => { localStorage.clear(); window.location.href = "/auth.html"; }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/50 hover:bg-white/5 hover:text-red-300 text-sm"><LogOut size={17} /> {!collapsed && "Sign out"}</button>
+        <div className="p-3 border-t border-slate-200/80 shrink-0 space-y-1">
+          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 text-xs font-semibold cursor-pointer transition-colors">{collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse</>}</button>
+          <button onClick={() => { localStorage.removeItem("mediverse_session"); window.location.href = "/auth.html"; }} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold cursor-pointer transition-colors"><LogOut size={16} /> {!collapsed && "Sign out"}</button>
         </div>
       </aside>
     </>
@@ -1220,7 +1246,7 @@ function Topbar({ active, setMobileOpen }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const meta = PAGE_TITLES[active];
   const handleSignOut = () => {
-    localStorage.clear();
+    localStorage.removeItem("mediverse_session");
     window.location.href = "/auth.html";
   };
   return (
@@ -1391,26 +1417,23 @@ export default function App() {
   
   const [bedRecords, setBedRecords] = useState([]);
   React.useEffect(() => { setBedRecords(getBedRecords()); }, []);
-  const [departmentsData, setDepartmentsData] = useState([]);
-  const [otScheduleData, setOtScheduleData] = useState([]);
-  const [billingData, setBillingData] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [departmentsData, setDepartmentsData] = useState(departments);
+  const [otScheduleData, setOtScheduleData] = useState(otSchedule);
+  const [billingData, setBillingData] = useState(billing);
+  const [loading, setLoading] = useState(false);
   
   const fetchData = React.useCallback(async () => {
-    setLoading(true);
     try {
       const [depRes, otRes, billRes] = await Promise.all([
         fetch('http://localhost:5000/api/Clinic/departments').then(r => r.ok ? r.json() : null).catch(()=>null),
         fetch('http://localhost:5000/api/Clinic/surgeries').then(r => r.ok ? r.json() : null).catch(()=>null),
         fetch('http://localhost:5000/api/Clinic/invoices').then(r => r.ok ? r.json() : null).catch(()=>null)
       ]);
-      if (depRes && Array.isArray(depRes)) setDepartmentsData(depRes);
-      if (otRes && Array.isArray(otRes)) setOtScheduleData(otRes);
-      if (billRes && Array.isArray(billRes)) setBillingData(billRes);
+      if (depRes && Array.isArray(depRes) && depRes.length > 0) setDepartmentsData(depRes); else setDepartmentsData(departments);
+      if (otRes && Array.isArray(otRes) && otRes.length > 0) setOtScheduleData(otRes); else setOtScheduleData(otSchedule);
+      if (billRes && Array.isArray(billRes) && billRes.length > 0) setBillingData(billRes); else setBillingData(billing);
     } catch(e) {
       console.log(e);
-    } finally {
-      setLoading(false);
     }
   }, []);
 
@@ -1428,10 +1451,13 @@ export default function App() {
   const Page = PAGES[active] || DashboardPage;
   return (
     <ToastProvider>
-    <div className="mv-root min-h-screen bg-slate-50 flex">
+    <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-hidden">
+      {/* Decorative ambient glowing orbs */}
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-cyan-400/12 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-teal-400/8 via-indigo-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <style>{FONTS}</style>
       <Sidebar active={active} go={setActive} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} collapsed={collapsed} setCollapsed={setCollapsed} />
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative z-10">
         <Topbar active={active} setMobileOpen={setMobileOpen} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24"><div key={active} className="mv-fade-up">
           {loading ? <div className="p-8 text-center text-slate-500">Loading data...</div> : <Page go={setActive} bedRecords={bedRecords} setBedRecords={setBedRecords} departments={departmentsData} otSchedule={otScheduleData} billing={billingData} refreshData={fetchData} />}

@@ -13,6 +13,10 @@ const Department = sequelize.define('Department', {
   capacity: {
     type: DataTypes.INTEGER,
     allowNull: false
+  },
+  hospitalId: {
+    type: DataTypes.STRING,
+    allowNull: true
   }
 });
 

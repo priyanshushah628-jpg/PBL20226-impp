@@ -37,6 +37,10 @@ const Surgery = sequelize.define('Surgery', {
   status: {
     type: DataTypes.STRING,
     defaultValue: 'Scheduled'
+  },
+  hospitalId: {
+    type: DataTypes.STRING,
+    allowNull: true
   }
 });
 

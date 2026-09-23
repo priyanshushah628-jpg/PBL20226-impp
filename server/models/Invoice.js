@@ -22,6 +22,10 @@ const Invoice = sequelize.define('Invoice', {
   date: {
     type: DataTypes.DATE,
     allowNull: false
+  },
+  hospitalId: {
+    type: DataTypes.STRING,
+    allowNull: true
   }
 });
 

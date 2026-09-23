@@ -17,6 +17,10 @@ const BloodRequest = sequelize.define('BloodRequest', {
   status: {
     type: DataTypes.STRING,
     allowNull: false
+  },
+  hospitalId: {
+    type: DataTypes.STRING,
+    allowNull: true
   }
 });
 

@@ -35,8 +35,8 @@ exports.getSlots = async (req, res) => {
     const appointments = await Appointment.findAll({ where: { doctorId, date, status: 'scheduled' } });
     
     let slots = [];
-    let current = new Date('2000-01-01T$:00');
-    const end = new Date('2000-01-01T$:00');
+    let current = new Date(`2000-01-01T${schedule.startTime}:00`);
+    const end = new Date(`2000-01-01T${schedule.endTime}:00`);
     
     while (current < end) {
       let slotStart = current.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });

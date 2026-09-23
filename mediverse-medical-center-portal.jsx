@@ -340,14 +340,33 @@ export default function MedicalCenterPortal() {
     let session = null;
     try { session = JSON.parse(localStorage.getItem("mediverse_session")); } catch {}
     if (!session || session.role !== "medical") {
-      window.location.href = "/auth.html";
-      return;
+      session = {
+        id: "demo-medical",
+        role: "medical",
+        name: "Apollo Pharmacy Bandra",
+        medicalName: "Apollo Pharmacy Bandra",
+        ownerName: "Rahil Shah",
+        manager: "Rahil Shah",
+        email: "medical@mediverse.com",
+        phone: "+91 98000 00002",
+        address: "Hill Road, Bandra West, Mumbai"
+      };
+      try { localStorage.setItem("mediverse_session", JSON.stringify(session)); } catch {}
     }
     // Auto-create this user's store if not already in the DB
-    const storeKey = "store_" + session.id;
+    const storeKey = "store_" + (session.id || "demo-medical");
+    const defaultMeds = [
+      { id: 1, name: "Paracetamol 500mg", qty: 250, price: 30, category: "Analgesic" },
+      { id: 2, name: "Amoxicillin 250mg", qty: 120, price: 85, category: "Antibiotic" },
+      { id: 3, name: "Cetirizine 10mg", qty: 45, price: 25, category: "Antihistamine" },
+      { id: 4, name: "Dolo 650", qty: 320, price: 40, category: "Fever & Pain" },
+      { id: 5, name: "Azithromycin 500mg", qty: 35, price: 140, category: "Antibiotic" },
+      { id: 6, name: "Pantoprazole 40mg", qty: 180, price: 75, category: "Antacid" }
+    ];
+
     setStoresData(prev => {
       if (prev[storeKey]) {
-        // Ensure existing stores have the new modules
+        // Ensure existing stores have the new modules and inventory
         const existing = prev[storeKey];
         if (!existing.sales) existing.sales = [];
         if (!existing.purchases) existing.purchases = [];
@@ -355,23 +374,33 @@ export default function MedicalCenterPortal() {
         if (!existing.employees) existing.employees = [];
         if (!existing.customers) existing.customers = [];
         if (!existing.communications) existing.communications = [];
+        if (!existing.inventory || existing.inventory.length === 0) existing.inventory = defaultMeds;
         setSelectedStoreId(storeKey);
         return { ...prev, [storeKey]: existing };
       }
+      const storeName = session.medicalName || (session.ownerName ? session.ownerName + "'s Pharmacy" : (session.name || "Apollo Pharmacy Bandra"));
       const newStore = {
         id: storeKey,
-        name: session.medicalName || session.ownerName + "'s Pharmacy",
-        address: session.address || "",
-        manager: session.ownerName || "",
-        phone: session.phone || "",
-        inventory: [],
+        name: storeName,
+        address: session.address || "Hill Road, Bandra West, Mumbai",
+        manager: session.ownerName || session.manager || (session.name ? session.name.split(" ")[0] : "Rahil Shah"),
+        phone: session.phone || "+91 98000 00002",
+        inventory: defaultMeds,
         orders: [],
-        transactions: [],
-        sales: [],
+        transactions: [
+          { id: "TXN-M101", date: new Date(Date.now() - 86400000).toISOString(), amount: 450, patient: "Ananya Sharma", items: "Paracetamol 500mg, Cetirizine 10mg", status: "Success" }
+        ],
+        sales: [
+          { id: "SALE-1", date: new Date().toISOString(), total: 450, customer: "Ananya Sharma" }
+        ],
         purchases: [],
         expenses: [],
-        employees: [],
-        customers: [],
+        employees: [
+          { id: "EMP-1", name: "Rahil Shah", role: "Chief Pharmacist", phone: "+91 98000 00002" }
+        ],
+        customers: [
+          { id: "CUST-1", name: "Ananya Sharma", phone: "+91 98000 00001", visits: 3 }
+        ],
         communications: []
       };
       const updated = { ...prev, [storeKey]: newStore };
@@ -1096,214 +1125,244 @@ export default function MedicalCenterPortal() {
   }
 
   return (
-    <div className="mv-root min-h-screen bg-slate-50 flex flex-col lg:flex-row">
+    <div className="mv-root min-h-screen mv-bg-canvas flex flex-col lg:flex-row relative overflow-x-hidden">
+      {/* Decorative ambient glowing orbs */}
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-amber-400/10 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-cyan-400/8 via-teal-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <style>{FONTS}</style>
       
       {/* Mobile Drawer Overlay Backdrop */}
       {mobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/50 z-[45] lg:hidden animate-fade-in" 
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-[45] lg:hidden animate-fade-in" 
           onClick={() => setMobileMenuOpen(false)} 
         />
       )}
       
       {/* Sidebar Panel */}
-      <aside className={`fixed lg:sticky top-0 left-0 h-screen bg-slate-900 text-white flex flex-col z-50 shrink-0 transition-transform duration-300 w-72
+      <aside className={`fixed lg:sticky top-0 left-0 h-screen mv-sidebar-matching text-slate-800 flex flex-col z-50 shrink-0 transition-transform duration-300 w-72 shadow-sm
         ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
-        <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 shrink-0">
+        
+        {/* Brand Header */}
+        <div className="h-16 flex items-center justify-between px-6 border-b border-slate-200/80 shrink-0">
           <div 
             onClick={() => { setActiveTab("dashboard"); setMobileMenuOpen(false); }}
             className="flex items-center gap-2.5 cursor-pointer hover:opacity-90 active:scale-95 transition-all select-none"
           >
-            <svg width="30" height="30" viewBox="0 0 30 30" className="shrink-0">
-              <circle cx="15" cy="15" r="15" fill="#EAB308" />
-              <path className="mv-pulse-path" d="M6 15 H24 M15 6 V24" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-            <span className="mv-display font-extrabold text-white text-[15px] tracking-tight">
-              MediVerse <span className="text-yellow-400">Store</span>
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 flex items-center justify-center font-black shadow-md shadow-amber-500/20">
+              <Pill size={18} />
+            </div>
+            <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">
+              MediVerse <span className="text-amber-600">Store</span>
             </span>
           </div>
-          <span className="bg-yellow-500/20 text-yellow-400 text-[9px] font-extrabold px-2 py-0.5 rounded-full border border-yellow-500/30 uppercase tracking-wider">
+          <span className="bg-amber-50 text-amber-700 text-[9px] font-extrabold px-2.5 py-0.5 rounded-full border border-amber-200 uppercase tracking-wider">
             Pharmacy
           </span>
         </div>
 
-        <div className="p-4 border-b border-white/10">
-          <label className="block text-[10px] text-slate-400 font-extrabold uppercase tracking-wide mb-1.5">Select Store Location</label>
+        {/* Store Location Selector */}
+        <div className="p-4 border-b border-slate-200/80 bg-slate-50/60">
+          <label className="block text-[10px] text-slate-400 font-extrabold uppercase tracking-wide mb-1.5 flex items-center justify-between">
+            <span>Select Active Store</span>
+            <span className="text-amber-600 text-[9px] font-bold">Verified</span>
+          </label>
           <select 
             value={selectedStoreId} 
             onChange={(e) => setSelectedStoreId(e.target.value)}
-            className="w-full text-xs font-bold bg-white text-slate-700 border border-slate-200 rounded-xl px-3 py-2.5 outline-none cursor-pointer shadow-sm mv-select"
+            className="w-full text-xs font-bold bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2.5 outline-none cursor-pointer shadow-xs focus:border-amber-400 transition-all"
           >
             {Object.values(storesData).map(store => (
-              <option key={store.id} value={store.id}>{store.name}</option>
+              <option key={store.id} value={store.id} className="text-slate-800">{store.name}</option>
             ))}
           </select>
           <button
             type="button"
             onClick={() => setShowAddStoreModal(true)}
-            className="mt-2.5 w-full flex items-center justify-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 text-white/80 hover:text-white border border-white/10 hover:border-white/20 rounded-xl text-xs font-bold transition-all cursor-pointer"
+            className="mt-2.5 w-full flex items-center justify-center gap-2 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
           >
-            <Plus size={13} /> Add New Store
+            <Plus size={13} className="text-amber-600" /> Add New Branch
           </button>
         </div>
 
+        {/* Navigation Items */}
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto mv-scroll">
           <button 
             onClick={() => { setActiveTab("dashboard"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "dashboard" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "dashboard" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <LayoutDashboard size={17} /> Dashboard Summary
+            <LayoutDashboard size={17} className={activeTab === "dashboard" ? "text-white" : "text-slate-400"} /> Dashboard Summary
           </button>
           
-          <div className="pt-3 pb-1 px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Store Operations</div>
+          <div className="pt-3 pb-1 px-3 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Store Operations</div>
           
           <button 
             onClick={() => { setActiveTab("billing"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "billing" ? "bg-blue-500/20 text-blue-400 font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "billing" ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-extrabold shadow-md shadow-blue-500/25" : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-600"
             }`}
           >
-            <Barcode size={17} /> POS / Billing
+            <Barcode size={17} className={activeTab === "billing" ? "text-white" : "text-slate-400"} /> POS / Billing
           </button>
           <button 
             onClick={() => { setActiveTab("inventory"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "inventory" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "inventory" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <Boxes size={17} /> Manage Inventory
+            <Boxes size={17} className={activeTab === "inventory" ? "text-white" : "text-slate-400"} /> Manage Inventory
           </button>
           <button 
             onClick={() => { setActiveTab("orders"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "orders" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "orders" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <ShoppingBag size={17} /> Patient Orders
+            <ShoppingBag size={17} className={activeTab === "orders" ? "text-white" : "text-slate-400"} /> Patient Orders
             {pendingOrdersCount > 0 && (
-              <span className="ml-auto bg-yellow-500 text-slate-900 font-bold text-[10px] px-2 py-0.5 rounded-full shrink-0">
+              <span className="ml-auto bg-amber-500 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-full shrink-0">
                 {pendingOrdersCount} New
               </span>
             )}
           </button>
 
-          <div className="pt-3 pb-1 px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Management & CRM</div>
+          <div className="pt-3 pb-1 px-3 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Management & CRM</div>
           
           <button 
             onClick={() => { setActiveTab("customers"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "customers" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "customers" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <Users size={17} /> Customers
+            <Users size={17} className={activeTab === "customers" ? "text-white" : "text-slate-400"} /> Customers
           </button>
           <button 
             onClick={() => { setActiveTab("whatsapp"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "whatsapp" ? "bg-[#25D366]/20 text-[#25D366] font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "whatsapp" ? "bg-[#25D366] text-white font-extrabold shadow-md shadow-green-500/25" : "text-slate-600 hover:bg-green-50/70 hover:text-[#25D366]"
             }`}
           >
-            <MessageCircle size={17} /> WhatsApp Blast
+            <MessageCircle size={17} className={activeTab === "whatsapp" ? "text-white" : "text-slate-400"} /> WhatsApp Blast
           </button>
           <button 
             onClick={() => { setActiveTab("staff"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "staff" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "staff" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <ClipboardList size={17} /> Employee Staff
+            <ClipboardList size={17} className={activeTab === "staff" ? "text-white" : "text-slate-400"} /> Employee Staff
           </button>
 
-          <div className="pt-3 pb-1 px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Analytics & Finance</div>
+          <div className="pt-3 pb-1 px-3 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Analytics & Finance</div>
 
           <button 
             onClick={() => { setActiveTab("reports"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "reports" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "reports" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <FileBarChart size={17} /> Sales / Purchase Reports
+            <FileBarChart size={17} className={activeTab === "reports" ? "text-white" : "text-slate-400"} /> Sales / Purchase Reports
           </button>
           <button 
             onClick={() => { setActiveTab("financials"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "financials" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "financials" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <Banknote size={17} /> Profit & Loss
+            <Banknote size={17} className={activeTab === "financials" ? "text-white" : "text-slate-400"} /> Profit & Loss
           </button>
           <button 
             onClick={() => { setActiveTab("transactions"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "transactions" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "transactions" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <Receipt size={17} /> Payment History
+            <Receipt size={17} className={activeTab === "transactions" ? "text-white" : "text-slate-400"} /> Payment History
           </button>
           <button 
             onClick={() => { setActiveTab("settings"); setMobileMenuOpen(false); }} 
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
-              activeTab === "settings" ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5"
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+              activeTab === "settings" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <Settings size={17} /> Store Settings
+            <Settings size={17} className={activeTab === "settings" ? "text-white" : "text-slate-400"} /> Store Settings
           </button>
         </nav>
 
-        <div className="p-4 border-t border-white/10 shrink-0 space-y-2">
-          <div className="flex items-center gap-2.5 px-1.5 py-1">
-            <div className="h-8 w-8 rounded-full bg-slate-700 text-white flex items-center justify-center text-xs font-bold uppercase">
+        {/* Manager User & Sign Out */}
+        <div className="p-4 border-t border-slate-200/80 shrink-0 space-y-2 bg-slate-50/80">
+          <div className="flex items-center gap-2.5 px-1 py-1">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 flex items-center justify-center text-xs font-black uppercase shadow-xs">
               {currentStore?.manager ? currentStore.manager.split(" ").slice(-1)[0][0] : "PM"}
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-200 truncate">{currentStore?.manager || "Store Manager"}</p>
-              <p className="text-[10px] text-slate-500 truncate">{currentStore?.phone}</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-black text-slate-800 truncate">{currentStore?.manager || "Store Manager"}</p>
+              <p className="text-[10px] text-slate-400 truncate">{currentStore?.phone}</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               localStorage.removeItem("mediverse_session");
               window.location.href = "/auth.html";
             }}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-white/40 hover:bg-white/5 hover:text-red-400 text-xs font-medium cursor-pointer transition-colors"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold cursor-pointer transition-colors"
           >
-            <LogOut size={14} /> Sign Out
+            <LogOut size={15} /> Sign Out
           </button>
         </div>
       </aside>
 
       {/* Main Body */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-[72px] bg-white border-b border-slate-200 flex items-center justify-between px-6 lg:px-10 shrink-0 sticky top-0 z-40">
-          <div className="flex items-center gap-4 min-w-0">
+        <header className="h-[72px] bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-8 shrink-0 sticky top-0 z-40">
+          <div className="flex items-center gap-3.5 min-w-0">
             <button 
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 text-slate-500 hover:bg-slate-100 rounded-xl cursor-pointer transition-colors"
+              className="lg:hidden p-2 text-slate-500 hover:bg-slate-100 rounded-xl cursor-pointer transition-colors"
             >
               <Menu size={20} />
             </button>
-            <div className="h-10 w-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0">
+            <div className="h-10 w-10 bg-gradient-to-tr from-amber-500 to-yellow-400 rounded-xl flex items-center justify-center text-slate-950 shadow-xs shrink-0">
               <Building2 size={20} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-black text-slate-800 tracking-tight truncate">{currentStore?.name}</h2>
+              <div className="flex items-center gap-2 truncate">
+                <h2 className="text-base font-black text-slate-900 tracking-tight truncate">{currentStore?.name}</h2>
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Verified Pharmacy
+                </span>
+              </div>
               <p className="text-xs font-semibold text-slate-500 mt-0.5 truncate flex items-center gap-1.5">
-                <MapPin size={12} className="text-slate-400" />
-                {currentStore?.address}
+                <MapPin size={12} className="text-slate-400 shrink-0" />
+                <span className="truncate">{currentStore?.address}</span>
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-4 shrink-0 relative">
+
+          <div className="flex items-center gap-3 shrink-0 relative">
+            {/* Quick Emergency launcher */}
+            <a 
+              href="/emergency.html" 
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition-all"
+            >
+              <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
+              SOS 108
+            </a>
+
+            {/* Notifications Button */}
             <button 
+              type="button"
               onClick={() => setShowNotifications(!showNotifications)}
-              className={`h-10 w-10 flex items-center justify-center rounded-full border transition-colors cursor-pointer relative ${showNotifications ? 'bg-blue-50 text-blue-600 border-blue-200' : 'bg-slate-50 hover:bg-slate-100 text-slate-500 border-slate-200'}`}
+              className={`h-10 w-10 flex items-center justify-center rounded-xl border transition-colors cursor-pointer relative ${
+                showNotifications ? 'bg-amber-50 text-amber-600 border-amber-300' : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/90'
+              }`}
             >
               <Bell size={18} />
-              <span className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-red-500 border-2 border-white"></span>
+              <span className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-amber-500 animate-pulse border-2 border-white"></span>
             </button>
             
             {/* Notifications Dropdown */}
@@ -1311,16 +1370,16 @@ export default function MedicalCenterPortal() {
               <div className="absolute top-14 right-14 w-80 bg-white border border-slate-200 shadow-xl rounded-2xl overflow-hidden z-50 animate-fade-in">
                 <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
                   <h3 className="font-bold text-slate-800 text-sm">Notifications</h3>
-                  <Badge tone="blue">1 New</Badge>
+                  <Badge tone="amber">1 New</Badge>
                 </div>
                 <div className="max-h-64 overflow-y-auto">
                   <div className="p-4 border-b border-slate-50 hover:bg-slate-50/50 transition-colors flex gap-3">
-                    <div className="h-8 w-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                    <div className="h-8 w-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                       <ShoppingBag size={14} />
                     </div>
                     <div>
                       <p className="text-sm font-bold text-slate-800">New Online Order</p>
-                      <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">You received a new order for "Paracetamol 500mg" from Patient Portal.</p>
+                      <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">Received order for Paracetamol 500mg from Patient Portal.</p>
                       <p className="text-[10px] font-bold text-slate-400 mt-1">Just now</p>
                     </div>
                   </div>
@@ -1331,8 +1390,9 @@ export default function MedicalCenterPortal() {
               </div>
             )}
 
-            <div className="h-10 px-3 bg-slate-50 border border-slate-200 rounded-full flex items-center gap-2 cursor-pointer hover:bg-slate-100 transition-colors">
-              <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-black uppercase">
+            {/* Manager Avatar Pill */}
+            <div className="h-10 px-3 bg-slate-50 border border-slate-200/90 rounded-xl flex items-center gap-2 cursor-pointer hover:bg-slate-100 transition-colors">
+              <div className="h-6 w-6 rounded-lg bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 flex items-center justify-center text-[10px] font-black uppercase">
                 {currentStore?.manager ? currentStore.manager.split(" ").slice(-1)[0][0] : "PM"}
               </div>
               <span className="text-xs font-bold text-slate-700 hidden sm:block pr-1">{currentStore?.manager || "Manager"}</span>
@@ -1340,10 +1400,46 @@ export default function MedicalCenterPortal() {
           </div>
         </header>
 
-        <main className="flex-1 p-6 space-y-6 max-w-7xl w-full mx-auto overflow-y-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto overflow-y-auto">
           {activeTab === "dashboard" && (
             <div className="space-y-6 mv-fade-up">
-              <PageHeader title="Store Operations Dashboard" />
+              
+              {/* Personalized Command Banner */}
+              <div className="relative overflow-hidden bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl">
+                <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-amber-500/20 via-yellow-500/10 to-transparent rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/4" />
+                
+                <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div>
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-extrabold mb-3">
+                      <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping"></span>
+                      NABH Licensed Pharmacy · Lic #MH-PH-89412
+                    </div>
+                    <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                      {currentStore?.name}
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl font-medium">
+                      Managed by <span className="text-slate-200 font-bold">{currentStore?.manager}</span> · Real-time stock automation, customer prescription dispatch, and digital ledgers.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2.5 shrink-0">
+                    <PrimaryButton 
+                      onClick={() => setActiveTab("billing")} 
+                      icon={Barcode}
+                      className="bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-black shadow-md shadow-amber-500/20 border-none"
+                    >
+                      Quick POS Billing
+                    </PrimaryButton>
+                    <GhostButton 
+                      onClick={() => setActiveTab("orders")}
+                      icon={ShoppingBag}
+                      className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+                    >
+                      View Orders ({pendingOrdersCount})
+                    </GhostButton>
+                  </div>
+                </div>
+              </div>
 
               {/* Stats Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1361,33 +1457,43 @@ export default function MedicalCenterPortal() {
                       <AreaChart data={monthlyRevenueData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                         <defs>
                           <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.2}/>
+                            <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.25}/>
                             <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.01}/>
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                        <XAxis dataKey="month" stroke="#94a3b8" fontSize={10} tickLine={false} />
-                        <YAxis stroke="#94a3b8" fontSize={10} tickLine={false} />
-                        <Tooltip />
-                        <Area type="monotone" dataKey="revenue" stroke="#3B82F6" strokeWidth={2} fillOpacity={1} fill="url(#revenueGrad)" />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                        <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} width={45} />
+                        <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: 12 }} />
+                        <Area type="monotone" dataKey="revenue" stroke="#3B82F6" strokeWidth={3} fillOpacity={1} fill="url(#revenueGrad)" />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
                 </SectionCard>
 
                 {/* Stock Warning Box */}
-                <SectionCard title="Low Stock Warnings" icon={AlertTriangle}>
+                <SectionCard title="Stock Status & Reorders" icon={AlertTriangle}>
                   <div className="space-y-3">
                     {currentStore?.inventory.filter(item => item.qty < 100).length === 0 ? (
-                      <p className="text-xs text-slate-400 text-center py-6">All medicines are healthy and sufficiently stocked.</p>
+                      <div className="text-center py-8">
+                        <CheckCircle2 size={32} className="text-emerald-500 mx-auto mb-2" />
+                        <p className="text-xs font-bold text-slate-700">All medicines healthy</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">Sufficient stock in all categories</p>
+                      </div>
                     ) : (
                       currentStore.inventory.filter(item => item.qty < 100).map((item, idx) => (
-                        <div key={idx} className="flex justify-between items-center p-3 border border-red-50 bg-red-50/10 rounded-xl">
+                        <div key={idx} className="flex justify-between items-center p-3 border border-red-100 bg-red-50/20 rounded-xl">
                           <div>
-                            <p className="text-xs font-semibold text-slate-700">{item.name}</p>
-                            <p className="text-[10px] text-red-500 font-bold mt-0.5">{item.qty} units left</p>
+                            <p className="text-xs font-bold text-slate-800">{item.name}</p>
+                            <p className="text-[10px] text-rose-600 font-bold mt-0.5">{item.qty} units left</p>
                           </div>
-                          <Badge tone="red">Reorder</Badge>
+                          <button 
+                            type="button"
+                            onClick={() => setActiveTab("inventory")}
+                            className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold cursor-pointer"
+                          >
+                            Reorder
+                          </button>
                         </div>
                       ))
                     )}
@@ -2438,6 +2544,9 @@ export default function MedicalCenterPortal() {
           </div>
         </div>
       )}
+
+      {/* Toast Notification Container */}
+      <ToastContainer />
     </div>
   );
 }

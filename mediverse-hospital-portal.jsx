@@ -24,77 +24,81 @@ async function apiCall(endpoint, payload = null) {
   return data;
 }
 
-const session = { email: "admin@apollobandra.in" };
-const FONTS = `
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap');
-.mv-root { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
-.mv-display { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
-.mv-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-.mv-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
-@keyframes mv-pulse-line { 0% { stroke-dashoffset: 240; } 100% { stroke-dashoffset: 0; } }
-.mv-pulse-path { stroke-dasharray: 240; animation: mv-pulse-line 2.6s linear infinite; }
-@keyframes mv-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-.mv-fade-up { animation: mv-fade-up 0.35s ease both; }
-`;
-
-const hospital = { name: "Apollo Hospital, Bandra", id: "MV-HSP-0091", type: "Multi-specialty · 320 beds", admin: "Sunita Rao (Admin)" };
-
-const departments = [];
-
-
-const BED_STATUSES = ['AVAILABLE', 'OCCUPIED', 'RESERVED', 'CLEANING', 'MAINTENANCE', 'UNAVAILABLE'];
-const BED_TYPES = ['General', 'ICU', 'Emergency', 'Private Room', 'Pediatric', 'Maternity'];
-
-const generateInitialBeds = () => {
-  const beds = [];
-  let idCounter = 1;
-  const addBeds = (ward, type, total, occupied) => {
-    for (let i = 0; i < total; i++) {
-      beds.push({
-        id: `B-${idCounter++}`,
-        ward,
-        room: `Rm ${Math.floor(i / 4) + 1}`,
-        type,
-        status: i < occupied ? 'OCCUPIED' : 'AVAILABLE',
-        patient: i < occupied ? `Patient ${idCounter}` : null
-      });
-    }
-  };
-  addBeds('General Ward', 'General', 120, 94);
-  addBeds('ICU', 'ICU', 40, 35);
-  addBeds('Pediatric Ward', 'Pediatric', 30, 12);
-  addBeds('Maternity Ward', 'Maternity', 25, 18);
-  addBeds('Emergency', 'Emergency', 20, 15);
-  return beds;
-};
-
-// We will load from localStorage or use initial
-const getBedRecords = () => {
+function getHospitalSession() {
   try {
-    const saved = localStorage.getItem(`mediverse_bed_records_${session.email}`);
-    if (saved) return JSON.parse(saved);
+    const s = JSON.parse(localStorage.getItem("mediverse_session"));
+    if (s && (s.role === "hospital" || s.hospitalName)) return s;
   } catch (e) {}
-  const initial = generateInitialBeds();
-  localStorage.setItem(`mediverse_bed_records_${session.email}`, JSON.stringify(initial));
-  return initial;
+  return {
+    email: "hospital@mediverse.com",
+    name: "Lilavati Hospital & Research Centre",
+    hospitalName: "Lilavati Hospital & Research Centre",
+    hospitalId: "HOSP-3",
+    admin: "Sunita Rao (Admin)",
+    type: "Multi-specialty · 320 beds",
+    role: "hospital"
+  };
+}
+
+const session = getHospitalSession();
+const hospital = {
+  name: session.hospitalName || session.name || "Lilavati Hospital & Research Centre",
+  id: session.hospitalId || "MV-HSP-0091",
+  type: session.type || "Multi-specialty · 320 beds",
+  admin: session.admin || session.name || "Sunita Rao (Admin)",
+  email: session.email || "hospital@mediverse.com"
 };
+
+const departments = [
+  { name: "Cardiology", doctors: 8, patients: 45, occupancy: 82 },
+  { name: "Neurology", doctors: 6, patients: 32, occupancy: 70 },
+  { name: "Pediatrics", doctors: 5, patients: 28, occupancy: 55 },
+  { name: "Orthopedics", doctors: 7, patients: 39, occupancy: 78 },
+  { name: "Emergency Care", doctors: 10, patients: 62, occupancy: 90 },
+];
+
+const revenueTrend = [
+  { month: "Jan", revenue: 42 },
+  { month: "Feb", revenue: 48 },
+  { month: "Mar", revenue: 51 },
+  { month: "Apr", revenue: 49 },
+  { month: "May", revenue: 55 },
+  { month: "Jun", revenue: 58 },
+];
+
+const doctorsList = [
+  { id: "DOC-101", name: "Dr. Rohan Mehta", dept: "Cardiology", role: "Chief Cardiologist", status: "On duty", patients: 14, attendance: "Present", email: "rohan.mehta@apollobandra.in", phone: "+91 98200 12345" },
+  { id: "DOC-102", name: "Dr. Kavita Iyer", dept: "Dermatology", role: "Senior Consultant", status: "On duty", patients: 9, attendance: "Present", email: "kavita.iyer@apollobandra.in", phone: "+91 98200 23456" },
+  { id: "DOC-103", name: "Dr. Aditya Rao", dept: "Neurology", role: "Head of Neuro", status: "On duty", patients: 11, attendance: "Present", email: "aditya.rao@apollobandra.in", phone: "+91 98200 34567" },
+  { id: "DOC-104", name: "Dr. Rajesh Sharma", dept: "General Medicine", role: "Attending Physician", status: "Off duty", patients: 0, attendance: "Leave", email: "rajesh.sharma@apollobandra.in", phone: "+91 98200 45678" }
+];
+
+const nursesList = [
+  { id: "NUR-201", name: "Sister Deepa Menon", dept: "ICU", role: "Head ICU Nurse", status: "On duty", patients: 6, attendance: "Present", email: "deepa.menon@apollobandra.in", phone: "+91 98111 22334" },
+  { id: "NUR-202", name: "Pooja Jadhav", dept: "Emergency", role: "Senior Triage Nurse", status: "On duty", patients: 8, attendance: "Present", email: "pooja.jadhav@apollobandra.in", phone: "+91 98111 33445" },
+  { id: "NUR-203", name: "Ancy Thomas", dept: "General Ward", role: "Staff Nurse", status: "Off duty", patients: 0, attendance: "Leave", email: "ancy.thomas@apollobandra.in", phone: "+91 98111 44556" }
+];
+
+const staffList = [
+  { id: "STF-301", name: "Suresh Patil", dept: "Radiology", role: "CT/MRI Technician", status: "On duty", patients: 12, attendance: "Present", email: "suresh.patil@apollobandra.in", phone: "+91 98333 11223" },
+  { id: "STF-302", name: "Ganesh Shinde", dept: "Pathology Lab", role: "Senior Lab Biochemist", status: "On duty", patients: 24, attendance: "Present", email: "ganesh.shinde@apollobandra.in", phone: "+91 98333 22334" },
+  { id: "STF-303", name: "Ramesh More", dept: "Facility", role: "Biomedical Engineer", status: "On duty", patients: 0, attendance: "Present", email: "ramesh.more@apollobandra.in", phone: "+91 98333 33445" }
+];
+
+const otSchedule = [
+  { room: "OT 1 (Cardiac)", surgery: "Coronary Angioplasty", surgeon: "Dr. Rohan Mehta", time: "09:30 AM", status: "Scheduled" },
+  { room: "OT 2 (Neuro)", surgery: "Craniotomy Hematoma", surgeon: "Dr. Aditya Rao", time: "11:00 AM", status: "In progress" },
+  { room: "OT 3 (General)", surgery: "Laparoscopic Appendectomy", surgeon: "Dr. Rajesh Sharma", time: "02:00 PM", status: "Scheduled" }
+];
+
+const billing = [
+  { patient: "Rajesh Khanna", invoice: "INV-9821", amount: "₹45,000", status: "Paid" },
+  { patient: "Sunita Deshmukh", invoice: "INV-9822", amount: "₹18,500", status: "Insurance claim" },
+  { patient: "Anand Verma", invoice: "INV-9823", amount: "₹8,200", status: "Paid" },
+  { patient: "Meera Nair", invoice: "INV-9824", amount: "₹62,000", status: "Pending" }
+];
 
 const bedData = []; // fallback
-
-
-const doctorsList = [];
-
-const nursesList = [];
-
-const staffList = [];
-
-const revenueTrend = [];
-
-const inventory = [];
-
-const billing = [];
-
-const otSchedule = [];
 
 const NAV = [
   { group: "Overview", items: [{ id: "dashboard", label: "Hospital Overview", icon: LayoutDashboard }, { id: "departments", label: "Departments", icon: Building2 }] },
@@ -823,9 +827,20 @@ function BillingPage({ billing, refreshData }) {
   );
 }
 
-const initialUnifiedInventory = [];
+const initialUnifiedInventory = [
+  { id: "INV-101", item: "Surgical Face Masks N95", category: "PPE", stock: 1200, reorder: 300, status: "In stock" },
+  { id: "INV-102", item: "Sterile Latex Gloves (M)", category: "PPE", stock: 850, reorder: 200, status: "In stock" },
+  { id: "INV-103", item: "Normal Saline IV 500ml", category: "Hospital Supply", stock: 45, reorder: 100, status: "Low stock" },
+  { id: "INV-104", item: "Paracetamol IV Infusion", category: "Pharmacy", stock: 160, reorder: 50, status: "In stock" },
+  { id: "INV-105", item: "Rapid Troponin-I Test Kits", category: "Reagents", stock: 25, reorder: 50, status: "Low stock" },
+  { id: "INV-106", item: "Endotracheal Tubes 7.5mm", category: "Hospital Supply", stock: 95, reorder: 30, status: "In stock" }
+];
 
-const initialTransactions = [];
+const initialTransactions = [
+  { id: "TX-901", date: "2026-09-23 10:15", item: "Surgical Face Masks N95", type: "RECEIVED", qty: 500, user: "Dr. Sunita Rao" },
+  { id: "TX-902", date: "2026-09-22 14:30", item: "Normal Saline IV 500ml", type: "USED", qty: -20, user: "ICU Ward Staff" },
+  { id: "TX-903", date: "2026-09-21 09:00", item: "Rapid Troponin-I Test Kits", type: "USED", qty: -15, user: "Emergency Triage" }
+];
 
 function InventoryPage() {
   const [inventoryList, setInventoryList] = useState(initialUnifiedInventory);
@@ -1188,7 +1203,7 @@ function Logo({ collapsed }) {
   return (
     <div className="flex items-center gap-2.5 px-1">
       <svg width="30" height="30" viewBox="0 0 30 30" className="shrink-0"><circle cx="15" cy="15" r="15" fill="#2563EB" /><path className="mv-pulse-path" d="M4 15 L10 15 L12.5 8 L16 22 L18.5 15 L26 15" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      {!collapsed && <span className="mv-display font-extrabold text-white text-[15px] tracking-tight">MediVerse <span className="text-cyan-400">AI</span></span>}
+      {!collapsed && <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">MediVerse <span className="text-blue-600">AI</span></span>}
     </div>
   );
 }
@@ -1196,20 +1211,102 @@ function Logo({ collapsed }) {
 function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapsed }) {
   return (
     <>
-      {mobileOpen && <div className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden" onClick={() => setMobileOpen(false)} />}
-      <aside className={`fixed lg:sticky top-0 h-screen bg-slate-900 z-50 flex flex-col transition-all duration-300 ${collapsed ? "w-20" : "w-72"} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
-        <div className="h-16 flex items-center justify-between px-5 border-b border-white/10 shrink-0"><Logo collapsed={collapsed} /><button className="lg:hidden text-white/60" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
-        <nav className="flex-1 overflow-y-auto mv-scroll py-4 px-3 space-y-6">
+      {mobileOpen && (
+        <div 
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden" 
+          onClick={() => setMobileOpen(false)} 
+        />
+      )}
+      <aside className={`fixed lg:sticky top-0 h-screen mv-sidebar-matching z-50 flex flex-col transition-all duration-300 shadow-sm ${
+        collapsed ? "w-20" : "w-72"
+      } ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
+        
+        {/* Brand Header */}
+        <div className="h-16 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0">
+          <Logo collapsed={collapsed} />
+          <button 
+            type="button"
+            className="lg:hidden text-slate-400 hover:text-slate-700 p-1 rounded-lg" 
+            onClick={() => setMobileOpen(false)}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Navigation Group Items */}
+        <nav className="flex-1 overflow-y-auto mv-scroll py-4 px-3 space-y-5">
           {NAV.map((group) => (
             <div key={group.group}>
-              {!collapsed && <p className="text-[10px] uppercase tracking-wider text-white/30 font-semibold px-3 mb-2">{group.group}</p>}
-              <div className="space-y-1">{group.items.map((item) => { const isActive = active === item.id; return (<button key={item.id} onClick={() => { go(item.id); setMobileOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors relative ${isActive ? "bg-white/10 text-white font-semibold" : "text-white/60 hover:bg-white/5 hover:text-white/90"}`}>{isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-1 bg-cyan-400 rounded-r-full" />}<item.icon size={17} className="shrink-0" />{!collapsed && <span className="truncate">{item.label}</span>}</button>); })}</div>
+              {!collapsed && (
+                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold px-3 mb-2 flex items-center justify-between">
+                  <span>{group.group}</span>
+                </p>
+              )}
+              <div className="space-y-1">
+                {group.items.map((item) => { 
+                  const isActive = active === item.id; 
+                  return (
+                    <button 
+                      key={item.id} 
+                      onClick={() => { go(item.id); setMobileOpen(false); }} 
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+                        isActive 
+                          ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-extrabold shadow-md shadow-blue-500/25" 
+                          : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-600"
+                      }`}
+                    >
+                      <item.icon size={17} className={`shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </button>
+                  ); 
+                })}
+              </div>
             </div>
           ))}
         </nav>
-        <div className="p-3 border-t border-white/10 shrink-0">
-          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-white/50 hover:bg-white/5 hover:text-white/80 text-xs font-medium">{collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse</>}</button>
-          <button onClick={() => { localStorage.clear(); window.location.href = "/auth.html"; }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/50 hover:bg-white/5 hover:text-red-300 text-sm"><LogOut size={17} /> {!collapsed && "Sign out"}</button>
+
+        {/* SOS Emergency Direct Launcher in Sidebar */}
+        {!collapsed && (
+          <div className="p-3 mx-3 mb-2 rounded-2xl bg-gradient-to-br from-rose-50 to-orange-50 border border-rose-200/80 shadow-xs shrink-0">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[10px] font-extrabold uppercase text-rose-700 tracking-wider flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
+                Emergency Ops
+              </span>
+              <span className="text-[9px] font-bold text-rose-600 bg-rose-100/80 px-1.5 py-0.5 rounded">24/7</span>
+            </div>
+            <p className="text-[11px] text-slate-600 font-medium leading-snug">
+              Rapid ambulance GPS dispatch & live trauma triage.
+            </p>
+            <a
+              href="/emergency.html"
+              className="mt-2.5 w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold transition-all shadow-sm shadow-rose-500/20"
+            >
+              <Ambulance size={13} /> Launch SOS Dispatch
+            </a>
+          </div>
+        )}
+
+        {/* Footer Actions */}
+        <div className="p-3 border-t border-slate-200/80 shrink-0 space-y-1">
+          <button 
+            type="button"
+            onClick={() => setCollapsed((c) => !c)} 
+            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 text-xs font-semibold cursor-pointer transition-colors"
+          >
+            {collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse Sidebar</>}
+          </button>
+          
+          <button 
+            type="button"
+            onClick={() => { 
+              localStorage.removeItem("mediverse_session"); 
+              window.location.href = "/auth.html"; 
+            }} 
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold cursor-pointer transition-colors"
+          >
+            <LogOut size={16} /> {!collapsed && "Sign out"}
+          </button>
         </div>
       </aside>
     </>
@@ -1221,22 +1318,131 @@ function Topbar({ active, setMobileOpen }) {
   const meta = PAGE_TITLES[active];
   
   const handleSignOut = () => {
-    localStorage.clear();
+    localStorage.removeItem("mediverse_session");
     window.location.href = "/auth.html";
   };
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/80 backdrop-blur-md border-b border-slate-200/70 flex items-center justify-between px-4 sm:px-6 gap-3">
+    <header className="sticky top-0 z-30 h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 gap-3">
+      {/* Mobile toggle & Breadcrumb */}
       <div className="flex items-center gap-3 min-w-0">
-        <button className="lg:hidden text-slate-500" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
-        <div className="hidden sm:block min-w-0"><p className="text-[11px] text-slate-400 flex items-center gap-1 truncate"><Home size={11} /> Hospital Admin <ChevronRight size={11} /> {meta?.group}</p><p className="text-sm font-bold text-slate-800 mv-display truncate">{meta?.label}</p></div>
+        <button 
+          type="button"
+          className="lg:hidden text-slate-500 hover:text-slate-800 p-1.5 rounded-xl hover:bg-slate-100 cursor-pointer" 
+          onClick={() => setMobileOpen(true)}
+        >
+          <Menu size={20} />
+        </button>
+        <div className="min-w-0">
+          <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-slate-400 truncate">
+            <Home size={12} className="text-blue-600" />
+            <span>MediVerse</span>
+            <ChevronRight size={11} className="text-slate-300" />
+            <span className="text-blue-600">{hospital.name.split(",")[0]}</span>
+            <ChevronRight size={11} className="text-slate-300" />
+            <span>{meta?.group || "Overview"}</span>
+          </div>
+          <p className="text-sm sm:text-base font-black text-slate-900 tracking-tight truncate">
+            {meta?.label || "Hospital Overview"}
+          </p>
+        </div>
       </div>
-      <div className="hidden md:flex items-center flex-1 max-w-sm relative"><Search size={15} className="absolute left-3 text-slate-400" /><input placeholder="Search doctors, patients, invoices…" className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100/80 text-sm text-slate-600 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200" /></div>
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        <button className="relative h-9 w-9 rounded-xl border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-50"><Bell size={17} /><span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 text-white text-[9px] flex items-center justify-center font-bold">5</span></button>
+
+      {/* Global Interactive Search Input */}
+      <div className="hidden md:flex items-center flex-1 max-w-sm mx-2">
+        <div className="relative w-full">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <input 
+            type="text"
+            placeholder="Search doctors, ward beds, invoices..." 
+            className="w-full bg-slate-100/90 focus:bg-white text-xs border border-transparent focus:border-blue-400 rounded-xl pl-9 pr-3 py-2.5 text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:shadow-xs" 
+          />
+        </div>
+      </div>
+
+      {/* Quick Action Badges */}
+      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        {/* Live ICU Telemetry Pill */}
+        <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          ICU: 35/40 Occupied
+        </div>
+
+        {/* SOS Emergency button */}
+        <a 
+          href="/emergency.html" 
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition-all"
+        >
+          <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
+          <Ambulance size={14} className="text-rose-600" /> SOS 108
+        </a>
+
+        {/* Notifications */}
+        <button 
+          type="button"
+          className="relative h-10 w-10 rounded-xl border border-slate-200/90 hover:border-slate-300 text-slate-600 flex items-center justify-center hover:bg-slate-50 transition-colors cursor-pointer"
+        >
+          <Bell size={18} />
+          <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center font-black animate-pulse">
+            5
+          </span>
+        </button>
+
+        {/* Profile Dropdown */}
         <div className="relative">
-          <button onClick={() => setMenuOpen((m) => !m)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-slate-50"><div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center text-xs font-bold mv-display">SR</div><ChevronDown size={14} className="text-slate-400 hidden sm:block" /></button>
-          {menuOpen && (<div className="absolute right-0 mt-2 w-48 bg-white rounded-xl border border-slate-200 shadow-lg py-1.5 mv-fade-up"><p className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50">admin@apollobandra.in</p><button className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 flex items-center gap-2"><User size={14} /> Profile</button><button className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 flex items-center gap-2"><Settings size={14} /> Settings</button><button onClick={handleSignOut} className="w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-red-50 flex items-center gap-2"><LogOut size={14} /> Sign out</button></div>)}
+          <button 
+            type="button"
+            onClick={() => setMenuOpen((m) => !m)} 
+            className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-black shadow-xs">
+              {hospital.admin.split(" ").map(n => n[0]).slice(0, 2).join("")}
+            </div>
+            <div className="text-left hidden sm:block">
+              <p className="text-xs font-black text-slate-900 leading-tight">
+                {hospital.admin.split(" ")[0]}
+              </p>
+              <p className="text-[10px] font-bold text-slate-400">
+                Command Admin
+              </p>
+            </div>
+            <ChevronDown size={14} className="text-slate-400 hidden sm:block" />
+          </button>
+
+          {menuOpen && (
+            <div 
+              onClick={(e) => e.stopPropagation()}
+              className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-slate-200 shadow-xl py-2 mv-fade-up z-[9999]"
+            >
+              <div className="px-4 py-2 border-b border-slate-100">
+                <p className="text-xs font-extrabold text-slate-900">{hospital.admin}</p>
+                <p className="text-[10px] text-slate-400 truncate">{hospital.email}</p>
+              </div>
+              <button 
+                type="button"
+                onClick={() => { setMenuOpen(false); }} 
+                className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+              >
+                <User size={15} className="text-slate-400" /> Admin Profile
+              </button>
+              <button 
+                type="button"
+                onClick={() => { setMenuOpen(false); }} 
+                className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+              >
+                <Settings size={15} className="text-slate-400" /> Hospital Config
+              </button>
+              <div className="pt-1 border-t border-slate-100">
+                <button 
+                  type="button"
+                  onClick={handleSignOut} 
+                  className="w-full text-left px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer"
+                >
+                  <LogOut size={15} /> Sign out
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>
@@ -1267,6 +1473,14 @@ function ToastProvider({ children }) {
   );
 }
 
+function getHospitalAuthHeaders() {
+  const token = session?.token || localStorage.getItem("mediverse_token") || localStorage.getItem(`token_${session?.email}`) || "";
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+  };
+}
+
 function SurgeryModal({ isOpen, onClose, onSuccess }) {
   const [form, setForm] = React.useState({ patientName: '', surgery: '', surgeon: '', room: '', date: '', time: '', duration: '', priority: 'Normal' });
   const [error, setError] = React.useState('');
@@ -1280,10 +1494,7 @@ function SurgeryModal({ isOpen, onClose, onSuccess }) {
     try {
       const res = await fetch('http://localhost:5000/api/hospital/surgeries', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + (localStorage.getItem(`token_${session.email}`) || '')
-        },
+        headers: getHospitalAuthHeaders(),
         body: JSON.stringify(form)
       });
       if (res.status === 409) {
@@ -1339,7 +1550,7 @@ function AddDepartmentModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await fetch('http://localhost:5000/api/hospital/departments', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ name }) });
+      await fetch('http://localhost:5000/api/hospital/departments', { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify({ name }) });
       toast('Department added successfully!');
       if (onSuccess) onSuccess();
       onClose();
@@ -1357,7 +1568,7 @@ function NewInvoiceModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await fetch('http://localhost:5000/api/hospital/invoices', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(form) });
+      await fetch('http://localhost:5000/api/hospital/invoices', { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify(form) });
       toast('Invoice created successfully!');
       if (onSuccess) onSuccess();
       onClose();
@@ -1375,7 +1586,7 @@ function RequestBloodModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await fetch('http://localhost:5000/api/hospital/blood-requests', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(form) });
+      await fetch('http://localhost:5000/api/hospital/blood-requests', { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify(form) });
       toast('Blood request submitted!');
       if (onSuccess) onSuccess();
       onClose();
@@ -1393,26 +1604,23 @@ export default function App() {
   
   const [bedRecords, setBedRecords] = useState([]);
   React.useEffect(() => { setBedRecords(getBedRecords()); }, []);
-  const [departmentsData, setDepartmentsData] = useState([]);
-  const [otScheduleData, setOtScheduleData] = useState([]);
-  const [billingData, setBillingData] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [departmentsData, setDepartmentsData] = useState(departments);
+  const [otScheduleData, setOtScheduleData] = useState(otSchedule);
+  const [billingData, setBillingData] = useState(billing);
+  const [loading, setLoading] = useState(false);
   
   const fetchData = React.useCallback(async () => {
-    setLoading(true);
     try {
       const [depRes, otRes, billRes] = await Promise.all([
-        fetch('http://localhost:5000/api/hospital/departments').then(r => r.ok ? r.json() : null).catch(()=>null),
-        fetch('http://localhost:5000/api/hospital/surgeries').then(r => r.ok ? r.json() : null).catch(()=>null),
-        fetch('http://localhost:5000/api/hospital/invoices').then(r => r.ok ? r.json() : null).catch(()=>null)
+        fetch('http://localhost:5000/api/hospital/departments', { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null),
+        fetch('http://localhost:5000/api/hospital/surgeries', { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null),
+        fetch('http://localhost:5000/api/hospital/invoices', { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null)
       ]);
-      if (depRes && Array.isArray(depRes)) setDepartmentsData(depRes);
-      if (otRes && Array.isArray(otRes)) setOtScheduleData(otRes);
-      if (billRes && Array.isArray(billRes)) setBillingData(billRes);
+      if (depRes && Array.isArray(depRes) && depRes.length > 0) setDepartmentsData(depRes); else setDepartmentsData(departments);
+      if (otRes && Array.isArray(otRes) && otRes.length > 0) setOtScheduleData(otRes); else setOtScheduleData(otSchedule);
+      if (billRes && Array.isArray(billRes) && billRes.length > 0) setBillingData(billRes); else setBillingData(billing);
     } catch(e) {
       console.log(e);
-    } finally {
-      setLoading(false);
     }
   }, []);
 
@@ -1430,10 +1638,13 @@ export default function App() {
   const Page = PAGES[active] || DashboardPage;
   return (
     <ToastProvider>
-    <div className="mv-root min-h-screen bg-slate-50 flex">
+    <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-hidden">
+      {/* Decorative ambient glowing orbs */}
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-cyan-400/12 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-teal-400/8 via-indigo-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <style>{FONTS}</style>
       <Sidebar active={active} go={setActive} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} collapsed={collapsed} setCollapsed={setCollapsed} />
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative z-10">
         <Topbar active={active} setMobileOpen={setMobileOpen} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24"><div key={active} className="mv-fade-up">
           {loading ? <div className="p-8 text-center text-slate-500">Loading data...</div> : <Page go={setActive} bedRecords={bedRecords} setBedRecords={setBedRecords} departments={departmentsData} otSchedule={otScheduleData} billing={billingData} refreshData={fetchData} />}
