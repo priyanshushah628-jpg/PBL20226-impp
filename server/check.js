@@ -1,0 +1,1 @@
+const sqlite3 = require('sqlite3'); const db = new sqlite3.Database('mediverse.sqlite'); db.get('SELECT isEmailVerified, isPhoneVerified, isVerified, role FROM Users WHERE email=\'priyanshu.shah@somaiya.edu\';', [], (err, row) => console.log(row));
