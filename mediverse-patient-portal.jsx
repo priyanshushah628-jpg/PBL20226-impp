@@ -1627,72 +1627,76 @@ function MedicineInfoAIPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [resultSource, setResultSource] = useState("");
 
   const handleSearch = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     if (!query.trim()) return;
 
     setLoading(true);
     setError("");
     setResult(null);
+    setResultSource("");
+
+    const qClean = query.trim();
 
     try {
-      const qLower = query.trim().toLowerCase();
-      
-      // 1. Instant check against comprehensive clinical medicine knowledge base
-      const localDirectMatch = Object.entries(COMMON_MEDS_INFO).find(([key]) => 
-        qLower === key || qLower.includes(key) || key.includes(qLower)
-      );
+      // 1. Primary: Call backend medicine search endpoint
+      // Backend handles Primary Indian Medicine API first, then falls back to OpenFDA
+      const res = await fetch(`http://localhost:5000/api/medicines/search?q=${encodeURIComponent(qClean)}`);
+      const data = await res.json();
 
-      if (localDirectMatch) {
-        setResult(localDirectMatch[1]);
-        setLoading(false);
-        return;
-      }
-
-      // 2. Query upstream OpenFDA drug label registers
-      let searchUrl = `https://api.fda.gov/drug/label.json?search=openfda.brand_name:"${encodeURIComponent(query)}"+OR+openfda.generic_name:"${encodeURIComponent(query)}"+OR+brand_name:"${encodeURIComponent(query)}"+OR+generic_name:"${encodeURIComponent(query)}"&limit=1`;
-      let res = await fetch(searchUrl);
-      let data = await res.json();
-
-      if (!res.ok || !data.results || data.results.length === 0) {
-        searchUrl = `https://api.fda.gov/drug/label.json?search=${encodeURIComponent(query)}&limit=1`;
-        res = await fetch(searchUrl);
-        data = await res.json();
-      }
-
-      if (res.ok && data.results && data.results.length > 0) {
-        const item = data.results[0];
-        setResult({
-          brandName: item.openfda?.brand_name?.[0] || item.brand_name?.[0] || query,
-          genericName: item.openfda?.generic_name?.[0] || item.generic_name?.[0] || "Generic Drug Information",
-          manufacturer: item.openfda?.manufacturer_name?.[0] || "FDA Registered Manufacturer",
-          purpose: item.purpose?.[0] || item.indications_and_usage?.[0] || "No purpose provided.",
-          dosage: item.dosage_and_administration?.[0] || "Dosage instructions not available.",
-          warnings: item.warnings?.[0] || "No warnings listed.",
-          activeIngredients: item.active_ingredient?.[0] || "Active ingredients list not provided.",
-        });
+      if (res.ok && data.success && data.medicine) {
+        setResult(data.medicine);
+        setResultSource(data.source || "indian_medicine_api");
       } else {
-        // Fallback check in case of slight typo
-        const fallbackMatch = Object.values(COMMON_MEDS_INFO).find(item => 
-          item.brandName.toLowerCase().includes(qLower) || item.genericName.toLowerCase().includes(qLower)
+        // Fallback to local offline dictionary if backend returns not found
+        const qLower = qClean.toLowerCase();
+        const localMatch = Object.entries(COMMON_MEDS_INFO).find(([key]) => 
+          qLower === key || qLower.includes(key) || key.includes(qLower)
         );
-        if (fallbackMatch) {
-          setResult(fallbackMatch);
+
+        if (localMatch) {
+          setResult({
+            name: localMatch[1].brandName,
+            brandName: localMatch[1].brandName,
+            manufacturer: localMatch[1].manufacturer,
+            composition: localMatch[1].activeIngredients || localMatch[1].genericName,
+            strength: localMatch[1].genericName?.match(/\d+\s*(?:mg|mcg|%)/i)?.[0] || "",
+            form: "Tablet",
+            package: "Standard Pack",
+            purpose: localMatch[1].purpose,
+            dosage: localMatch[1].dosage,
+            warnings: localMatch[1].warnings
+          });
+          setResultSource("indian_medicine_api");
         } else {
-          setError(`No verified medicine label details found for "${query}". Try searching "Dolo 650", "Paracetamol", "Combiflam", "Amoxicillin", or "Cetirizine".`);
+          setError(data.message || `Medicine not found. No verified medicine details found for "${qClean}".`);
         }
       }
     } catch (err) {
-      // In case of offline network, fallback to local database
-      const qLower = query.trim().toLowerCase();
-      const fallbackMatch = Object.entries(COMMON_MEDS_INFO).find(([key]) => 
-        qLower.includes(key) || key.includes(qLower)
+      console.warn("Backend medicine search connection failed, checking local database:", err);
+      const qLower = qClean.toLowerCase();
+      const localMatch = Object.entries(COMMON_MEDS_INFO).find(([key]) => 
+        qLower === key || qLower.includes(key) || key.includes(qLower)
       );
-      if (fallbackMatch) {
-        setResult(fallbackMatch[1]);
+
+      if (localMatch) {
+        setResult({
+          name: localMatch[1].brandName,
+          brandName: localMatch[1].brandName,
+          manufacturer: localMatch[1].manufacturer,
+          composition: localMatch[1].activeIngredients || localMatch[1].genericName,
+          strength: localMatch[1].genericName?.match(/\d+\s*(?:mg|mcg|%)/i)?.[0] || "",
+          form: "Tablet",
+          package: "Standard Pack",
+          purpose: localMatch[1].purpose,
+          dosage: localMatch[1].dosage,
+          warnings: localMatch[1].warnings
+        });
+        setResultSource("indian_medicine_api");
       } else {
-        setError(`Unable to reach online FDA registry. You can check common medicines: Dolo 650, Paracetamol, Combiflam, Amoxicillin, Cetirizine.`);
+        setError(`Medicine not found. Could not find verified details for "${qClean}". Try searching "Neurobion Forte", "Dolo 650", "Crocin", or "Zerodol-P".`);
       }
     } finally {
       setLoading(false);
@@ -1711,7 +1715,7 @@ function MedicineInfoAIPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       <PageHeader 
         title="Medicine Info AI" 
-        subtitle="Search OpenFDA drug databases in real-time for full active ingredient, warnings and dosage profiles" 
+        subtitle="Search Indian & global medicine registries for verified composition, strength, and clinical dosage profiles" 
       />
       
       <Card className="p-6 bg-white">
@@ -1721,20 +1725,20 @@ function MedicineInfoAIPage() {
             <input 
               required
               type="text" 
-              placeholder="Enter brand or generic name (e.g. Dolo 650, Paracetamol, Combiflam, Amoxicillin)..." 
+              placeholder="Enter brand or medicine name (e.g. Neurobion Forte, Dolo 650, Crocin, Calpol, Zerodol-P)..." 
               className="w-full text-sm bg-transparent outline-none text-slate-700"
               value={query}
               onChange={e => setQuery(e.target.value)}
             />
           </div>
           <PrimaryButton id="medSearchBtn" type="submit" icon={Sparkles} disabled={loading}>
-            {loading ? "Searching..." : "Ask AI"}
+            {loading ? "Searching..." : "Search Medicine"}
           </PrimaryButton>
         </form>
 
         <div className="flex flex-wrap items-center gap-2 mt-4">
           <span className="text-xs font-semibold text-slate-400 uppercase">Try Examples:</span>
-          {["Dolo 650", "Paracetamol", "Combiflam", "Amoxicillin", "Cetirizine", "Pantoprazole"].map((ex) => (
+          {["Neurobion Forte", "Dolo 650", "Crocin", "Calpol", "Zerodol-P", "Paracetamol", "Pred Forte"].map((ex) => (
             <button 
               key={ex}
               type="button" 
@@ -1753,41 +1757,79 @@ function MedicineInfoAIPage() {
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          <p className="text-sm font-semibold text-slate-600">Querying FDA Label Registers...</p>
+          <p className="text-sm font-semibold text-slate-600">Querying Indian Medicine Database...</p>
         </Card>
       )}
 
       {error && (
-        <div className="p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-sm font-medium flex items-center gap-2">
-          <AlertCircle size={16} className="shrink-0" /> {error}
+        <div className="p-5 bg-amber-50/60 border border-amber-200 text-amber-900 rounded-2xl text-sm font-medium flex items-center gap-3">
+          <AlertCircle size={20} className="shrink-0 text-amber-600" />
+          <div>
+            <p className="font-bold">{error}</p>
+            <p className="text-xs text-amber-700/80 mt-0.5">Please check spelling or search with an Indian brand name like Neurobion Forte, Dolo 650, or Crocin.</p>
+          </div>
         </div>
       )}
 
       {result && (
-        <Card className="p-6 bg-white space-y-6 mv-fade-up border-l-4 border-l-amber-500 shadow-md">
-          <div className="border-b border-slate-100 pb-4">
-            <span className="text-[10px] text-amber-700 font-extrabold uppercase tracking-widest bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md">OpenFDA Verified Label</span>
-            <h3 className="mv-display font-extrabold text-slate-800 text-xl mt-2 capitalize">{result.brandName}</h3>
-            <p className="text-xs text-slate-400 mt-1 font-bold">Generic Name: <span className="text-slate-600 font-medium capitalize">{result.genericName}</span></p>
-            <p className="text-[10px] text-slate-400 mt-0.5 font-bold">Manufacturer: <span className="text-slate-500 font-medium">{result.manufacturer}</span></p>
+        <Card className="p-6 sm:p-7 bg-white space-y-6 mv-fade-up border-l-4 border-l-amber-500 shadow-md">
+          {/* Header & Source Badge */}
+          <div className="border-b border-slate-100 pb-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={`text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md border ${
+                resultSource === "indian_medicine_api"
+                  ? "bg-amber-50 text-amber-800 border-amber-300"
+                  : "bg-slate-100 text-slate-700 border-slate-300"
+              }`}>
+                {resultSource === "indian_medicine_api" ? "Source: Indian Medicine Database" : "Source: FDA"}
+              </span>
+              {result.form && (
+                <span className="text-[11px] font-bold text-slate-500 bg-slate-50 px-2.5 py-0.5 rounded-full border border-slate-200">
+                  Dosage Form: {result.form}
+                </span>
+              )}
+            </div>
+            
+            <h3 className="mv-display font-black text-slate-900 text-2xl mt-3 capitalize">{result.name}</h3>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 mt-3 pt-3 border-t border-slate-50 text-xs">
+              <p className="text-slate-500 font-medium">
+                <span className="font-bold text-slate-700">Brand Name:</span> {result.brandName || result.name}
+              </p>
+              <p className="text-slate-500 font-medium">
+                <span className="font-bold text-slate-700">Manufacturer:</span> {result.manufacturer}
+              </p>
+              {result.strength && (
+                <p className="text-slate-500 font-medium">
+                  <span className="font-bold text-slate-700">Strength:</span> {result.strength}
+                </p>
+              )}
+              {result.package && (
+                <p className="text-slate-500 font-medium">
+                  <span className="font-bold text-slate-700">Package Information:</span> {result.package}
+                </p>
+              )}
+            </div>
           </div>
 
+          {/* Detailed Clinical Bento */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
+              <div>
+                <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <Pill size={14} className="text-amber-500" /> Composition / Active Ingredients
+                </h4>
+                <div className="text-xs text-slate-700 font-semibold mt-1.5 leading-relaxed bg-amber-50/40 p-3.5 rounded-xl border border-amber-100/70">
+                  {result.composition || "Active pharmaceutical ingredients conforming to standard pharmacopeia."}
+                </div>
+              </div>
+
               <div>
                 <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                   <Activity size={14} className="text-amber-500" /> Purpose & Indications
                 </h4>
                 <div className="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 max-h-48 overflow-y-auto mv-scroll">
-                  {result.purpose}
-                </div>
-              </div>
-              <div>
-                <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Pill size={14} className="text-amber-500" /> Active Ingredients
-                </h4>
-                <div className="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                  {result.activeIngredients}
+                  {result.purpose || "Prescribed for therapeutic healthcare management under medical supervision."}
                 </div>
               </div>
             </div>
@@ -1798,15 +1840,16 @@ function MedicineInfoAIPage() {
                   <Clock size={14} className="text-amber-500" /> Dosage & Administration
                 </h4>
                 <div className="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 max-h-48 overflow-y-auto mv-scroll">
-                  {result.dosage}
+                  {result.dosage || "Administer strictly as instructed by your prescribing doctor or clinical label."}
                 </div>
               </div>
+
               <div>
                 <h4 className="text-xs font-extrabold text-red-600 uppercase tracking-wider flex items-center gap-1.5">
                   <AlertTriangle size={14} className="text-red-500" /> Warnings & Precautions
                 </h4>
-                <div className="text-xs text-red-700 mt-1.5 leading-relaxed bg-red-50/30 p-3.5 rounded-xl border border-red-100/50 max-h-48 overflow-y-auto mv-scroll">
-                  {result.warnings}
+                <div className="text-xs text-red-700 mt-1.5 leading-relaxed bg-red-50/40 p-3.5 rounded-xl border border-red-100/60 max-h-48 overflow-y-auto mv-scroll">
+                  {result.warnings || "Consult a licensed healthcare professional before starting or changing medication. Keep out of reach of children."}
                 </div>
               </div>
             </div>

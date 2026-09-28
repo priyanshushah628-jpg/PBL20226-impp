@@ -6,6 +6,7 @@ const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const clinicRoutes = require('./routes/clinicRoutes');
 const hospitalRoutes = require('./routes/hospitalRoutes');
+const medicineRoutes = require('./routes/medicineRoutes');
 const sendEmail = require('./utils/sendEmail');
 
 const app = express();
@@ -18,6 +19,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/clinic', clinicRoutes);
 app.use('/api/hospital', hospitalRoutes);
+app.use('/api/medicines', medicineRoutes);
 
 app.post('/api/contact', async (req, res) => {
   try {
