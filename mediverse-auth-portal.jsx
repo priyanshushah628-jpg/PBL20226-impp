@@ -254,7 +254,7 @@ function Logo({ dark = false }) {
   );
 }
 
-function InputField({ icon: Icon, label, type = "text", placeholder, value, onChange, right, required = true, hint }) {
+function InputField({ icon: Icon, label, type = "text", placeholder, value, onChange, right, required = true, hint, name, autoComplete, ...rest }) {
   const handleChange = (e) => {
     if (type === "tel") {
       e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 10);
@@ -273,6 +273,8 @@ function InputField({ icon: Icon, label, type = "text", placeholder, value, onCh
         <Icon size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         <input 
           type={type} 
+          name={name}
+          autoComplete={autoComplete}
           placeholder={type === "tel" ? "e.g. 9876543210" : placeholder} 
           value={value} 
           onChange={handleChange} 
@@ -280,6 +282,7 @@ function InputField({ icon: Icon, label, type = "text", placeholder, value, onCh
           maxLength={type === "tel" ? 10 : undefined}
           className="mv-input" 
           style={{ paddingLeft: "2.75rem", paddingRight: right ? "2.75rem" : "1rem" }} 
+          {...rest}
         />
         {right && <div className="absolute right-3.5 top-1/2 -translate-y-1/2">{right}</div>}
       </div>
@@ -288,7 +291,7 @@ function InputField({ icon: Icon, label, type = "text", placeholder, value, onCh
   );
 }
 
-function PasswordField({ label = "Password", value, onChange, placeholder = "Enter password" }) {
+function PasswordField({ label = "Password", value, onChange, placeholder = "Enter password", name, autoComplete = "new-password", ...rest }) {
   const [show, setShow] = useState(false);
   return (
     <InputField 
@@ -297,6 +300,8 @@ function PasswordField({ label = "Password", value, onChange, placeholder = "Ent
       type={show ? "text" : "password"} 
       placeholder={placeholder} 
       value={value} 
+      name={name}
+      autoComplete={autoComplete}
       onChange={onChange}
       right={
         <button 
@@ -307,6 +312,7 @@ function PasswordField({ label = "Password", value, onChange, placeholder = "Ent
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       } 
+      {...rest}
     />
   );
 }
@@ -508,18 +514,16 @@ function LoginPage({ go }) {
     try {
       const params = new URLSearchParams(window.location.search);
       const roleParam = params.get("role");
-      const emailParam = params.get("email");
       if (roleParam) {
         setSelectedRole(roleParam);
-      }
-      if (emailParam) {
-        setEmail(emailParam);
       }
     } catch (e) {}
   }, []);
 
   const handleSelectRole = (role) => {
     setSelectedRole(role);
+    setEmail("");
+    setPassword("");
     setError("");
   };
 
@@ -591,17 +595,25 @@ function LoginPage({ go }) {
         })}
       </div>
       
-      <form onSubmit={handleLogin} className="space-y-4">
+      <form onSubmit={handleLogin} className="space-y-4" autoComplete="off">
+        {/* Hidden inputs to absorb browser autofill hooks */}
+        <input type="text" name="fake_usernamestub" style={{ display: "none" }} tabIndex={-1} autoComplete="off" />
+        <input type="password" name="fake_passwordstub" style={{ display: "none" }} tabIndex={-1} autoComplete="new-password" />
+
         <InputField 
           icon={Mail} 
           label="Email Address" 
           type="email" 
+          name="user_email_address"
+          autoComplete="off"
           placeholder="Enter email" 
           value={email} 
           onChange={e => setEmail(e.target.value)} 
         />
         <PasswordField 
           label="Password" 
+          name="user_secret_password"
+          autoComplete="new-password"
           value={password} 
           onChange={e => setPassword(e.target.value)} 
           placeholder="Enter password" 
