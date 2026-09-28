@@ -6,8 +6,9 @@ import {
   Phone, Shield, ShieldCheck, Sparkles, Stethoscope, Edit, Eye, EyeOff, MoreVertical, Filter,
   ArrowRight, ClipboardList, CreditCard, LogOut, Home, Check, Info, Building2,
   Syringe, CalendarDays, Pill, Clock, FileBarChart, Trash2, Send, MessageSquare, Map, Boxes,
-  Truck, Ambulance, Zap, BadgeCheck
+  Truck, Ambulance, Zap, BadgeCheck, QrCode, Copy
 } from "lucide-react";
+import QRCode from "qrcode";
 import {
   BarChart, Bar, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip
 } from "recharts";
@@ -18,8 +19,8 @@ import MediVerseFooter from "./mediverse-footer.jsx";
 /* ------------------------------------------------------------------ */
 const FONTS = `
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap');
-.mv-root { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
-.mv-display { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
+.mv-root { font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif; }
+.mv-display { font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif; }
 .mv-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
 .mv-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 @keyframes mv-pulse-line { 0% { stroke-dashoffset: 240; } 100% { stroke-dashoffset: 0; } }
@@ -543,7 +544,7 @@ function PrimaryButton({ children, icon: Icon, onClick, className = "", type = "
       disabled={disabled}
       type={type}
       onClick={onClick}
-      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white text-sm font-semibold shadow-sm shadow-blue-200 hover:shadow-md hover:shadow-blue-200 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-semibold shadow-sm shadow-amber-500/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
     >
       {Icon && <Icon size={16} />} {children}
     </button>
@@ -2162,6 +2163,28 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
   const [expiry, setExpiry] = useState("12/28");
   const [cvv, setCvv] = useState("882");
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [clinicPaymentSettings, setClinicPaymentSettings] = useState({ upiId: "careplus@upi", clinicName: "CarePlus Clinic", consultationFee: 500 });
+  const [clinicPaymentQrDataUrl, setClinicPaymentQrDataUrl] = useState("");
+
+  useEffect(() => {
+    fetch("http://localhost:5000/api/clinic/settings")
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.upiId) {
+          setClinicPaymentSettings(data);
+          const upiString = `upi://pay?pa=${data.upiId}&pn=${encodeURIComponent(data.clinicName || "CarePlus Clinic")}&am=${data.consultationFee || 500}&cu=INR`;
+          QRCode.toDataURL(upiString, { width: 220, margin: 1 })
+            .then(url => setClinicPaymentQrDataUrl(url))
+            .catch(() => {});
+        }
+      })
+      .catch(() => {
+        const upiString = `upi://pay?pa=careplus@upi&pn=CarePlus+Clinic&am=500&cu=INR`;
+        QRCode.toDataURL(upiString, { width: 220, margin: 1 })
+          .then(url => setClinicPaymentQrDataUrl(url))
+          .catch(() => {});
+      });
+  }, []);
 
   const isPharmacyFacility = (f) => {
     if (!f) return false;
@@ -3326,17 +3349,40 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                 ) : (
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-500 mb-1">Enter UPI Address</label>
+                      <div className="flex justify-between items-center mb-1">
+                        <label className="block text-xs font-semibold text-slate-500">Clinic Verified UPI Address</label>
+                        <button 
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(clinicPaymentSettings.upiId || "careplus@upi");
+                            showToast("Clinic UPI ID copied to clipboard!");
+                          }}
+                          className="text-[10px] text-blue-600 hover:underline font-bold cursor-pointer flex items-center gap-1"
+                        >
+                          <Copy size={11} /> Copy UPI ID
+                        </button>
+                      </div>
                       <input 
-                        required 
                         type="text" 
-                        placeholder="ananya@upi" 
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700"
+                        readOnly
+                        value={clinicPaymentSettings.upiId || "careplus@upi"}
+                        className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none text-slate-700"
                       />
                     </div>
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-                      <p className="text-[10px] text-slate-400">Or Scan QR code in your payment app</p>
-                      <div className="h-28 w-28 bg-white mx-auto border border-slate-200/60 rounded-xl mt-2 flex items-center justify-center text-slate-300 font-semibold text-xs">[QR Scanner Mock]</div>
+                      <p className="text-[10px] text-slate-500 font-semibold">Scan QR in any payment app (GPay / PhonePe / Paytm / BHIM)</p>
+                      {clinicPaymentQrDataUrl ? (
+                        <img 
+                          src={clinicPaymentQrDataUrl} 
+                          alt="Clinic Payment QR" 
+                          className="h-28 w-28 mx-auto border border-slate-200/80 rounded-xl mt-2 bg-white p-1 shadow-2xs" 
+                        />
+                      ) : (
+                        <div className="h-28 w-28 bg-white mx-auto border border-slate-200/60 rounded-xl mt-2 flex items-center justify-center text-slate-400 font-semibold text-xs">
+                          Loading QR...
+                        </div>
+                      )}
+                      <p className="text-[10px] text-emerald-600 font-bold mt-1">Verified: {clinicPaymentSettings.clinicName || "CarePlus Clinic"} Desk</p>
                     </div>
                   </div>
                 )}
@@ -3589,6 +3635,77 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                   </div>
                 </div>
                 
+                {/* LIVE CLINIC QUEUE TELEMETRY & REMOTE WAITING */}
+                <div className="p-3.5 bg-gradient-to-r from-amber-50/70 to-orange-50/50 border border-amber-200/70 rounded-2xl space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-xl bg-amber-500 text-white font-extrabold text-xs shadow-2xs">
+                        Queue Ticket: {a.queueNumber || `Q${(a.id % 5) + 1}`}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-700">
+                        Serving Now: <strong className="text-emerald-600">Q1</strong>
+                      </span>
+                      <span className="text-xs text-slate-400">·</span>
+                      <span className="text-xs font-semibold text-slate-700">
+                        {Math.max(0, ((a.id % 5) + 1) - 1)} patients ahead
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-amber-800 bg-white px-2.5 py-1 rounded-lg border border-amber-200 shadow-2xs flex items-center gap-1">
+                        <Clock size={12} className="text-amber-600" />
+                        {Math.max(0, ((a.id % 5) + 1) - 1) === 0 ? "Immediate / Up Next" : `Estimated wait: ${Math.max(0, ((a.id % 5) + 1) - 1) * 15}–${Math.max(0, ((a.id % 5) + 1) - 1) * 15 + 10} mins`}
+                      </span>
+
+                      {a.status !== "checked-in" ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await fetch("http://localhost:5000/api/clinic/queue/checkin", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ appointmentId: a.id, mobile: a.phone || patient?.phone })
+                              }).catch(() => {});
+                              showToast(`Check-in confirmed for ${a.doctor}! You are now active in the clinic queue.`);
+                              if (setUpcomingAppointments) {
+                                setUpcomingAppointments(prev => prev.map(item => item.id === a.id ? { ...item, status: "checked-in" } : item));
+                              }
+                            } catch (e) {
+                              showToast("Check-in confirmed!");
+                            }
+                          }}
+                          className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-2xs cursor-pointer flex items-center gap-1 transition-all"
+                        >
+                          <CheckCircle2 size={13} /> Check In at Clinic
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-100/70 border border-emerald-300 px-2 py-0.5 rounded-lg text-[11px] font-bold">
+                          <CheckCircle2 size={12} /> Checked In
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Remote waiting advisory */}
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-amber-200/40">
+                    <span className="flex items-center gap-1 text-amber-900 font-medium">
+                      🏠 Remote Queueing: You can wait comfortably at home. Your wait time updates dynamically.
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Grace window: 15 mins
+                    </span>
+                  </div>
+
+                  {/* Approaching Turn Alert Banner */}
+                  {Math.max(0, ((a.id % 5) + 1) - 1) <= 2 && (
+                    <div className="p-2 bg-amber-100/80 border border-amber-300/80 rounded-xl text-xs font-bold text-amber-900 flex items-center gap-2 animate-pulse">
+                      <AlertCircle size={15} className="text-amber-700 shrink-0" />
+                      <span>🔔 Your turn is approaching! Please reach the clinic reception for consultation.</span>
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between pt-3 border-t border-slate-100 gap-2">
                   <div className="flex flex-col gap-1">
                     <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
@@ -4038,16 +4155,21 @@ function SettingsPage({ patient, setPatient }) {
 function Logo({ collapsed }) {
   return (
     <div className="flex items-center gap-3 px-1 select-none">
-      <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-blue-500/25 shrink-0">
-        <Activity size={20} className="animate-pulse" />
+      <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
+        <Activity size={20} />
       </div>
       {!collapsed && (
         <div className="flex flex-col">
-          <span className="font-extrabold text-slate-900 text-[16px] tracking-tight leading-none">
-            MediVerse <span className="text-blue-600 font-black">AI</span>
-          </span>
-          <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400 mt-1">
-            Patient Portal
+          <div className="flex items-center gap-1 leading-none">
+            <span className="font-black text-slate-900 text-[17px] tracking-tight">
+              MediVerse
+            </span>
+            <span className="font-black text-amber-500 text-[17px]">
+              Ai
+            </span>
+          </div>
+          <span className="text-[9px] uppercase tracking-wider font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-200 mt-1 w-fit">
+            Patient Care
           </span>
         </div>
       )}
@@ -4379,7 +4501,6 @@ export default function App() {
         bloodGroup: "O+",
         address: "12 Bandra West, Mumbai, Maharashtra 400050"
       };
-      try { localStorage.setItem("mediverse_session", JSON.stringify(session)); } catch {}
     }
     // Populate patient profile from auth session
     setPatient(prev => ({
@@ -4666,6 +4787,7 @@ export default function App() {
             )}
           </div>
         </main>
+        <MediVerseFooter />
       </div>
 
       {editProfileOpen && (

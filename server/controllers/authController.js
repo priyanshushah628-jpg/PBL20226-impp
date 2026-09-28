@@ -127,7 +127,12 @@ exports.verifyEmailOtp = async (req, res) => {
         id: user.id,
         name: user.name,
         email: user.email,
+        phone: user.phone,
+        address: user.address,
         role: user.role,
+        clinicName: user.name,
+        clinicId: user.clinicId || `CLINIC-${user.id}`,
+        admin: user.ownerName || user.name,
         hospitalName: user.hospitalName,
         medicalName: user.medicalName
       }

@@ -29,3 +29,4 @@ dist-ssr
 server/.env
 *.sqlite-journal
 .agents/
+scratch/

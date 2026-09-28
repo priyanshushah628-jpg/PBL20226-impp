@@ -12,6 +12,7 @@ import {
   LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
   Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
+import MediVerseFooter from "./mediverse-footer.jsx";
 
 const session = { doctorId: "MV-DR-004512", email: "rohan.mehta@mediverse.ai" };
 
@@ -670,12 +671,25 @@ const PAGES = {
 /* ------------------------------------------------------------------ */
 function Logo({ collapsed }) {
   return (
-    <div className="flex items-center gap-2.5 px-1">
-      <svg width="30" height="30" viewBox="0 0 30 30" className="shrink-0">
-        <circle cx="15" cy="15" r="15" fill="#2563EB" />
-        <path className="mv-pulse-path" d="M4 15 L10 15 L12.5 8 L16 22 L18.5 15 L26 15" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      {!collapsed && <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">MediVerse <span className="text-blue-600">AI</span></span>}
+    <div className="flex items-center gap-3 px-1 select-none">
+      <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
+        <Activity size={20} />
+      </div>
+      {!collapsed && (
+        <div className="flex flex-col">
+          <div className="flex items-center gap-1 leading-none">
+            <span className="font-black text-slate-900 text-[17px] tracking-tight">
+              MediVerse
+            </span>
+            <span className="font-black text-amber-500 text-[17px]">
+              Ai
+            </span>
+          </div>
+          <span className="text-[9px] uppercase tracking-wider font-extrabold text-cyan-700 bg-cyan-50 px-1.5 py-0.5 rounded-full border border-cyan-200 mt-1 w-fit">
+            Physician Portal
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -776,6 +790,7 @@ export default function App() {
       <div className="flex-1 min-w-0 flex flex-col relative z-10">
         <Topbar active={active} setMobileOpen={setMobileOpen} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto"><div key={active} className="mv-fade-up"><Page go={setActive} appointments={appointments} setAppointments={setAppointments} slots={slots} setSlots={setSlots} showToast={showToast} /></div></main>
+        <MediVerseFooter />
       </div>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
     </div>

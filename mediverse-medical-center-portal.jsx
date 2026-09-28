@@ -16,6 +16,7 @@ import MedicalReports from "./mediverse-medical-reports";
 import MedicalFinancials from "./mediverse-medical-financials";
 import MedicalStaff from "./mediverse-medical-staff";
 import MedicalCustomers from "./mediverse-medical-customers";
+import MediVerseFooter from "./mediverse-footer.jsx";
 
 const FONTS = `
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap');
@@ -1144,21 +1145,28 @@ export default function MedicalCenterPortal() {
         ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
         
         {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-6 border-b border-slate-200/80 shrink-0">
+        <div className="h-18 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0">
           <div 
             onClick={() => { setActiveTab("dashboard"); setMobileMenuOpen(false); }}
-            className="flex items-center gap-2.5 cursor-pointer hover:opacity-90 active:scale-95 transition-all select-none"
+            className="flex items-center gap-3 cursor-pointer hover:opacity-90 active:scale-95 transition-all select-none"
           >
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 flex items-center justify-center font-black shadow-md shadow-amber-500/20">
-              <Pill size={18} />
+            <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
+              <Activity size={20} />
             </div>
-            <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">
-              MediVerse <span className="text-amber-600">Store</span>
-            </span>
+            <div className="flex flex-col">
+              <div className="flex items-center gap-1 leading-none">
+                <span className="font-black text-slate-900 text-[17px] tracking-tight">
+                  MediVerse
+                </span>
+                <span className="font-black text-amber-500 text-[17px]">
+                  Ai
+                </span>
+              </div>
+              <span className="text-[9px] uppercase tracking-wider font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-200 mt-1 w-fit">
+                Pharmacy Network
+              </span>
+            </div>
           </div>
-          <span className="bg-amber-50 text-amber-700 text-[9px] font-extrabold px-2.5 py-0.5 rounded-full border border-amber-200 uppercase tracking-wider">
-            Pharmacy
-          </span>
         </div>
 
         {/* Store Location Selector */}
@@ -1410,10 +1418,6 @@ export default function MedicalCenterPortal() {
                 
                 <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                   <div>
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-extrabold mb-3">
-                      <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping"></span>
-                      NABH Licensed Pharmacy · Lic #MH-PH-89412
-                    </div>
                     <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                       {currentStore?.name}
                     </h1>
@@ -2235,6 +2239,7 @@ export default function MedicalCenterPortal() {
             <MedicalCustomers currentStore={currentStore} />
           )}
         </main>
+        <MediVerseFooter />
       </div>
 
       {/* Discount Modal Overlay */}

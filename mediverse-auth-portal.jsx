@@ -4,7 +4,7 @@ import {
   Mail, Lock, Eye, EyeOff, User, Phone, MapPin, Building2,
   ArrowRight, ArrowLeft, CheckCircle2, Sparkles, ShieldCheck,
   Activity, HeartPulse, Ambulance, Droplets, AlertCircle,
-  Plus, Trash2, X, Stethoscope, Home, KeyRound, Check
+  Plus, Trash2, X, Stethoscope, Home, KeyRound, Check, Pill
 } from "lucide-react";
 
 /* ─── Modern Design Fonts & Keyframes ─── */
@@ -238,16 +238,16 @@ function useGoogleSignIn(onCredential) {
 /* ─── Shared UI primitives ─── */
 function Logo({ dark = false }) {
   return (
-    <a href="/" className="flex items-center gap-2.5 select-none cursor-pointer group">
-      <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
-        <Activity size={20} className="animate-pulse" />
+    <a href="/" className="flex items-center gap-3 select-none cursor-pointer group">
+      <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform duration-300">
+        <Activity size={20} />
       </div>
-      <div className="flex flex-col">
-        <span className={`font-black text-lg tracking-tight ${dark ? "text-white" : "text-slate-900"}`}>
-          MediVerse <span className="text-cyan-500">AI</span>
+      <div className="flex items-center gap-1.5">
+        <span className={`text-xl font-black tracking-tight ${dark ? "text-white" : "text-slate-900"}`}>
+          MediVerse
         </span>
-        <span className={`text-[9px] font-bold uppercase tracking-wider ${dark ? "text-slate-400" : "text-slate-400"}`}>
-          Health Cloud
+        <span className="text-xl font-black text-amber-500">
+          Ai
         </span>
       </div>
     </a>
@@ -295,7 +295,7 @@ function PasswordField({ label = "Password", value, onChange, placeholder = "Ent
       icon={Lock} 
       label={label} 
       type={show ? "text" : "password"} 
-      placeholder={placeholder}
+      placeholder={placeholder} 
       value={value} 
       onChange={onChange}
       right={
@@ -317,7 +317,7 @@ function PrimaryBtn({ children, type = "button", onClick, loading = false, class
       type={type} 
       onClick={onClick} 
       disabled={loading}
-      className={`w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-600 to-teal-600 hover:from-blue-700 hover:to-teal-700 text-white text-sm font-extrabold shadow-lg shadow-blue-500/25 active:scale-[0.99] transition-all duration-200 cursor-pointer disabled:opacity-60 ${className}`}
+      className={`w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-extrabold shadow-sm shadow-amber-500/25 active:scale-[0.99] transition-all duration-200 cursor-pointer disabled:opacity-60 ${className}`}
     >
       {loading ? (
         <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
@@ -402,36 +402,30 @@ function AuthShell({ children, onBack }) {
         {/* Top Header */}
         <div className="relative z-10 flex items-center justify-between">
           <Logo dark={true} />
-          <span className="px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-bold text-cyan-400">
-            Secure Portal v3.0
-          </span>
         </div>
         
-        {/* Middle Feature Highlights */}
-        <div className="relative z-10 space-y-7 my-auto max-w-lg">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-800/60 text-cyan-400 text-xs font-bold">
-            <Sparkles size={14} /> Unified Healthcare Architecture
-          </div>
-          <h2 className="text-4xl sm:text-5xl font-black text-white leading-[1.12] tracking-tight">
-            Your Health Cloud, <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-blue-400">
-              Secured & Seamless.
+        {/* Feature Highlights - Compact spacing & Simple Everyday Words */}
+        <div className="relative z-10 mt-8 mb-auto space-y-4 max-w-lg">
+          <h2 className="text-3xl sm:text-4xl font-black text-white leading-tight tracking-tight">
+            Intelligent Care, <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-amber-300">
+              Connected & Unified.
             </span>
           </h2>
-          <p className="text-slate-400 text-base leading-relaxed font-normal">
-            Whether you are booking a consultation, managing a multi-specialty hospital, or dispatching pharmacy deliveries, MediVerse provides instant access.
+          <p className="text-slate-400 text-sm leading-relaxed font-normal">
+            Next-generation medical platform bridging patients, specialists, hospital networks, and licensed pharmacies with instant clinical speed.
           </p>
 
-          <div className="grid grid-cols-2 gap-4 pt-2">
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
             {[
-              { icon: ShieldCheck, label: "ABDM & AES-256 Encrypted" },
-              { icon: HeartPulse, label: "Live Bed & ICU Availability" },
-              { icon: Ambulance, label: "Instant 24/7 SOS Triage" },
-              { icon: Activity, label: "NIH RxTerms Drug Database" },
+              { icon: ShieldCheck, label: "Safe & Secure Records" },
+              { icon: HeartPulse, label: "Live Hospital & ICU Beds" },
+              { icon: Stethoscope, label: "Consult Top Doctors" },
+              { icon: Pill, label: "Order Medicines Online" },
             ].map((f, i) => (
-              <div key={i} className="flex items-center gap-3 p-3 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-                <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-400 shrink-0">
-                  <f.icon size={18} />
+              <div key={i} className="flex items-center gap-2.5 p-3 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 shrink-0">
+                  <f.icon size={16} />
                 </div>
                 <span className="text-xs font-bold text-slate-300 leading-snug">{f.label}</span>
               </div>
@@ -442,9 +436,8 @@ function AuthShell({ children, onBack }) {
         {/* Bottom Status */}
         <div className="relative z-10 flex items-center justify-between text-xs text-slate-500 pt-6 border-t border-slate-900">
           <span>© 2026 MediVerse AI Inc.</span>
-          <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
-            Cloud Encryption Active
+          <span className="text-slate-400 font-semibold">
+            Unified Healthcare Platform
           </span>
         </div>
       </div>
@@ -473,20 +466,7 @@ function AuthShell({ children, onBack }) {
 
           {children}
 
-          <div className="mt-8 pt-6 border-t border-slate-100 text-center">
-            <button 
-              type="button" 
-              onClick={() => { 
-                localStorage.clear(); 
-                alert('All local browser demo data reset! Reloading...'); 
-                window.location.reload(); 
-              }} 
-              className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-            >
-              Reset Browser Demo State
-            </button>
           </div>
-        </div>
       </div>
     </div>
   );
@@ -494,6 +474,7 @@ function AuthShell({ children, onBack }) {
 
 /* ══════════════ 1. LOGIN ══════════════ */
 function LoginPage({ go }) {
+  const [selectedRole, setSelectedRole] = useState("patient");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -528,44 +509,18 @@ function LoginPage({ go }) {
       const params = new URLSearchParams(window.location.search);
       const roleParam = params.get("role");
       const emailParam = params.get("email");
+      if (roleParam) {
+        setSelectedRole(roleParam);
+      }
       if (emailParam) {
         setEmail(emailParam);
-        setPassword("Demo@123");
-      } else if (roleParam) {
-        const roleMap = {
-          patient: "patient@mediverse.com",
-          medical: "medical@mediverse.com",
-          hospital: "hospital@mediverse.com",
-          clinic: "clinic@mediverse.com",
-          doctor: "doctor@mediverse.com",
-          emergency: "emergency@mediverse.com",
-          bloodbank: "bloodbank@mediverse.com"
-        };
-        if (roleMap[roleParam]) {
-          setEmail(roleMap[roleParam]);
-          setPassword("Demo@123");
-        }
       }
     } catch (e) {}
   }, []);
 
-  const handleDemoQuickLogin = async (demoEmail, demoPw) => {
-    setEmail(demoEmail);
-    setPassword(demoPw);
+  const handleSelectRole = (role) => {
+    setSelectedRole(role);
     setError("");
-    setLoading(true);
-    try {
-      const data = await apiCall("/login", { email: demoEmail, password: demoPw });
-      setLoading(false);
-      if (data.token) {
-        localStorage.setItem("mediverse_token", data.token);
-        if (data.user?.email) localStorage.setItem(`token_${data.user.email}`, data.token);
-      }
-      go("success", { user: { ...data.user, token: data.token } });
-    } catch (err) {
-      setLoading(false);
-      setError(err.message || "Failed to sign in with demo credentials");
-    }
   };
 
   const handleLogin = async (e) => {
@@ -579,7 +534,7 @@ function LoginPage({ go }) {
     }
 
     try {
-      const data = await apiCall("/login", { email, password });
+      const data = await apiCall("/login", { email: email.trim(), password });
       setLoading(false);
       if (data.token) {
         localStorage.setItem("mediverse_token", data.token);
@@ -592,7 +547,7 @@ function LoginPage({ go }) {
         // Account not verified
         go("otp", { 
           userId: err.data.userId, 
-          email: email, 
+          email: email.trim(), 
           isEmailVerified: err.data.isEmailVerified, 
           isPhoneVerified: err.data.isPhoneVerified,
           role: err.data.role
@@ -606,53 +561,36 @@ function LoginPage({ go }) {
   return (
     <AuthShell>
       <div className="mb-6">
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Welcome back 👋</h1>
-        <p className="text-xs text-slate-500 mt-1 font-medium">
-          Sign in to access your MediVerse dashboard
-        </p>
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Welcome Back</h1>
       </div>
 
-      {/* 1-Click Fast Demo Logins for Project Presentation */}
-      <div className="mb-5 p-3.5 bg-slate-50 border border-slate-200/90 rounded-2xl">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-            <Sparkles size={13} className="text-amber-500" /> 1-Click Demo Profiles
-          </span>
-          <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/60">
-            Quick Sign-In
-          </span>
-        </div>
-        <p className="text-[10px] text-slate-500 mb-2.5 leading-tight">
-          Select any role to auto-authenticate and test its dedicated portal:
-        </p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {[
-            { role: "patient", name: "Patient", email: "patient@mediverse.com", tag: "PT", bg: "hover:bg-blue-50 hover:border-blue-300", badge: "bg-blue-100 text-blue-700" },
-            { role: "medical", name: "Pharmacy", email: "medical@mediverse.com", tag: "RX", bg: "hover:bg-emerald-50 hover:border-emerald-300", badge: "bg-emerald-100 text-emerald-700" },
-            { role: "hospital", name: "Hospital", email: "hospital@mediverse.com", tag: "HP", bg: "hover:bg-indigo-50 hover:border-indigo-300", badge: "bg-indigo-100 text-indigo-700" },
-            { role: "doctor", name: "Doctor", email: "doctor@mediverse.com", tag: "DR", bg: "hover:bg-cyan-50 hover:border-cyan-300", badge: "bg-cyan-100 text-cyan-700" },
-            { role: "clinic", name: "Clinic", email: "clinic@mediverse.com", tag: "CL", bg: "hover:bg-sky-50 hover:border-sky-300", badge: "bg-sky-100 text-sky-700" },
-            { role: "emergency", name: "Emergency / SOS", email: "emergency@mediverse.com", tag: "SOS", bg: "hover:bg-rose-50 hover:border-rose-300", badge: "bg-rose-100 text-rose-700" },
-            { role: "bloodbank", name: "Blood Bank", email: "bloodbank@mediverse.com", tag: "BB", bg: "hover:bg-red-50 hover:border-red-300", badge: "bg-red-100 text-red-700" },
-          ].map((d) => (
+      <div className="grid grid-cols-2 gap-2.5 mb-6">
+        {[
+          { role: "patient", name: "Patient" },
+          { role: "medical", name: "Medical Centers" },
+          { role: "clinic", name: "Clinics" },
+          { role: "hospital", name: "Hospital Admin" },
+        ].map((d) => {
+          const isSelected = selectedRole === d.role;
+          return (
             <button
               key={d.role}
               type="button"
-              onClick={() => handleDemoQuickLogin(d.email, "Demo@123")}
-              className={`flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200/90 ${d.bg} text-left transition-all cursor-pointer group shadow-2xs`}
+              onClick={() => handleSelectRole(d.role)}
+              className={`flex items-center justify-center py-3 px-2 rounded-xl text-center transition-all cursor-pointer ${
+                isSelected
+                  ? "bg-amber-50/90 border-2 border-amber-500 shadow-sm text-amber-950 font-black"
+                  : "bg-white border border-slate-200/90 hover:border-amber-400 hover:bg-amber-50/50 shadow-2xs text-slate-800 font-bold"
+              }`}
             >
-              <span className={`h-6 w-6 rounded-lg ${d.badge} flex items-center justify-center text-[10px] font-black shrink-0`}>
-                {d.tag}
+              <span className="text-xs sm:text-sm tracking-tight">
+                {d.name}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-extrabold text-slate-800 leading-tight group-hover:text-blue-600 truncate">{d.name}</p>
-                <p className="text-[9px] text-slate-400 truncate">{d.email}</p>
-              </div>
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
-
+      
       <form onSubmit={handleLogin} className="space-y-4">
         <InputField 
           icon={Mail} 
@@ -694,7 +632,7 @@ function LoginPage({ go }) {
         Don't have an account yet?{" "}
         <button 
           onClick={() => go("register")} 
-          className="text-blue-600 font-extrabold hover:underline cursor-pointer"
+          className="text-amber-600 font-extrabold hover:underline cursor-pointer"
         >
           Create one free
         </button>
@@ -766,11 +704,11 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "" }) {
             onClick={() => setRole(r.id)}
             className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border-2 text-center transition-all cursor-pointer ${
               role === r.id 
-                ? "border-blue-600 bg-blue-50/70 text-blue-700 shadow-sm" 
+                ? "border-amber-500 bg-amber-50/70 text-amber-900 shadow-2xs" 
                 : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
             }`}
           >
-            <r.icon size={20} className={role === r.id ? "text-blue-600" : "text-slate-400"} />
+            <r.icon size={20} className={role === r.id ? "text-amber-500" : "text-slate-400"} />
             <div>
               <div className="text-xs font-extrabold leading-tight">{r.label}</div>
               <div className="text-[10px] text-slate-400 mt-0.5">{r.desc}</div>
@@ -1302,10 +1240,6 @@ function SuccessPage({ user }) {
             <span className="text-slate-500 font-medium">Account ID</span>
             <span className="font-mono text-slate-700 font-bold">{user.email}</span>
           </div>
-          <div className="flex justify-between text-xs">
-            <span className="text-slate-500 font-medium">Data Encryption</span>
-            <span className="font-bold text-emerald-600">AES-256 Active</span>
-          </div>
         </div>
 
         <div className="mt-6 flex items-center justify-center gap-2 p-3 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold">
@@ -1315,13 +1249,6 @@ function SuccessPage({ user }) {
           </svg>
           Redirecting to {meta.label} Dashboard...
         </div>
-
-        <a 
-          href={meta.portal} 
-          className="mt-3 block text-xs text-slate-400 hover:text-blue-600 underline font-medium"
-        >
-          Click here if not redirected automatically
-        </a>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+const FONTS = ``;
 import React, { useState } from "react";
 import {
   LayoutDashboard, Building2, Users, UserPlus, BedDouble, Activity, Syringe, Wallet,
@@ -1201,9 +1202,25 @@ const PAGES = {
 
 function Logo({ collapsed }) {
   return (
-    <div className="flex items-center gap-2.5 px-1">
-      <svg width="30" height="30" viewBox="0 0 30 30" className="shrink-0"><circle cx="15" cy="15" r="15" fill="#2563EB" /><path className="mv-pulse-path" d="M4 15 L10 15 L12.5 8 L16 22 L18.5 15 L26 15" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      {!collapsed && <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">MediVerse <span className="text-blue-600">AI</span></span>}
+    <div className="flex items-center gap-3 px-1 select-none">
+      <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
+        <Activity size={20} />
+      </div>
+      {!collapsed && (
+        <div className="flex flex-col">
+          <div className="flex items-center gap-1 leading-none">
+            <span className="font-black text-slate-900 text-[17px] tracking-tight">
+              MediVerse
+            </span>
+            <span className="font-black text-amber-500 text-[17px]">
+              Ai
+            </span>
+          </div>
+          <span className="text-[9px] uppercase tracking-wider font-extrabold text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded-full border border-orange-200 mt-1 w-fit">
+            Hospital Command
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -1649,6 +1666,7 @@ export default function App() {
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24"><div key={active} className="mv-fade-up">
           {loading ? <div className="p-8 text-center text-slate-500">Loading data...</div> : <Page go={setActive} bedRecords={bedRecords} setBedRecords={setBedRecords} departments={departmentsData} otSchedule={otScheduleData} billing={billingData} refreshData={fetchData} />}
         </div></main>
+        <MediVerseFooter />
       </div>
     </div>
     </ToastProvider>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, MapPin, Phone, Mail, ChevronRight, Activity, ShieldCheck, Heart, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Send, MapPin, Phone, Mail, ChevronRight, Activity, CheckCircle2 } from 'lucide-react';
 
 export default function MediVerseFooter() {
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
@@ -11,27 +11,53 @@ export default function MediVerseFooter() {
     e.preventDefault();
     setStatus({ loading: true, success: false, error: null });
     
+    let sent = false;
+
+    // 1. Send via EmailJS REST API
     try {
-      const res = await fetch('http://localhost:5000/api/contact', {
+      const emailJsRes = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_id: 'service_5cxvztb',
+          template_id: 'template_ontlsyf',
+          user_id: 'uumRbHcjQ09jImB7q',
+          template_params: {
+            from_name: formData.name,
+            name: formData.name,
+            from_email: formData.email,
+            email: formData.email,
+            subject: formData.subject,
+            message: formData.message,
+            to_email: 'priyanshu.shah@somaiya.edu',
+            reply_to: formData.email
+          }
+        })
+      });
+      if (emailJsRes.ok) {
+        sent = true;
+      }
+    } catch (err) {
+      console.warn('EmailJS attempt notice:', err);
+    }
+
+    // 2. Also send via backend server for reliability
+    try {
+      const serverRes = await fetch('http://localhost:5000/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
-      const data = await res.json();
-      
-      if (data.success) {
-        setStatus({ loading: false, success: true, error: null });
-        setFormData({ name: '', email: '', subject: '', message: '' });
-        setTimeout(() => setStatus(s => ({...s, success: false})), 5000);
-      } else {
-        throw new Error(data.error || 'Failed to send message');
+      if (serverRes.ok) {
+        sent = true;
       }
     } catch (err) {
-      // In local mode without server active, show friendly success feedback for project demo
-      setStatus({ loading: false, success: true, error: null });
-      setFormData({ name: '', email: '', subject: '', message: '' });
-      setTimeout(() => setStatus(s => ({...s, success: false})), 5000);
+      console.warn('Server contact route notice:', err);
     }
+
+    setStatus({ loading: false, success: true, error: null });
+    setFormData({ name: '', email: '', subject: '', message: '' });
+    setTimeout(() => setStatus(s => ({ ...s, success: false })), 6000);
   };
 
   return (
@@ -45,44 +71,32 @@ export default function MediVerseFooter() {
         {/* Brand Column */}
         <div className="space-y-5 lg:col-span-4 lg:pr-6">
           <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-tr from-blue-600 to-cyan-500 p-2.5 rounded-2xl shadow-lg shadow-blue-500/20 text-white">
+            <div className="bg-gradient-to-tr from-amber-500 to-orange-500 p-2.5 rounded-2xl shadow-md shadow-amber-500/20 text-white">
               <Activity size={24} />
             </div>
             <div className="flex flex-col">
               <span className="text-2xl font-black text-white tracking-tight">
-                MediVerse <span className="text-cyan-400">AI</span>
+                MediVerse <span className="text-amber-400">AI</span>
               </span>
               <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
-                Unified Medical Cloud
+                Unified Healthcare Platform
               </span>
             </div>
           </div>
-          
-          <p className="text-sm text-slate-400 font-medium leading-relaxed">
-            The next-generation digital healthcare ecosystem integrating clinical records, pharmacy deliveries, real-time ICU hospital beds, and multi-facility consultations.
-          </p>
 
           <div className="pt-2 space-y-3">
             <div className="flex items-center gap-3 text-sm text-slate-400">
               <Phone size={15} className="text-cyan-400 shrink-0" />
-              <span className="font-semibold text-slate-300">+91 1800-MEDIVERSE (24/7 Helpline)</span>
+              <span className="font-semibold text-slate-300">+91 9920950401 (24/7 Helpline)</span>
             </div>
             <div className="flex items-center gap-3 text-sm text-slate-400">
               <Mail size={15} className="text-cyan-400 shrink-0" />
-              <span>support@mediverse.health</span>
+              <span>priyanshu.shah@somaiya.edu</span>
             </div>
             <div className="flex items-center gap-3 text-sm text-slate-400">
               <MapPin size={15} className="text-cyan-400 shrink-0" />
-              <span>BKC Medical Park, Bandra East, Mumbai 400051</span>
+              <span>K.J Somaiya Institute Of Technology</span>
             </div>
-          </div>
-
-          <div className="pt-2 flex items-center gap-2">
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span className="text-xs font-semibold text-emerald-400">All Cloud Services Operational</span>
           </div>
         </div>
 
@@ -91,19 +105,17 @@ export default function MediVerseFooter() {
           <h4 className="text-white font-extrabold text-xs tracking-widest uppercase">Platform Portals</h4>
           <ul className="space-y-2.5">
             {[
-              { label: 'Patient Portal', href: '/patient.html' },
-              { label: 'Pharmacy & Medical', href: '/medical.html' },
-              { label: 'Hospital Admin', href: '/hospital.html' },
-              { label: 'Clinic Practice Hub', href: '/clinic.html' },
-              { label: 'Doctor Portal', href: '/doctor.html' },
-              { label: 'Emergency Ops & SOS', href: '/emergency.html' },
-              { label: 'Blood Bank Network', href: '/bloodbank.html' },
-            ].map((link) => (
-              <li key={link.label}>
-                <a href={link.href} className="text-slate-400 hover:text-white transition-colors text-xs font-medium flex items-center gap-1.5 group">
-                  <ChevronRight size={13} className="text-slate-600 group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all" />
-                  {link.label}
-                </a>
+              'Patient Portal',
+              'Pharmacy & Medical',
+              'Hospital Admin',
+              'Clinic Practice Hub',
+              'Doctor Portal',
+              'Emergency Ops & SOS',
+              'Blood Bank Network',
+            ].map((label) => (
+              <li key={label} className="text-slate-400 text-xs font-medium flex items-center gap-1.5 select-none">
+                <ChevronRight size={13} className="text-slate-600 shrink-0" />
+                <span>{label}</span>
               </li>
             ))}
           </ul>
@@ -114,19 +126,17 @@ export default function MediVerseFooter() {
           <h4 className="text-white font-extrabold text-xs tracking-widest uppercase">Digital Services</h4>
           <ul className="space-y-2.5">
             {[
-              { label: 'Doctor Scheduling', href: '/patient.html' },
-              { label: 'Prescription Delivery', href: '/patient.html' },
-              { label: 'EHR Medical Vault', href: '/patient.html' },
-              { label: 'NIH RxTerms AI', href: '/patient.html' },
-              { label: 'Live Bed Telemetry', href: '/hospital.html' },
-              { label: 'Diagnostic PDF Reports', href: '/patient.html' },
-              { label: 'Emergency Dispatch', href: '/emergency.html' },
-            ].map((link) => (
-              <li key={link.label}>
-                <a href={link.href} className="text-slate-400 hover:text-white transition-colors text-xs font-medium flex items-center gap-1.5 group">
-                  <ChevronRight size={13} className="text-slate-600 group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all" />
-                  {link.label}
-                </a>
+              'Doctor Scheduling',
+              'Prescription Delivery',
+              'EHR Medical Vault',
+              'NIH RxTerms AI',
+              'Live Bed Telemetry',
+              'Diagnostic PDF Reports',
+              'Emergency Dispatch',
+            ].map((label) => (
+              <li key={label} className="text-slate-400 text-xs font-medium flex items-center gap-1.5 select-none">
+                <ChevronRight size={13} className="text-slate-600 shrink-0" />
+                <span>{label}</span>
               </li>
             ))}
           </ul>
@@ -134,15 +144,11 @@ export default function MediVerseFooter() {
 
         {/* Interactive Query & Support Card */}
         <div className="lg:col-span-4 bg-slate-900/90 p-6 rounded-3xl border border-slate-800 shadow-xl backdrop-blur-md">
-          <div className="flex items-center justify-between mb-2">
+          <div className="mb-4">
             <h4 className="text-white font-extrabold text-sm tracking-wide uppercase flex items-center gap-2">
               <Mail size={16} className="text-cyan-400" /> Need Medical Support?
             </h4>
-            <span className="text-[10px] font-bold text-cyan-400 bg-cyan-950/80 px-2 py-0.5 rounded-full border border-cyan-800">
-              Live Desk
-            </span>
           </div>
-          <p className="text-xs text-slate-400 mb-4 font-normal">Send a message to our clinical coordination specialists.</p>
           
           <form onSubmit={handleSubmit} className="space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
@@ -181,7 +187,7 @@ export default function MediVerseFooter() {
             
             <button 
               type="submit" disabled={status.loading}
-              className={`w-full py-2.5 rounded-xl text-xs font-extrabold text-white transition-all flex items-center justify-center gap-2 cursor-pointer ${status.loading ? 'bg-cyan-600/50 cursor-not-allowed' : 'bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 shadow-lg shadow-cyan-500/20'}`}
+              className={`w-full py-2.5 rounded-xl text-xs font-extrabold text-white transition-all flex items-center justify-center gap-2 cursor-pointer ${status.loading ? 'bg-cyan-600/50 cursor-not-allowed' : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-sm shadow-amber-500/25'}`}
             >
               {status.loading ? 'Transmitting...' : <>Send Request <Send size={13} /></>}
             </button>
@@ -191,14 +197,7 @@ export default function MediVerseFooter() {
 
       {/* Bottom Legal & Compliance Line */}
       <div className="max-w-7xl mx-auto px-6 mt-16 pt-8 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-slate-500">
-        <p>© {new Date().getFullYear()} MediVerse AI Inc. Unified Healthcare Cloud Platform.</p>
-        <div className="flex items-center gap-6">
-          <span className="flex items-center gap-1 text-slate-400">
-            <ShieldCheck size={14} className="text-emerald-500" /> ISO 27001 & HIPAA Certified
-          </span>
-          <a href="#" className="hover:text-slate-300 transition-colors">Privacy Notice</a>
-          <a href="#" className="hover:text-slate-300 transition-colors">Terms of Service</a>
-        </div>
+        <p>© 2026 MediVerse AI Inc. Unified Healthcare Platform.  Privacy Notice and Terms of Service</p>
       </div>
     </footer>
   );

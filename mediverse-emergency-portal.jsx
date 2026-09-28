@@ -9,6 +9,7 @@ import {
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import MediVerseFooter from "./mediverse-footer.jsx";
 
 function getReturnPortal() {
   try {
@@ -944,7 +945,28 @@ function ContactsPage() {
 const PAGES = { dashboard: DashboardPage, sos: SOSPage, ambulances: AmbulancesPage, map: MapPage, capacity: CapacityPage, queue: QueuePage, trauma: TraumaPage, priority: PriorityPage, alerts: AlertsPage, contacts: ContactsPage };
 
 function Logo({ collapsed }) {
-  return (<div className="flex items-center gap-2.5 px-1"><svg width="30" height="30" viewBox="0 0 30 30" className="shrink-0"><circle cx="15" cy="15" r="15" fill="#DC2626" /><path className="mv-pulse-path" d="M4 15 L10 15 L12.5 8 L16 22 L18.5 15 L26 15" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>{!collapsed && <span className="mv-display font-extrabold text-slate-900 text-[15px] tracking-tight">MediVerse <span className="text-rose-600">Emergency</span></span>}</div>);
+  return (
+    <div className="flex items-center gap-3 px-1 select-none">
+      <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
+        <Activity size={20} />
+      </div>
+      {!collapsed && (
+        <div className="flex flex-col">
+          <div className="flex items-center gap-1 leading-none">
+            <span className="font-black text-slate-900 text-[17px] tracking-tight">
+              MediVerse
+            </span>
+            <span className="font-black text-amber-500 text-[17px]">
+              Ai
+            </span>
+          </div>
+          <span className="text-[9px] uppercase tracking-wider font-extrabold text-red-700 bg-red-50 px-1.5 py-0.5 rounded-full border border-red-200 mt-1 w-fit">
+            Emergency SOS 108
+          </span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapsed }) {
@@ -1123,6 +1145,7 @@ export default function App() {
             onDispatch={handleDispatchEmergencyUnit}
           />
         </div></main>
+        <MediVerseFooter />
       </div>
     </div>
   );

@@ -28,7 +28,7 @@ app.post('/api/contact', async (req, res) => {
     
     // Use the existing email service
     await sendEmail({
-      to: 'support@mediverse.com',
+      to: 'priyanshu.shah@somaiya.edu',
       subject: `[Contact Form] ${subject}`,
       text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`
     });
@@ -56,6 +56,8 @@ require('./models/Schedule');
 require('./models/Appointment');
 require('./models/Queue');
 require('./models/MessageLog');
+require('./models/ClinicSetting');
+require('./models/ClinicTransaction');
 
 sequelize.sync({ alter: true })
   .then(() => {
