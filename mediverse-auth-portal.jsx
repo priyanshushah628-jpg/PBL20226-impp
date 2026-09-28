@@ -596,7 +596,7 @@ function LoginPage({ go }) {
           icon={Mail} 
           label="Email Address" 
           type="email" 
-          placeholder="name@example.com" 
+          placeholder="Enter email" 
           value={email} 
           onChange={e => setEmail(e.target.value)} 
         />
@@ -604,7 +604,7 @@ function LoginPage({ go }) {
           label="Password" 
           value={password} 
           onChange={e => setPassword(e.target.value)} 
-          placeholder="Enter your secret password" 
+          placeholder="Enter password" 
         />
         
         <div className="flex justify-end pt-0.5">
