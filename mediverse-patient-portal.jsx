@@ -12,7 +12,6 @@ import QRCode from "qrcode";
 import {
   BarChart, Bar, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip
 } from "recharts";
-import MediVerseFooter from "./mediverse-footer.jsx";
 
 /* ------------------------------------------------------------------ */
 /* DESIGN TOKENS                                                       */
@@ -422,17 +421,17 @@ function ToastContainer() {
 }
 // --- END TOAST SYSTEM ---
 
-function Badge({ children, tone = "blue" }) {
+function Badge({ children, tone = "amber" }) {
   const tones = {
-    blue: "bg-blue-50 text-blue-700 border-blue-100",
-    emerald: "bg-emerald-50 text-emerald-700 border-emerald-100",
-    amber: "bg-amber-50 text-amber-700 border-amber-100",
-    red: "bg-red-50 text-red-700 border-red-100",
+    blue: "bg-amber-50 text-amber-700 border-amber-200",
+    emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    amber: "bg-amber-50 text-amber-700 border-amber-200",
+    red: "bg-rose-50 text-rose-700 border-rose-200",
     slate: "bg-slate-100 text-slate-600 border-slate-200",
-    cyan: "bg-cyan-50 text-cyan-700 border-cyan-100",
+    cyan: "bg-amber-50 text-amber-700 border-amber-200",
   };
   return (
-    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${tones[tone]}`}>
+    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${tones[tone] || tones.amber}`}>
       {children}
     </span>
   );
@@ -441,16 +440,16 @@ function Badge({ children, tone = "blue" }) {
 function statusTone(status) {
   const map = {
     Confirmed: "emerald", Pending: "amber", Completed: "slate", Active: "emerald",
-    "Up to date": "emerald", "Due soon": "amber", Managed: "blue", Resolved: "slate",
-    Reviewed: "emerald", Severe: "red", Moderate: "amber", Mild: "blue", Paid: "emerald",
+    "Up to date": "emerald", "Due soon": "amber", Managed: "amber", Resolved: "slate",
+    Reviewed: "emerald", Severe: "red", Moderate: "amber", Mild: "amber", Paid: "emerald",
     Success: "emerald"
   };
-  return map[status] || "blue";
+  return map[status] || "amber";
 }
 
 function Card({ children, className = "" }) {
   return (
-    <div className={`bg-white/90 backdrop-blur-sm border border-slate-200/80 rounded-2xl shadow-sm shadow-slate-200/50 ${className}`}>
+    <div className={`bg-white rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all duration-300 ${className}`}>
       {children}
     </div>
   );
@@ -463,13 +462,12 @@ function SectionCard({ title, subtitle, icon: Icon, action, children, className 
         <div className="flex items-start justify-between mb-5">
           <div className="flex items-center gap-3">
             {Icon && (
-              <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0 shadow-2xs">
                 <Icon size={18} />
               </div>
             )}
             <div>
-              <h3 className="mv-display font-bold text-slate-800 text-[15px]">{title}</h3>
-              {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+              <h3 className="font-black text-slate-900 text-base">{title}</h3>
             </div>
           </div>
           {action}
@@ -480,18 +478,18 @@ function SectionCard({ title, subtitle, icon: Icon, action, children, className 
   );
 }
 
-function StatCard({ icon: Icon, label, value, sub, trend, tone = "blue" }) {
+function StatCard({ icon: Icon, label, value, sub, trend, tone = "amber" }) {
   const tones = {
-    blue: "from-blue-500 to-blue-600",
-    cyan: "from-cyan-500 to-cyan-600",
+    blue: "from-amber-500 to-orange-500",
+    cyan: "from-amber-500 to-orange-500",
     emerald: "from-emerald-500 to-emerald-600",
-    amber: "from-amber-500 to-amber-500",
+    amber: "from-amber-500 to-orange-500",
   };
   return (
     <Card className="p-5 relative overflow-hidden mv-fade-up">
-      <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br ${tones[tone]} opacity-10`} />
+      <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br ${tones[tone] || tones.amber} opacity-10`} />
       <div className="flex items-center justify-between">
-        <div className={`h-10 w-10 rounded-xl bg-gradient-to-br ${tones[tone]} text-white flex items-center justify-center shadow-sm`}>
+        <div className={`h-10 w-10 rounded-xl bg-gradient-to-br ${tones[tone] || tones.amber} text-white flex items-center justify-center shadow-sm`}>
           <Icon size={18} />
         </div>
         {trend && (
@@ -567,8 +565,7 @@ function PageHeader({ title, subtitle, action }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/60 mb-8 mv-fade-up">
       <div>
-        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">{title}</h1>
-        {subtitle && <p className="text-sm font-medium text-slate-500 mt-1">{subtitle}</p>}
+        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{title}</h1>
       </div>
       {action}
     </div>
@@ -580,7 +577,7 @@ function PasswordInput({ value, onChange, placeholder, required = false, label }
   return (
     <div className="space-y-1">
       {label && <label className="block text-xs font-semibold text-slate-500 mb-1">{label}</label>}
-      <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-blue-200 transition-all">
+      <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
         <input
           required={required}
           type={show ? "text" : "password"}
@@ -655,45 +652,41 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
   return (
     <div className="space-y-8 animate-fade-up">
       {/* Hero Welcome Command Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-7 sm:p-9 border border-slate-800 shadow-2xl">
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-cyan-500/20 via-blue-600/10 to-transparent rounded-full blur-[100px] pointer-events-none -translate-y-1/2 translate-x-1/3" />
-        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-teal-500/10 rounded-full blur-[80px] pointer-events-none translate-y-1/3" />
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white p-7 sm:p-9 shadow-lg shadow-amber-500/15">
+        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-white/20 via-amber-200/10 to-transparent rounded-full blur-[90px] pointer-events-none -translate-y-1/2 translate-x-1/3" />
+        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-orange-400/20 rounded-full blur-[80px] pointer-events-none translate-y-1/3" />
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-950/80 border border-cyan-800 text-cyan-400 text-xs font-extrabold uppercase tracking-wider">
-                <Sparkles size={13} className="text-cyan-400" /> ABDM Verified Profile
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 border border-white/30 text-white text-xs font-extrabold uppercase tracking-wider backdrop-blur-sm">
+                <Sparkles size={13} className="text-amber-200" /> ABDM Verified Profile
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-bold">
-                <Heart size={12} className="text-rose-400 fill-rose-400" /> Blood Group: {patient.bloodGroup || "O+"}
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 border border-white/30 text-white text-xs font-bold backdrop-blur-sm">
+                <Heart size={12} className="text-rose-200 fill-rose-200" /> Blood Group: {patient.bloodGroup || "O+"}
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-bold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 border border-white/30 text-white text-xs font-bold backdrop-blur-sm">
                 Age: {patient.age || "28"} yrs ({patient.gender || "Female"})
               </span>
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-              Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-blue-400">{patient.name ? patient.name.split(" ")[0] : "Patient"}</span> 👋
+              Welcome back, {patient.name ? patient.name.split(" ")[0] : "Patient"} 👋
             </h1>
-            
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
-              Your personalized health command center. Schedule specialist consultations, track instant medicine dispatch, or inspect real-time hospital bed capacity.
-            </p>
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap gap-3 shrink-0">
             <button
               onClick={onStartBooking}
-              className="px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-blue-500/25 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+              className="px-5 py-3 rounded-2xl bg-white text-amber-700 hover:bg-amber-50 text-xs sm:text-sm font-extrabold shadow-md active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
             >
               <CalendarDays size={16} /> Book / Order Care
             </button>
             <button
               onClick={() => go("meds_ai")}
-              className="px-4 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-bold active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+              className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-bold active:scale-95 transition-all flex items-center gap-2 cursor-pointer backdrop-blur-sm"
             >
-              <Sparkles size={15} className="text-cyan-400" /> Medicine AI
+              <Sparkles size={15} className="text-amber-200" /> Medicine AI
             </button>
           </div>
         </div>
@@ -704,13 +697,13 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
         {/* Card 1: Upcoming Consultations */}
         <div 
           onClick={() => go("appointments")}
-          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-blue-300 transition-all cursor-pointer group relative overflow-hidden"
+          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group relative overflow-hidden"
         >
           <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+            <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform">
               <CalendarDays size={20} />
             </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 uppercase tracking-wider">
+            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 uppercase tracking-wider">
               Appointments
             </span>
           </div>
@@ -751,20 +744,20 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
         {/* Card 3: Live Hospital Bed Network */}
         <a 
           href="/hospital.html"
-          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-cyan-300 transition-all cursor-pointer group relative overflow-hidden block"
+          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-orange-300 transition-all cursor-pointer group relative overflow-hidden block"
         >
           <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+            <div className="h-11 w-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center group-hover:scale-105 transition-transform">
               <Building2 size={20} />
             </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-cyan-50 text-cyan-700 uppercase tracking-wider flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 animate-ping"></span> Live Bed Feed
+            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 uppercase tracking-wider flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-ping"></span> Live Bed Feed
             </span>
           </div>
           <div className="mt-4">
             <p className="text-3xl font-black text-slate-900 tracking-tight">34+ Beds</p>
             <p className="text-xs font-bold text-slate-500 mt-1">ICU & Ventilators Available</p>
-            <p className="text-[11px] font-medium text-cyan-600 mt-1.5 truncate">
+            <p className="text-[11px] font-medium text-orange-600 mt-1.5 truncate">
               Apollo & Lilavati Hospitals
             </p>
           </div>
@@ -773,13 +766,13 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
         {/* Card 4: Health Records Vault */}
         <div 
           onClick={() => go("reports")}
-          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-purple-300 transition-all cursor-pointer group relative overflow-hidden"
+          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group relative overflow-hidden"
         >
           <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+            <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center group-hover:scale-105 transition-transform">
               <FileBarChart size={20} />
             </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-purple-50 text-purple-700 uppercase tracking-wider">
+            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 uppercase tracking-wider">
               Encrypted Vault
             </span>
           </div>
@@ -800,17 +793,16 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                 <CalendarDays size={18} />
               </div>
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">Upcoming Appointments</h3>
-                <p className="text-xs text-slate-500">Scheduled clinical and specialist visits</p>
               </div>
             </div>
             <button 
               onClick={() => go("appointments")} 
-              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-xs font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1 cursor-pointer transition-colors"
             >
               View All Appointments <ArrowRight size={14} />
             </button>
@@ -823,10 +815,9 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
                   <CalendarDays size={24} />
                 </div>
                 <p className="text-sm font-bold text-slate-700">No appointments scheduled</p>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">Book an in-person or video consultation with top specialists near you.</p>
                 <button 
                   onClick={onStartBooking} 
-                  className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 cursor-pointer shadow-sm"
+                  className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl text-xs font-bold hover:from-amber-600 hover:to-orange-600 cursor-pointer shadow-sm shadow-amber-500/20"
                 >
                   Schedule Appointment
                 </button>
@@ -835,17 +826,17 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
               upcomingAppointments.slice(0, 3).map((a) => (
                 <div 
                   key={a.id} 
-                  className="p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-200 hover:shadow-md transition-all space-y-4 shadow-2xs"
+                  className="p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-200 hover:shadow-md transition-all space-y-4 shadow-2xs"
                 >
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div className="flex items-center gap-3.5">
-                      <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 text-white flex items-center justify-center font-black text-sm shadow-sm">
+                      <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center font-black text-sm shadow-sm">
                         {a.doctor.split(" ").slice(-1)[0][0]}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
                           <h4 className="text-sm font-extrabold text-slate-900">{a.doctor}</h4>
-                          <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                          <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                             {a.specialty}
                           </span>
                         </div>
@@ -857,7 +848,7 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
 
                     <div className="sm:text-right bg-slate-50 sm:bg-transparent p-2 sm:p-0 rounded-xl w-full sm:w-auto">
                       <p className="text-xs font-extrabold text-slate-800">{a.date}</p>
-                      <p className="text-xs font-bold text-blue-600">{a.time}</p>
+                      <p className="text-xs font-bold text-amber-600">{a.time}</p>
                     </div>
                   </div>
 
@@ -865,17 +856,17 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
                     <div className="flex items-center gap-4 text-xs">
                       <a 
                         href={`tel:${a.phone}`} 
-                        className="flex items-center gap-1.5 font-bold text-slate-600 hover:text-blue-600 transition-colors"
+                        className="flex items-center gap-1.5 font-bold text-slate-600 hover:text-amber-600 transition-colors"
                       >
-                        <Phone size={13} className="text-blue-500" /> {a.phone}
+                        <Phone size={13} className="text-amber-500" /> {a.phone}
                       </a>
                       <a 
                         href={getGoogleMapsLink(a.facility, "")} 
                         target="_blank" 
                         rel="noreferrer" 
-                        className="flex items-center gap-1 font-bold text-blue-600 hover:underline"
+                        className="flex items-center gap-1 font-bold text-amber-600 hover:underline"
                       >
-                        <Map size={13} className="text-blue-500" /> Directions on Maps
+                        <Map size={13} className="text-amber-500" /> Directions on Maps
                       </a>
                     </div>
 
@@ -883,9 +874,9 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
                       <button 
                         type="button" 
                         onClick={() => onOpenChat(a.doctor)} 
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 text-xs font-extrabold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/50 text-xs font-extrabold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
                       >
-                        <MessageSquare size={13} className="text-blue-600" /> Chat Doctor
+                        <MessageSquare size={13} className="text-amber-600" /> Chat Doctor
                       </button>
                       <button 
                         type="button" 
@@ -907,9 +898,9 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
           <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             <div 
               onClick={() => onStartBooking()} 
-              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400 hover:shadow-sm transition-all cursor-pointer text-center group"
+              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-400 hover:shadow-sm transition-all cursor-pointer text-center group"
             >
-              <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-105 transition-transform">
+              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-105 transition-transform">
                 <CalendarDays size={18} />
               </div>
               <p className="text-xs font-extrabold text-slate-800">Book Visit</p>
@@ -929,9 +920,9 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
 
             <div 
               onClick={() => go("meds_ai")} 
-              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-cyan-400 hover:shadow-sm transition-all cursor-pointer text-center group"
+              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-400 hover:shadow-sm transition-all cursor-pointer text-center group"
             >
-              <div className="h-10 w-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-105 transition-transform">
+              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-105 transition-transform">
                 <Sparkles size={18} />
               </div>
               <p className="text-xs font-extrabold text-slate-800">Drug AI Info</p>
@@ -955,17 +946,16 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
         <div className="lg:col-span-4 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                 <Pill size={18} />
               </div>
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">Today's Medicines</h3>
-                <p className="text-xs text-slate-500">Adherence and dosage timeline</p>
               </div>
             </div>
             <button 
               onClick={() => go("reminders")} 
-              className="text-xs font-bold text-emerald-600 hover:text-emerald-800 cursor-pointer transition-colors"
+              className="text-xs font-bold text-amber-600 hover:text-amber-800 cursor-pointer transition-colors"
             >
               Manage →
             </button>
@@ -1011,21 +1001,21 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
           {/* Insurance Card Teaser */}
           <div 
             onClick={() => go("insurance")}
-            className="p-5 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-600 text-white shadow-md shadow-blue-500/10 cursor-pointer relative overflow-hidden group"
+            className="p-5 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 text-white shadow-md shadow-amber-500/10 cursor-pointer relative overflow-hidden group"
           >
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-cyan-200">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-100">
                 MediVerse Digital Card
               </span>
-              <CreditCard size={18} className="text-cyan-200" />
+              <CreditCard size={18} className="text-amber-100" />
             </div>
             <div className="mt-4">
               <p className="text-sm font-extrabold truncate">{patient.name || "Insured Patient"}</p>
-              <p className="text-xs font-mono text-cyan-100 mt-0.5">POL-8829-STAR-MED</p>
+              <p className="text-xs font-mono text-amber-100 mt-0.5">POL-8829-STAR-MED</p>
               <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/15 text-[11px]">
-                <span className="text-cyan-100">Sum Insured: ₹5,00,000</span>
-                <span className="font-bold underline text-white group-hover:text-cyan-200">View Card →</span>
+                <span className="text-amber-100">Sum Insured: ₹5,00,000</span>
+                <span className="font-bold underline text-white group-hover:text-amber-100">View Card →</span>
               </div>
             </div>
           </div>
@@ -1053,7 +1043,7 @@ function ProfilePage({ patient, onOpenEditModal }) {
       <PageHeader title="Profile" subtitle="Your personal and contact information" action={<GhostButton icon={Edit} onClick={onOpenEditModal}>Edit profile</GhostButton>} />
       <Card className="p-6 sm:p-8 mv-fade-up bg-white">
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-slate-100">
-          <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center text-2xl font-bold mv-display shadow-md shadow-blue-200">
+          <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center text-2xl font-bold mv-display shadow-md shadow-amber-500/20">
             {patient.name.split(" ").map((n) => n[0]).join("")}
           </div>
           <div className="text-center sm:text-left flex-1">
@@ -1125,7 +1115,7 @@ function EHRPage({ globalSearch = "", ehrDocs }) {
           <h3 className="font-bold text-slate-700">No Health Records Found</h3>
           <p className="text-sm text-slate-500 mt-1 max-w-sm mb-6">Your Electronic Health Records (EHR) folder is empty. Records uploaded by your doctors or hospital will appear here.</p>
           <input type="file" className="hidden" ref={fileInputRef} onChange={(e) => { if(e.target.files[0]) showToast('EHR Document uploaded: ' + e.target.files[0].name); }} />
-          <button onClick={() => fileInputRef.current?.click()} className="px-6 py-2 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition shadow-lg shadow-blue-200">
+          <button onClick={() => fileInputRef.current?.click()} className="px-6 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl transition shadow-lg shadow-amber-500/20">
             Upload Document
           </button>
         </Card>
@@ -1165,7 +1155,7 @@ function EHRPage({ globalSearch = "", ehrDocs }) {
           filteredDocs.map((d) => (
             <Card key={d.name} className="p-5 flex items-center justify-between mv-fade-up">
               <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><FileText size={18} /></div>
+                <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0"><FileText size={18} /></div>
                 <div>
                   <p className="text-sm font-semibold text-slate-700">{d.name}</p>
                   <p className="text-xs text-slate-400 mt-0.5">{d.type} · {d.date} · {d.doctor}</p>
@@ -1243,27 +1233,26 @@ function VaccinationPage({ vaccinations, setVaccinations }) {
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <Card className="p-6 max-w-md w-full mv-fade-up bg-white">
             <div className="flex items-center gap-3 pb-3 border-b border-slate-100 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0">
                 <Syringe size={20} />
               </div>
               <div>
                 <h3 className="mv-display font-extrabold text-slate-800 text-base">Add Vaccination Record</h3>
-                <p className="text-xs text-slate-400">Log an immunization dose details</p>
               </div>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Vaccine Name</label>
-                <input required type="text" placeholder="e.g. Hepatitis B Dose 2" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
+                <input required type="text" placeholder="e.g. Hepatitis B Dose 2" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">Administered Date</label>
-                  <input required type="date" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={date} onChange={e => setDate(e.target.value)} />
+                  <input required type="date" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={date} onChange={e => setDate(e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">Next Due Date (Optional)</label>
-                  <input type="date" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={due} onChange={e => setDue(e.target.value)} />
+                  <input type="date" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={due} onChange={e => setDue(e.target.value)} />
                 </div>
               </div>
               <div className="flex gap-2 pt-3 border-t border-slate-50 justify-end">
@@ -1356,11 +1345,11 @@ function AllergiesPage({ allergies, setAllergies }) {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Allergen / Substance</label>
-                <input required type="text" placeholder="e.g. Shellfish, Latex" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
+                <input required type="text" placeholder="e.g. Shellfish, Latex" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Severity</label>
-                <select className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={severity} onChange={e => setSeverity(e.target.value)}>
+                <select className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={severity} onChange={e => setSeverity(e.target.value)}>
                   <option value="Mild">Mild</option>
                   <option value="Moderate">Moderate</option>
                   <option value="Severe">Severe</option>
@@ -1368,7 +1357,7 @@ function AllergiesPage({ allergies, setAllergies }) {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Reaction Symptoms</label>
-                <input required type="text" placeholder="e.g. Hives, shortness of breath" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={reaction} onChange={e => setReaction(e.target.value)} />
+                <input required type="text" placeholder="e.g. Hives, shortness of breath" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={reaction} onChange={e => setReaction(e.target.value)} />
               </div>
               <div className="flex gap-2 pt-2 justify-end">
                 <GhostButton onClick={() => setModalOpen(false)}>Cancel</GhostButton>
@@ -1433,7 +1422,7 @@ function InsurancePage({ patient, insurance: propInsurance }) {
             </button>
             <button 
               onClick={() => showToast("Digital Insurance Card downloaded to device as PDF.")}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <CreditCard size={14} /> Download E-Card
             </button>
@@ -1444,10 +1433,10 @@ function InsurancePage({ patient, insurance: propInsurance }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Modern Apple-Wallet Style Holographic Card */}
         <div className="lg:col-span-5">
-          <div className="relative rounded-3xl p-7 bg-gradient-to-tr from-slate-950 via-slate-900 to-blue-950 text-white shadow-2xl border border-slate-800 overflow-hidden group">
+          <div className="relative rounded-3xl p-7 bg-gradient-to-tr from-slate-950 via-slate-900 to-slate-950 text-white shadow-2xl border border-slate-800 overflow-hidden group">
             {/* Luminous metallic aura */}
-            <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/15 rounded-full blur-2xl pointer-events-none -translate-y-1/2 translate-x-1/2" />
-            <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-600/15 rounded-full blur-xl pointer-events-none" />
+            <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/15 rounded-full blur-2xl pointer-events-none -translate-y-1/2 translate-x-1/2" />
+            <div className="absolute bottom-0 left-0 w-48 h-48 bg-orange-500/15 rounded-full blur-xl pointer-events-none" />
 
             <div className="relative z-10 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1498,7 +1487,7 @@ function InsurancePage({ patient, insurance: propInsurance }) {
           {/* Quick Cashless Hospitals List */}
           <div className="mt-5 p-5 bg-white border border-slate-200/90 rounded-2xl shadow-2xs space-y-3">
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-              <Building2 size={14} className="text-blue-600" /> Cashless Empaneled Network
+              <Building2 size={14} className="text-amber-600" /> Cashless Empaneled Network
             </h4>
             <div className="space-y-2 text-xs text-slate-600">
               <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
@@ -1527,7 +1516,7 @@ function InsurancePage({ patient, insurance: propInsurance }) {
             </div>
             <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
               <p className="text-xs font-bold text-slate-400">Remaining Cashless Balance</p>
-              <p className="text-2xl font-black text-blue-600 mt-1">{activeInsurance.balance}</p>
+              <p className="text-2xl font-black text-amber-600 mt-1">{activeInsurance.balance}</p>
               <span className="text-[10px] font-semibold text-slate-500 mt-1 inline-block">Zero Co-pay</span>
             </div>
           </div>
@@ -1535,12 +1524,11 @@ function InsurancePage({ patient, insurance: propInsurance }) {
           <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center">
                   <FileBarChart size={18} />
                 </div>
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900">Recent Insurance Claims</h3>
-                  <p className="text-xs text-slate-500">Auto-settled through MediVerse hospital network</p>
                 </div>
               </div>
               <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
@@ -1620,7 +1608,7 @@ function ReportsPage({ reports, setReports, globalSearch = "" }) {
               <button 
                 type="button" 
                 onClick={() => simulatePDFDownload(r.name)} 
-                className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 p-2 rounded-xl transition-all cursor-pointer flex items-center justify-center"
+                className="text-amber-600 hover:text-amber-800 hover:bg-amber-50 p-2 rounded-xl transition-all cursor-pointer flex items-center justify-center"
                 title={`Download ${r.name} Report (PDF)`}
               >
                 <Download size={16} />
@@ -1728,7 +1716,7 @@ function MedicineInfoAIPage() {
       
       <Card className="p-6 bg-white">
         <form onSubmit={handleSearch} className="flex gap-2">
-          <div className="flex-1 flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus-within:ring-2 focus-within:ring-blue-200 focus-within:bg-white transition-all">
+          <div className="flex-1 flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 focus-within:bg-white transition-all">
             <Search size={18} className="text-slate-400 mr-2 shrink-0" />
             <input 
               required
@@ -1751,7 +1739,7 @@ function MedicineInfoAIPage() {
               key={ex}
               type="button" 
               onClick={() => loadExample(ex)}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-xs font-medium text-slate-600 hover:text-blue-600 transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 text-xs font-medium text-slate-600 hover:text-amber-700 transition-colors cursor-pointer"
             >
               {ex}
             </button>
@@ -1761,7 +1749,7 @@ function MedicineInfoAIPage() {
 
       {loading && (
         <Card className="p-8 text-center bg-white flex flex-col items-center justify-center">
-          <svg className="animate-spin h-8 w-8 text-blue-600 mb-3" fill="none" viewBox="0 0 24 24">
+          <svg className="animate-spin h-8 w-8 text-amber-500 mb-3" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
@@ -1776,9 +1764,9 @@ function MedicineInfoAIPage() {
       )}
 
       {result && (
-        <Card className="p-6 bg-white space-y-6 mv-fade-up border-l-4 border-l-blue-600 shadow-md">
+        <Card className="p-6 bg-white space-y-6 mv-fade-up border-l-4 border-l-amber-500 shadow-md">
           <div className="border-b border-slate-100 pb-4">
-            <span className="text-[10px] text-blue-600 font-extrabold uppercase tracking-widest bg-blue-50 px-2.5 py-1 rounded-md">OpenFDA Verified Label</span>
+            <span className="text-[10px] text-amber-700 font-extrabold uppercase tracking-widest bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md">OpenFDA Verified Label</span>
             <h3 className="mv-display font-extrabold text-slate-800 text-xl mt-2 capitalize">{result.brandName}</h3>
             <p className="text-xs text-slate-400 mt-1 font-bold">Generic Name: <span className="text-slate-600 font-medium capitalize">{result.genericName}</span></p>
             <p className="text-[10px] text-slate-400 mt-0.5 font-bold">Manufacturer: <span className="text-slate-500 font-medium">{result.manufacturer}</span></p>
@@ -1788,7 +1776,7 @@ function MedicineInfoAIPage() {
             <div className="space-y-4">
               <div>
                 <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Activity size={14} className="text-blue-500" /> Purpose & Indications
+                  <Activity size={14} className="text-amber-500" /> Purpose & Indications
                 </h4>
                 <div className="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 max-h-48 overflow-y-auto mv-scroll">
                   {result.purpose}
@@ -1796,7 +1784,7 @@ function MedicineInfoAIPage() {
               </div>
               <div>
                 <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Pill size={14} className="text-blue-500" /> Active Ingredients
+                  <Pill size={14} className="text-amber-500" /> Active Ingredients
                 </h4>
                 <div className="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                   {result.activeIngredients}
@@ -1807,7 +1795,7 @@ function MedicineInfoAIPage() {
             <div className="space-y-4">
               <div>
                 <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Clock size={14} className="text-blue-500" /> Dosage & Administration
+                  <Clock size={14} className="text-amber-500" /> Dosage & Administration
                 </h4>
                 <div className="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 max-h-48 overflow-y-auto mv-scroll">
                   {result.dosage}
@@ -1929,7 +1917,7 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
 
   return (
     <div className="relative">
-      <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-blue-200 focus-within:border-blue-400 transition-all">
+      <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
         <Pill size={14} className="absolute left-3 text-slate-400" />
         <input
           required
@@ -1946,7 +1934,7 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
         />
         {loadingSuggest && (
           <div className="absolute right-3 flex items-center justify-center">
-            <svg className="animate-spin h-3.5 w-3.5 text-blue-500" fill="none" viewBox="0 0 24 24">
+            <svg className="animate-spin h-3.5 w-3.5 text-amber-500" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
@@ -1967,7 +1955,7 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
                   onSelectSuggestion(item);
                   setShowSuggest(false);
                 }}
-                className="w-full text-left px-3.5 py-2 text-xs text-slate-600 hover:bg-blue-50/60 transition-colors font-medium cursor-pointer"
+                className="w-full text-left px-3.5 py-2 text-xs text-slate-600 hover:bg-amber-50/70 hover:text-amber-800 transition-colors font-medium cursor-pointer"
               >
                 {item}
               </button>
@@ -2111,7 +2099,7 @@ function BillingTransactionsPage({ transactions }) {
                   <button 
                     type="button" 
                     onClick={() => downloadTransactionReceipt(txn)}
-                    className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-amber-600 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
                     title="Download Payment Receipt (PDF)"
                   >
                     <Download size={15} />
@@ -2611,9 +2599,6 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
             <h1 className="mv-display text-2xl font-extrabold text-slate-800">
               {isMedicineOrder ? "Order Medicines" : "Book Appointment"}
             </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              {isMedicineOrder ? "Order prescription and home medicines" : "Find healthcare and reserve your timeslot"}
-            </p>
           </div>
           {bookingStep < 5 && (
             <GhostButton icon={ChevronLeft} onClick={() => {
@@ -2632,14 +2617,14 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
           <div className="w-full bg-white border border-slate-100 rounded-2xl p-4 flex justify-between items-center overflow-x-auto">
             <div className="flex items-center gap-2 shrink-0">
               <span className={`h-8 w-8 rounded-full font-bold text-xs flex items-center justify-center transition-all ${
-                bookingStep >= 1 ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-400"
+                bookingStep >= 1 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm" : "bg-slate-100 text-slate-400"
               }`}>1</span>
               <span className={`text-xs font-semibold ${bookingStep >= 1 ? "text-slate-800" : "text-slate-400"}`}>Choose Facility</span>
             </div>
             <div className="flex-1 h-[2px] bg-slate-100 mx-4 min-w-[20px]" />
             <div className="flex items-center gap-2 shrink-0">
               <span className={`h-8 w-8 rounded-full font-bold text-xs flex items-center justify-center transition-all ${
-                bookingStep >= 2 ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-400"
+                bookingStep >= 2 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm" : "bg-slate-100 text-slate-400"
               }`}>2</span>
               <span className={`text-xs font-semibold ${bookingStep >= 2 ? "text-slate-800" : "text-slate-400"}`}>
                 {isMedicineOrder ? "Enter Medicines" : "Doctor & Schedule"}
@@ -2648,14 +2633,14 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
             <div className="flex-1 h-[2px] bg-slate-100 mx-4 min-w-[20px]" />
             <div className="flex items-center gap-2 shrink-0">
               <span className={`h-8 w-8 rounded-full font-bold text-xs flex items-center justify-center transition-all ${
-                bookingStep >= 3 ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-400"
+                bookingStep >= 3 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm" : "bg-slate-100 text-slate-400"
               }`}>3</span>
               <span className={`text-xs font-semibold ${bookingStep >= 3 ? "text-slate-800" : "text-slate-400"}`}>Confirm Details</span>
             </div>
             <div className="flex-1 h-[2px] bg-slate-100 mx-4 min-w-[20px]" />
             <div className="flex items-center gap-2 shrink-0">
               <span className={`h-8 w-8 rounded-full font-bold text-xs flex items-center justify-center transition-all ${
-                bookingStep >= 4 ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-400"
+                bookingStep >= 4 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm" : "bg-slate-100 text-slate-400"
               }`}>4</span>
               <span className={`text-xs font-semibold ${bookingStep >= 4 ? "text-slate-800" : "text-slate-400"}`}>Payment</span>
             </div>
@@ -2674,7 +2659,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     onClick={() => setFacilityFilter(cat)}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border shrink-0 cursor-pointer ${
                       facilityFilter === cat 
-                        ? "bg-blue-600 border-blue-600 text-white shadow-sm" 
+                        ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
                         : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >
@@ -2714,9 +2699,9 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
             ) : (
               <div className="space-y-3">
                 {filteredFacilities.map((facility) => (
-                  <Card key={facility.id} className="p-5 hover:border-blue-500/40 hover:shadow-md hover:shadow-blue-50/40 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white">
+                  <Card key={facility.id} className="p-5 hover:border-amber-400 hover:shadow-md hover:shadow-amber-50/40 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white">
                     <div className="flex items-start md:items-center gap-4 flex-1">
-                      <div className="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                         <Building2 size={20} />
                       </div>
                       <div className="min-w-0">
@@ -2741,9 +2726,9 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                             href={getGoogleMapsLink(facility.name, facility.address)} 
                             target="_blank" 
                             rel="noreferrer"
-                            className="text-xs text-blue-600 hover:underline flex items-center gap-0.5 font-bold cursor-pointer shrink-0"
+                            className="text-xs text-amber-600 hover:underline flex items-center gap-0.5 font-bold cursor-pointer shrink-0"
                           >
-                            <Map size={12} className="text-blue-500 shrink-0" /> View Map Location (Google Maps)
+                            <Map size={12} className="text-amber-500 shrink-0" /> View Map Location (Google Maps)
                           </a>
                         </div>
                         {facility.doctors && facility.doctors.length > 0 && (
@@ -2777,10 +2762,10 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
         {/* STEP 2 (A): SELECT DOCTOR & SCHEDULE */}
         {bookingStep === 2 && !isMedicineOrder && (
           <div className="space-y-6 mv-fade-up">
-            <div className="p-5 bg-blue-50/60 border border-blue-100 rounded-2xl space-y-4">
+            <div className="p-5 bg-amber-50/60 border border-amber-200/60 rounded-2xl space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0"><Building2 size={16} /></div>
+                  <div className="h-9 w-9 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0"><Building2 size={16} /></div>
                   <div>
                     <h4 className="text-sm font-bold text-slate-800 leading-snug">{selectedFacility?.name}</h4>
                     <p className="text-xs text-slate-500 mt-0.5">{selectedFacility?.address} · {selectedFacility?.type}</p>
@@ -2793,14 +2778,14 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     rel="noreferrer"
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer flex-1 sm:flex-none"
                   >
-                    <Map size={13} className="text-blue-500" /> Directions Map
+                    <Map size={13} className="text-amber-500" /> Directions Map
                   </a>
                   <GhostButton className="flex-1 sm:flex-none justify-center" onClick={() => setBookingStep(1)}>Change Facility</GhostButton>
                 </div>
               </div>
 
               {selectedFacility?.beds && (
-                <div className="p-4 bg-white/80 rounded-xl border border-blue-100/50 flex flex-col md:flex-row gap-3.5">
+                <div className="p-4 bg-white/80 rounded-xl border border-amber-100/50 flex flex-col md:flex-row gap-3.5">
                   <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block md:mt-2 shrink-0">Emergency Capacity:</span>
                   <div className="grid grid-cols-3 gap-2 w-full text-center">
                     <div className={`p-2 rounded-lg border flex flex-col justify-center min-h-[64px] ${
@@ -2810,7 +2795,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                       <p className="text-xs sm:text-base font-extrabold mt-0.5">{selectedFacility.beds.icu > 0 ? `${selectedFacility.beds.icu} Free` : "Full"}</p>
                     </div>
                     <div className={`p-2 rounded-lg border flex flex-col justify-center min-h-[64px] ${
-                      selectedFacility.beds.ventilator > 0 ? "bg-cyan-50 text-cyan-700 border-cyan-100" : "bg-red-50 text-red-700 border-red-150 animate-pulse"
+                      selectedFacility.beds.ventilator > 0 ? "bg-amber-50 text-amber-700 border-amber-100" : "bg-red-50 text-red-700 border-red-150 animate-pulse"
                     }`}>
                       <p className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wide opacity-80">Vents</p>
                       <p className="text-xs sm:text-base font-extrabold mt-0.5">{selectedFacility.beds.ventilator > 0 ? `${selectedFacility.beds.ventilator} Free` : "None"}</p>
@@ -2869,10 +2854,10 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                 {filteredDoctors.map((doctor) => {
                   const isSelectedDoc = selectedDoctor?.id === doctor.id;
                   return (
-                    <Card key={doctor.id} className={`p-5 border transition-all bg-white ${isSelectedDoc ? "border-blue-500/40 shadow-sm" : ""}`}>
+                    <Card key={doctor.id} className={`p-5 border transition-all bg-white ${isSelectedDoc ? "border-amber-400 shadow-sm" : ""}`}>
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
-                          <div className="h-12 w-12 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center font-bold text-sm">
+                          <div className="h-12 w-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center font-bold text-sm">
                             {doctor.name.split(" ").slice(-1)[0][0]}
                           </div>
                           <div>
@@ -2881,7 +2866,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                           </div>
                         </div>
                         <GhostButton 
-                          className={isSelectedDoc ? "bg-blue-600 text-white hover:bg-blue-700 border-transparent cursor-pointer" : "cursor-pointer"}
+                          className={isSelectedDoc ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 border-transparent cursor-pointer shadow-sm shadow-amber-500/20" : "cursor-pointer"}
                           onClick={() => {
                             setSelectedDoctor(doctor);
                             setSelectedDate("");
@@ -2906,7 +2891,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                                     onClick={() => setSelectedDate(opt.formatted)}
                                     className={`px-3.5 py-2 rounded-xl text-center border shrink-0 transition-all flex flex-col items-center min-w-[75px] cursor-pointer ${
                                       dateSelected 
-                                        ? "bg-blue-600 border-blue-600 text-white shadow-sm" 
+                                        ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
                                         : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                                     }`}
                                   >
@@ -2932,7 +2917,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                                       onClick={() => setSelectedTime(slot)}
                                       className={`py-2 px-2.5 text-xs font-semibold rounded-lg border text-center transition-all cursor-pointer ${
                                         isSlotSelected 
-                                          ? "bg-blue-600 border-blue-600 text-white" 
+                                          ? "bg-amber-500 border-amber-500 text-white" 
                                           : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                                       }`}
                                     >
@@ -2983,7 +2968,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                       required
                       type="number"
                       min={1}
-                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
                       value={medQtyInput}
                       onChange={e => setMedQtyInput(e.target.value)}
                     />
@@ -2998,9 +2983,9 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
               <Card className="p-5 bg-white space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                   <h3 className="mv-display font-extrabold text-slate-800 text-xs flex items-center gap-1.5">
-                    <Boxes size={15} className="text-blue-500 hover:scale-110 transition-transform" /> Pharmacy Stock Catalog
+                    <Boxes size={15} className="text-amber-500 hover:scale-110 transition-transform" /> Pharmacy Stock Catalog
                   </h3>
-                  <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                     {selectedPharmacyInventory.length} in stock
                   </span>
                 </div>
@@ -3011,14 +2996,14 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     {selectedPharmacyInventory.map((item, idx) => (
                       <div 
                         key={item.id || idx} 
-                        className="flex justify-between items-center p-2.5 rounded-xl bg-slate-50/80 hover:bg-blue-50/50 border border-slate-150/70 hover:border-blue-200 transition-all select-none group"
+                        className="flex justify-between items-center p-2.5 rounded-xl bg-slate-50/80 hover:bg-amber-50/50 border border-slate-150/70 hover:border-amber-200 transition-all select-none group"
                       >
                         <div className="min-w-0 flex-1 pr-2">
-                          <p className="text-xs font-bold text-slate-800 truncate capitalize group-hover:text-blue-700 transition-colors">{item.name}</p>
+                          <p className="text-xs font-bold text-slate-800 truncate capitalize group-hover:text-amber-700 transition-colors">{item.name}</p>
                           <div className="flex items-center gap-1.5 mt-0.5">
                             {item.discount > 0 ? (
                               <>
-                                <span className="text-[11px] font-extrabold text-blue-600">₹{item.price}</span>
+                                <span className="text-[11px] font-extrabold text-amber-600">₹{item.price}</span>
                                 <span className="text-[9px] text-slate-400 line-through font-medium">₹{item.originalPrice}</span>
                                 <span className="text-[9px] font-extrabold text-emerald-600 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-100 leading-none">
                                   {item.discount}% OFF
@@ -3049,7 +3034,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                           <button
                             type="button"
                             onClick={() => handleAddCatalogItemDirectly(item)}
-                            className="text-[10px] font-extrabold text-white bg-blue-600 hover:bg-blue-700 px-2.5 py-1 rounded-lg shadow-xs hover:shadow transition-all flex items-center gap-1 cursor-pointer"
+                            className="text-[10px] font-extrabold text-white bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 px-2.5 py-1 rounded-lg shadow-xs hover:shadow transition-all flex items-center gap-1 cursor-pointer"
                             title="Add 1 unit to cart immediately"
                           >
                             <Plus size={11} /> Add
@@ -3068,7 +3053,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
               <Card className="p-5 bg-white">
                 <div className="flex justify-between items-center pb-3 border-b border-slate-100 mb-3">
                   <h3 className="mv-display font-extrabold text-slate-800 text-base flex items-center gap-2">
-                    <Pill size={18} className="text-blue-600" /> Medicine Shopping Cart
+                    <Pill size={18} className="text-amber-600" /> Medicine Shopping Cart
                   </h3>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-400 font-semibold">{medCart.length} item(s)</span>
@@ -3102,7 +3087,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                             setMedNameInput(m);
                             setMedQtyInput(1);
                           }}
-                          className="text-[10px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200/60 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                          className="text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/60 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
                         >
                           + {m}
                         </button>
@@ -3131,7 +3116,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                               <button 
                                 type="button"
                                 onClick={() => handleUpdateCartQty(item.id, -1)}
-                                className="px-2 py-1 text-slate-500 hover:text-blue-600 hover:bg-blue-50 text-xs font-bold transition-colors cursor-pointer"
+                                className="px-2 py-1 text-slate-500 hover:text-amber-600 hover:bg-amber-50 text-xs font-bold transition-colors cursor-pointer"
                                 title="Decrease quantity"
                               >
                                 -
@@ -3140,7 +3125,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                               <button 
                                 type="button"
                                 onClick={() => handleUpdateCartQty(item.id, 1)}
-                                className="px-2 py-1 text-slate-500 hover:text-blue-600 hover:bg-blue-50 text-xs font-bold transition-colors cursor-pointer"
+                                className="px-2 py-1 text-slate-500 hover:text-amber-600 hover:bg-amber-50 text-xs font-bold transition-colors cursor-pointer"
                                 title="Increase quantity"
                               >
                                 +
@@ -3163,7 +3148,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     <div className="pt-4 border-t border-slate-200 space-y-4">
                       <div className="flex justify-between items-center">
                         <span className="text-sm font-bold text-slate-500">Cart Total Sum:</span>
-                        <span className="text-xl font-extrabold text-blue-600">₹{cartTotalSum}</span>
+                        <span className="text-xl font-extrabold text-amber-600">₹{cartTotalSum}</span>
                       </div>
                       
                       <div className="flex justify-end gap-2">
@@ -3183,7 +3168,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
         {/* STEP 3: CONFIRM DETAILS */}
         {bookingStep === 3 && (
           <div className="max-w-xl mx-auto space-y-6 mv-fade-up">
-            <Card className="p-6 border-t-4 border-t-blue-600 bg-white">
+            <Card className="p-6 border-t-4 border-t-amber-500 bg-white">
               <h3 className="mv-display font-extrabold text-slate-800 text-lg mb-4 text-center">
                 Review {isMedicineOrder ? "Order" : "Booking"} Summary
               </h3>
@@ -3238,7 +3223,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                   </div>
                   <div className="flex justify-between items-center pt-3 border-t border-slate-200">
                     <span className="text-sm font-bold text-slate-500">Grand Total Sum:</span>
-                    <span className="text-lg font-extrabold text-blue-600">₹{cartTotalSum}</span>
+                    <span className="text-lg font-extrabold text-amber-600">₹{cartTotalSum}</span>
                   </div>
                 </div>
               )}
@@ -3266,7 +3251,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Total Due</span>
-                  <span className="text-lg font-extrabold text-blue-600">
+                  <span className="text-lg font-extrabold text-amber-600">
                     {isMedicineOrder ? `₹${cartTotalSum}` : selectedDoctor?.fee}
                   </span>
                 </div>
@@ -3277,7 +3262,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                   type="button"
                   onClick={() => setPaymentMode("card")}
                   className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    paymentMode === "card" ? "bg-blue-600 border-blue-600 text-white" : "bg-white border-slate-200 text-slate-600"
+                    paymentMode === "card" ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-slate-200 text-slate-600"
                   }`}
                 >
                   Credit/Debit Card
@@ -3286,7 +3271,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                   type="button"
                   onClick={() => setPaymentMode("upi")}
                   className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    paymentMode === "upi" ? "bg-blue-600 border-blue-600 text-white" : "bg-white border-slate-200 text-slate-600"
+                    paymentMode === "upi" ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-slate-200 text-slate-600"
                   }`}
                 >
                   UPI Payment
@@ -3302,7 +3287,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                         required 
                         type="text" 
                         placeholder="Ananya Sharma" 
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700"
+                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
                         value={cardHolder}
                         onChange={e => setCardHolder(e.target.value)}
                       />
@@ -3314,7 +3299,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                         type="text" 
                         placeholder="4532 8820 9910 8271" 
                         maxLength={19}
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700"
+                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
                         value={cardNumber}
                         onChange={e => setCardNumber(e.target.value)}
                       />
@@ -3327,7 +3312,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                           type="text" 
                           placeholder="MM/YY" 
                           maxLength={5}
-                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700"
+                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
                           value={expiry}
                           onChange={e => setExpiry(e.target.value)}
                         />
@@ -3339,7 +3324,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                           type="password" 
                           placeholder="•••" 
                           maxLength={3}
-                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700"
+                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
                           value={cvv}
                           onChange={e => setCvv(e.target.value)}
                         />
@@ -3357,7 +3342,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                             navigator.clipboard.writeText(clinicPaymentSettings.upiId || "careplus@upi");
                             showToast("Clinic UPI ID copied to clipboard!");
                           }}
-                          className="text-[10px] text-blue-600 hover:underline font-bold cursor-pointer flex items-center gap-1"
+                          className="text-[10px] text-amber-600 hover:underline font-bold cursor-pointer flex items-center gap-1"
                         >
                           <Copy size={11} /> Copy UPI ID
                         </button>
@@ -3447,15 +3432,15 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     <div className="flex justify-between items-center flex-wrap gap-2">
                       <div className="flex flex-col gap-0.5">
                         <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                          <Phone size={13} className="text-blue-500 shrink-0" /> Phone: {selectedDoctor?.phone}
+                          <Phone size={13} className="text-amber-500 shrink-0" /> Phone: {selectedDoctor?.phone}
                         </span>
                         <a 
                           href={getGoogleMapsLink(selectedFacility?.name, selectedFacility?.address)}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[10px] text-blue-600 hover:underline flex items-center gap-0.5 font-bold"
+                          className="text-[10px] text-amber-600 hover:underline flex items-center gap-0.5 font-bold"
                         >
-                          <Map size={11} className="text-blue-500" /> Open real directions in Google Maps
+                          <Map size={11} className="text-amber-500" /> Open real directions in Google Maps
                         </a>
                       </div>
                       <Badge tone="emerald">Paid</Badge>
@@ -3484,15 +3469,15 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                   </div>
                   <div className="pt-2.5 border-t border-slate-200/50 flex flex-col gap-1">
                     <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                      <Phone size={13} className="text-blue-500 shrink-0" /> Contact Store: {selectedFacility?.phone}
+                      <Phone size={13} className="text-amber-500 shrink-0" /> Contact Store: {selectedFacility?.phone}
                     </span>
                     <a 
                       href={getGoogleMapsLink(selectedFacility?.name, selectedFacility?.address)}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[10px] text-blue-600 hover:underline flex items-center gap-0.5 font-bold"
+                      className="text-[10px] text-amber-600 hover:underline flex items-center gap-0.5 font-bold"
                     >
-                      <Map size={11} className="text-blue-500" /> View Store Map Location
+                      <Map size={11} className="text-amber-500" /> View Store Map Location
                     </a>
                   </div>
                 </div>
@@ -3515,7 +3500,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     showToast(`Delivery rider alert dispatched!`);
                   }}
                   icon={Clock}
-                  className="justify-center text-blue-600 border-blue-150 hover:bg-blue-50/20 flex cursor-pointer"
+                  className="justify-center text-amber-700 border-amber-200 hover:bg-amber-50/60 flex cursor-pointer"
                 >
                   Track Delivery
                 </GhostButton>
@@ -3547,7 +3532,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
       <div className="flex gap-2">
         {["upcoming", "past", "medicine orders"].map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold capitalize transition-colors cursor-pointer ${tab === t ? "bg-blue-600 text-white shadow-sm shadow-blue-200" : "bg-white border border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold capitalize transition-colors cursor-pointer ${tab === t ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25" : "bg-white border border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
             {t}
           </button>
         ))}
@@ -3582,7 +3567,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                 <div className="flex flex-wrap items-center justify-between pt-3 border-t border-slate-100 gap-2">
                   <div className="flex flex-col gap-1">
                     <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                      <Phone size={13} className="text-blue-500 shrink-0" /> Store Contact: <a href={`tel:${ord.phone}`} className="text-blue-600 hover:underline font-bold">{ord.phone}</a>
+                      <Phone size={13} className="text-amber-500 shrink-0" /> Store Contact: <a href={`tel:${ord.phone}`} className="text-amber-600 hover:underline font-bold">{ord.phone}</a>
                     </span>
                   </div>
                   
@@ -3592,14 +3577,14 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                       onClick={() => onOpenChat(ord.facility)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600 cursor-pointer"
                     >
-                      <MessageSquare size={13} className="text-blue-500" /> Chat with Store
+                      <MessageSquare size={13} className="text-amber-500" /> Chat with Store
                     </button>
                     <button 
                       type="button" 
                       onClick={() => {
                         showToast(`Dispatched courier tracking link: Courier is on its way to your home address!`);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-blue-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-amber-600 cursor-pointer"
                     >
                       Track Delivery
                     </button>
@@ -3620,7 +3605,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
               <Card key={a.id} className="p-4 flex flex-col gap-3.5 mv-fade-up bg-white">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="h-11 w-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5"><Stethoscope size={18} /></div>
+                    <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5"><Stethoscope size={18} /></div>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-700 leading-snug">{a.doctor}</p>
                       <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{a.specialty} · {a.mode} · {a.facility}</p>
@@ -3709,15 +3694,15 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                 <div className="flex flex-wrap items-center justify-between pt-3 border-t border-slate-100 gap-2">
                   <div className="flex flex-col gap-1">
                     <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                      <Phone size={13} className="text-blue-500 shrink-0" /> Contact: <a href={`tel:${a.phone}`} className="text-blue-600 hover:underline font-bold">{a.phone}</a>
+                      <Phone size={13} className="text-amber-500 shrink-0" /> Contact: <a href={`tel:${a.phone}`} className="text-amber-600 hover:underline font-bold">{a.phone}</a>
                     </span>
                     <a 
                       href={getGoogleMapsLink(a.facility, "")}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[10px] text-blue-600 hover:underline flex items-center gap-0.5 font-bold cursor-pointer"
+                      className="text-[10px] text-amber-600 hover:underline flex items-center gap-0.5 font-bold cursor-pointer"
                     >
-                      <Map size={11} className="text-blue-500" /> View directions on Google Maps
+                      <Map size={11} className="text-amber-500" /> View directions on Google Maps
                     </a>
                   </div>
                   
@@ -3727,7 +3712,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                       onClick={() => onOpenChat(a.doctor)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600 cursor-pointer"
                     >
-                      <MessageSquare size={13} className="text-blue-500" /> Chat
+                      <MessageSquare size={13} className="text-amber-500" /> Chat
                     </button>
                     <button 
                       type="button" 
@@ -3743,7 +3728,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                       onClick={() => {
                         showToast(`Reschedule request triggered for your appointment with ${a.doctor}.`);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-blue-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-amber-600 cursor-pointer"
                     >
                       Reschedule
                     </button>
@@ -3863,9 +3848,9 @@ function RemindersPage({ reminders, setReminders }) {
         </div>
 
         <div className="lg:col-span-1 space-y-4">
-          <Card className="p-5 bg-gradient-to-br from-blue-50 to-indigo-50/50 border border-blue-100/50 rounded-2xl">
+          <Card className="p-5 bg-gradient-to-br from-amber-50 to-orange-50/50 border border-amber-200/50 rounded-2xl">
             <h4 className="mv-display font-bold text-slate-700 text-sm mb-2 flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-blue-600" /> Today's Adherence
+              <CheckCircle2 size={16} className="text-amber-600" /> Today's Adherence
             </h4>
             <div className="flex items-baseline gap-2 mt-3">
               <span className="text-3xl font-extrabold text-slate-800">{percent}%</span>
@@ -3873,7 +3858,7 @@ function RemindersPage({ reminders, setReminders }) {
             </div>
             
             <div className="w-full bg-slate-200/60 h-2 rounded-full overflow-hidden mt-3">
-              <div className="bg-gradient-to-r from-blue-500 to-indigo-600 h-full rounded-full transition-all duration-500" style={{ width: `${percent}%` }} />
+              <div className="bg-gradient-to-r from-amber-500 to-orange-500 h-full rounded-full transition-all duration-500" style={{ width: `${percent}%` }} />
             </div>
             
             {percent === 100 && totalCount > 0 && (
@@ -3891,7 +3876,7 @@ function RemindersPage({ reminders, setReminders }) {
                   <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={20} />
                   <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0", fontSize: 12 }} />
-                  <Bar dataKey="taken" stackId="a" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="taken" stackId="a" fill="#f59e0b" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="missed" stackId="a" fill="#f1f5f9" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -3910,22 +3895,22 @@ function RemindersPage({ reminders, setReminders }) {
             <form onSubmit={handleAddMedicine} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Medicine Name</label>
-                <input required type="text" placeholder="e.g. Paracetamol 500mg" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
+                <input required type="text" placeholder="e.g. Paracetamol 500mg" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
               </div>
               
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Dosage</label>
-                <input required type="text" placeholder="e.g. 1 tablet, 2 drops, 5ml" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={dosage} onChange={e => setDosage(e.target.value)} />
+                <input required type="text" placeholder="e.g. 1 tablet, 2 drops, 5ml" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={dosage} onChange={e => setDosage(e.target.value)} />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
                   <label className="block text-xs font-semibold text-slate-500 mb-1">Reminder Time</label>
-                  <input required type="text" placeholder="e.g. 08:00, 01:30" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={time} onChange={e => setTime(e.target.value)} />
+                  <input required type="text" placeholder="e.g. 08:00, 01:30" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={time} onChange={e => setTime(e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">Period</label>
-                  <select className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={timePeriod} onChange={e => setTimePeriod(e.target.value)}>
+                  <select className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={timePeriod} onChange={e => setTimePeriod(e.target.value)}>
                     <option value="AM">AM</option>
                     <option value="PM">PM</option>
                   </select>
@@ -3965,8 +3950,8 @@ function NotificationsPage({ notifications, setNotifications }) {
           notifications.map((n, i) => {
             const Icon = iconMap[n.type] || Bell;
             return (
-              <Card key={i} className={`p-4 flex items-start gap-3 mv-fade-up bg-white ${n.unread ? "border-blue-100 bg-blue-50/30" : ""}`}>
-                <div className="h-9 w-9 rounded-xl bg-white border border-slate-200 text-blue-600 flex items-center justify-center shrink-0"><Icon size={16} /></div>
+              <Card key={i} className={`p-4 flex items-start gap-3 mv-fade-up bg-white ${n.unread ? "border-amber-200 bg-amber-50/40" : ""}`}>
+                <div className="h-9 w-9 rounded-xl bg-white border border-slate-200 text-amber-600 flex items-center justify-center shrink-0"><Icon size={16} /></div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold text-slate-700">{n.title}</p>
@@ -3974,7 +3959,7 @@ function NotificationsPage({ notifications, setNotifications }) {
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">{n.detail}</p>
                 </div>
-                {n.unread && <div className="h-2 w-2 rounded-full bg-blue-600 mt-1.5 shrink-0" />}
+                {n.unread && <div className="h-2 w-2 rounded-full bg-amber-500 mt-1.5 shrink-0" />}
               </Card>
             );
           })
@@ -4046,7 +4031,7 @@ function SettingsPage({ patient, setPatient }) {
         type="button" 
         onClick={() => flip(k)} 
         className={`h-6 w-11 rounded-full transition-colors relative shrink-0 focus:outline-none cursor-pointer ${
-          toggles[k] ? "bg-blue-600" : "bg-slate-200"
+          toggles[k] ? "bg-amber-500" : "bg-slate-200"
         }`}
       >
         <span 
@@ -4073,15 +4058,15 @@ function SettingsPage({ patient, setPatient }) {
           <form onSubmit={handleSaveProfile} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">User Name (Full Name)</label>
-              <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
+              <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Phone Number</label>
-              <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={phone} onChange={e => setPhone(e.target.value)} />
+              <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={phone} onChange={e => setPhone(e.target.value)} />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Home Address</label>
-              <textarea required rows={2} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={address} onChange={e => setAddress(e.target.value)} />
+              <textarea required rows={2} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={address} onChange={e => setAddress(e.target.value)} />
             </div>
             <div className="pt-2">
               <PrimaryButton type="submit">Save Changes</PrimaryButton>
@@ -4224,11 +4209,11 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
                       onClick={() => { go(item.id); setMobileOpen(false); }}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
                         isActive 
-                          ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-extrabold shadow-md shadow-blue-500/25" 
-                          : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-600"
+                          ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white font-extrabold shadow-md shadow-amber-500/25" 
+                          : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-800"
                       }`}
                     >
-                      <item.icon size={17} className={`shrink-0 ${isActive ? "text-white" : "text-slate-400 group-hover:text-blue-600"}`} />
+                      <item.icon size={17} className={`shrink-0 ${isActive ? "text-white" : "text-slate-400 group-hover:text-amber-600"}`} />
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </button>
                   );
@@ -4307,10 +4292,10 @@ function Topbar({ active, setMobileOpen, notifCount, patient, go, globalSearch, 
         </button>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider hidden sm:flex">
-            <Home size={12} className="text-blue-600" />
+            <Home size={12} className="text-amber-600" />
             <span>MediVerse</span>
             <ChevronRight size={11} className="text-slate-300" />
-            <span className="text-blue-600">{meta?.group || "Patient Care"}</span>
+            <span className="text-amber-600">{meta?.group || "Patient Care"}</span>
           </div>
           <p className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
             {meta?.label || "Command Dashboard"}
@@ -4327,7 +4312,7 @@ function Topbar({ active, setMobileOpen, notifCount, patient, go, globalSearch, 
             placeholder="Search records, medicines, doctors..." 
             value={globalSearch || ""} 
             onChange={(e) => setGlobalSearch(e.target.value)} 
-            className="w-full bg-slate-100/90 focus:bg-white text-xs border border-transparent focus:border-blue-400 rounded-xl pl-9 pr-8 py-2.5 text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:shadow-xs"
+            className="w-full bg-slate-100/90 focus:bg-white text-xs border border-transparent focus:border-amber-400 rounded-xl pl-9 pr-8 py-2.5 text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:shadow-xs"
           />
           {globalSearch && (
             <button 
@@ -4373,7 +4358,7 @@ function Topbar({ active, setMobileOpen, notifCount, patient, go, globalSearch, 
             type="button" 
             className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
           >
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 text-white flex items-center justify-center text-xs font-black shadow-xs">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center text-xs font-black shadow-xs">
               {patient.name ? patient.name.split(" ").map((n) => n[0]).join("") : "PT"}
             </div>
             <div className="text-left hidden sm:block">
@@ -4688,8 +4673,8 @@ export default function App() {
   return (
     <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-hidden">
       {/* Decorative ambient glowing orbs */}
-      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-cyan-400/12 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-teal-400/8 via-indigo-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-amber-400/12 via-orange-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-amber-400/8 via-orange-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <style>{FONTS}</style>
       <Sidebar active={active} go={navigateTo} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} collapsed={collapsed} setCollapsed={setCollapsed} />
       
@@ -4787,7 +4772,6 @@ export default function App() {
             )}
           </div>
         </main>
-        <MediVerseFooter />
       </div>
 
       {editProfileOpen && (
@@ -4800,19 +4784,19 @@ export default function App() {
             <form onSubmit={handleSaveProfileModal} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Full Name</label>
-                <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={editName} onChange={e => setEditName(e.target.value)} />
+                <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={editName} onChange={e => setEditName(e.target.value)} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Phone Number</label>
-                <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={editPhone} onChange={e => setEditPhone(e.target.value)} />
+                <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={editPhone} onChange={e => setEditPhone(e.target.value)} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Email Address</label>
-                <input required type="email" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={editEmail} onChange={e => setEditEmail(e.target.value)} />
+                <input required type="email" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={editEmail} onChange={e => setEditEmail(e.target.value)} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Home Address</label>
-                <textarea required rows={2} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-200 outline-none text-slate-700" value={editAddress} onChange={e => setEditAddress(e.target.value)} />
+                <textarea required rows={2} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={editAddress} onChange={e => setEditAddress(e.target.value)} />
               </div>
               <div className="flex gap-2 pt-2 justify-end">
                 <GhostButton onClick={() => setEditProfileOpen(false)}>Cancel</GhostButton>
@@ -4827,7 +4811,7 @@ export default function App() {
         <div className="fixed bottom-4 right-4 z-50 w-80 sm:w-96 h-[450px] shadow-2xl rounded-2xl border border-slate-200 bg-white flex flex-col overflow-hidden mv-fade-up">
           <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
+              <div className="h-8 w-8 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-center font-bold text-xs">
                 {chatDoctor.split(" ").slice(-1)[0][0]}
               </div>
               <div>
@@ -4854,7 +4838,7 @@ export default function App() {
                 >
                   <div className={`p-3 rounded-2xl text-xs font-medium ${
                     isPatient 
-                      ? "bg-blue-600 text-white rounded-tr-none" 
+                      ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-tr-none shadow-xs" 
                       : "bg-white text-slate-700 border border-slate-200/60 rounded-tl-none"
                   }`}>
                     {msg.text}
@@ -4873,13 +4857,13 @@ export default function App() {
               required
               type="text" 
               placeholder="Type message to doctor..."
-              className="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-1 focus:ring-blue-200 text-slate-700"
+              className="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-1 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
               value={chatMessage}
               onChange={e => setChatMessage(e.target.value)}
             />
             <button 
               type="submit" 
-              className="h-8 w-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shrink-0 cursor-pointer"
+              className="h-8 w-8 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center justify-center shrink-0 cursor-pointer shadow-md shadow-amber-500/20"
             >
               <Send size={14} />
             </button>
