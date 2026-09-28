@@ -35,14 +35,38 @@ const FONTS = `
   padding-right: 2.25rem !important;
 }
 .mv-select:hover {
-  border-color: #3b82f6;
+  border-color: #f59e0b;
   background-color: #f8fafc;
 }
 .mv-select:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px #dbeafe;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px #fef3c7;
+}
+/* Mobile safe-area support for iPhone notch & home indicator */
+.mv-root {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+/* Smooth scrolling everywhere */
+* { -webkit-tap-highlight-color: transparent; }
+html { scroll-behavior: smooth; }
+/* Prevent iOS text size inflation */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Better touch targets on mobile */
+@media (max-width: 640px) {
+  button, a, [role="button"] { min-height: 36px; }
+  input, select, textarea { font-size: 16px !important; }
+}
+/* Sidebar matching bg */
+.mv-sidebar-matching { background: #ffffff; border-right: 1px solid #e2e8f0; }
+/* Orb decorations hide on mobile to save paint */
+@media (max-width: 640px) {
+  .mv-orb-hide { display: none; }
 }
 `;
+
 
 /* ------------------------------------------------------------------ */
 /* EMPTY INITIAL STATE — populated from auth session on login          */
@@ -1221,37 +1245,70 @@ function VaccinationPage({ vaccinations, setVaccinations }) {
       </SectionCard>
 
       {modalOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <Card className="p-6 max-w-md w-full mv-fade-up bg-white">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-100 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0">
-                <Syringe size={20} />
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-md mv-fade-up overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex items-center gap-4 px-7 pt-7 pb-5 border-b border-slate-100">
+              <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0 shadow-xs">
+                <Syringe size={22} />
               </div>
               <div>
-                <h3 className="mv-display font-extrabold text-slate-800 text-base">Add Vaccination Record</h3>
+                <h3 className="font-extrabold text-slate-800 text-lg leading-tight">Add Vaccination Record</h3>
+                <p className="text-xs text-slate-400 mt-0.5 font-medium">Track your immunization history</p>
               </div>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Modal Body */}
+            <form onSubmit={handleSubmit} className="px-7 py-6 space-y-5">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Vaccine Name</label>
-                <input required type="text" placeholder="e.g. Hepatitis B Dose 2" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">Vaccine Name</label>
+                <input
+                  required
+                  type="text"
+                  placeholder="e.g. Hepatitis B Dose 2"
+                  className="w-full text-sm border border-slate-200 rounded-2xl px-4 py-3 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white transition-all"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">Administered Date</label>
-                  <input required type="date" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={date} onChange={e => setDate(e.target.value)} />
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5">Administered Date</label>
+                  <input
+                    required
+                    type="date"
+                    className="w-full text-sm border border-slate-200 rounded-2xl px-4 py-3 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white transition-all"
+                    value={date}
+                    onChange={e => setDate(e.target.value)}
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">Next Due Date (Optional)</label>
-                  <input type="date" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={due} onChange={e => setDue(e.target.value)} />
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5">Next Due Date <span className="font-normal text-slate-400">(Optional)</span></label>
+                  <input
+                    type="date"
+                    className="w-full text-sm border border-slate-200 rounded-2xl px-4 py-3 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white transition-all"
+                    value={due}
+                    onChange={e => setDue(e.target.value)}
+                  />
                 </div>
               </div>
-              <div className="flex gap-2 pt-3 border-t border-slate-50 justify-end">
-                <GhostButton onClick={() => setModalOpen(false)}>Cancel</GhostButton>
-                <PrimaryButton type="submit">Save Record</PrimaryButton>
+              {/* Footer */}
+              <div className="flex gap-3 pt-2 justify-end">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-bold text-slate-600 transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-extrabold shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                >
+                  Save Record
+                </button>
               </div>
             </form>
-          </Card>
+          </div>
         </div>
       )}
     </div>
@@ -1421,85 +1478,10 @@ function InsurancePage({ patient, insurance: propInsurance }) {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Modern Apple-Wallet Style Holographic Card */}
-        <div className="lg:col-span-5">
-          <div className="relative rounded-3xl p-7 bg-gradient-to-tr from-slate-950 via-slate-900 to-slate-950 text-white shadow-2xl border border-slate-800 overflow-hidden group">
-            {/* Luminous metallic aura */}
-            <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/15 rounded-full blur-2xl pointer-events-none -translate-y-1/2 translate-x-1/2" />
-            <div className="absolute bottom-0 left-0 w-48 h-48 bg-orange-500/15 rounded-full blur-xl pointer-events-none" />
-
-            <div className="relative z-10 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="h-7 w-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center">
-                  <ShieldCheck size={18} />
-                </div>
-                <span className="text-xs font-black tracking-wider uppercase text-cyan-300">
-                  MediVerse Cashless Care
-                </span>
-              </div>
-              <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 uppercase tracking-wider flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span> Active
-              </span>
-            </div>
-
-            {/* Smart EMV Chip + Contactless wave */}
-            <div className="relative z-10 my-7 flex items-center justify-between">
-              <div className="w-11 h-8 rounded-md bg-gradient-to-tr from-amber-300 via-amber-200 to-yellow-400 border border-amber-400/80 shadow-xs flex items-center justify-center">
-                <div className="w-8 h-5 border border-amber-600/40 rounded-sm" />
-              </div>
-              <div className="text-slate-400 text-xs font-mono font-bold tracking-widest">
-                NFC • ABDM LINKED
-              </div>
-            </div>
-
-            {/* Card Holder & Policy Number */}
-            <div className="relative z-10 space-y-1">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Card Holder</p>
-              <h3 className="text-xl font-black tracking-tight text-white">{patient.name || "Ananya Sharma"}</h3>
-              <p className="text-xs font-mono tracking-wider text-cyan-300 pt-1">
-                {activeInsurance.policyNo}
-              </p>
-            </div>
-
-            {/* Bottom Card Footer */}
-            <div className="relative z-10 grid grid-cols-2 gap-4 mt-6 pt-5 border-t border-slate-800 text-xs">
-              <div>
-                <p className="text-[9px] font-bold uppercase text-slate-400">Sum Insured</p>
-                <p className="text-base font-black text-white mt-0.5">{activeInsurance.coverage}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-[9px] font-bold uppercase text-slate-400">Valid Thru</p>
-                <p className="text-sm font-black text-cyan-300 mt-0.5">{activeInsurance.validity}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Cashless Hospitals List */}
-          <div className="mt-5 p-5 bg-white border border-slate-200/90 rounded-2xl shadow-2xs space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-              <Building2 size={14} className="text-amber-600" /> Cashless Empaneled Network
-            </h4>
-            <div className="space-y-2 text-xs text-slate-600">
-              <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
-                <span className="font-bold">Apollo Hospital Bandra</span>
-                <span className="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">100% Cashless</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
-                <span className="font-bold">Lilavati Hospital & Research</span>
-                <span className="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">100% Cashless</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
-                <span className="font-bold">Holy Spirit Hospital</span>
-                <span className="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">100% Cashless</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
+      <div className="space-y-6">
         {/* Coverage Details & Claims Table */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
               <p className="text-xs font-bold text-slate-400">Total Sum Insured</p>
               <p className="text-2xl font-black text-slate-900 mt-1">{activeInsurance.coverage}</p>
@@ -4682,8 +4664,8 @@ export default function App() {
   return (
     <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-hidden">
       {/* Decorative ambient glowing orbs */}
-      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-amber-400/12 via-orange-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-amber-400/8 via-orange-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="mv-orb-hide fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-amber-400/12 via-orange-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="mv-orb-hide fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-amber-400/8 via-orange-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <style>{FONTS}</style>
       <Sidebar active={active} go={navigateTo} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} collapsed={collapsed} setCollapsed={setCollapsed} />
       
