@@ -929,16 +929,7 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
               <p className="text-[10px] text-slate-400 mt-0.5">OpenFDA Database</p>
             </div>
 
-            <a 
-              href="/emergency.html" 
-              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-rose-400 hover:shadow-sm transition-all cursor-pointer text-center group block"
-            >
-              <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-105 transition-transform">
-                <Ambulance size={18} />
-              </div>
-              <p className="text-xs font-extrabold text-slate-800">SOS Trauma</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">24/7 Emergency</p>
-            </a>
+
           </div>
         </div>
 
@@ -4266,26 +4257,8 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
           ))}
         </nav>
 
-        {/* Emergency SOS Callout */}
-        {!collapsed && (
-          <div className="px-3 pb-2">
-            <div className="p-3.5 rounded-2xl bg-gradient-to-br from-rose-50 to-orange-50 border border-rose-200/80 text-rose-900 space-y-1.5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-black text-rose-700">
-                  <Ambulance size={14} className="text-rose-600" /> 24/7 SOS Network
-                </span>
-                <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
-              </div>
-              <p className="text-[10px] text-rose-600/90 font-medium">Emergency ambulance & ICU triage</p>
-              <a 
-                href="/emergency.html" 
-                className="mt-2 block w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold text-center transition-all shadow-sm shadow-rose-500/20"
-              >
-                Launch SOS Dispatch →
-              </a>
-            </div>
-          </div>
-        )}
+
+
 
         {/* Footer actions */}
         <div className="p-3 border-t border-slate-200/80 shrink-0 space-y-1">
@@ -4371,14 +4344,7 @@ function Topbar({ active, setMobileOpen, notifCount, patient, go, globalSearch, 
 
       {/* Quick Action Badges */}
       <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-        {/* SOS Emergency direct launcher */}
-        <a 
-          href="/emergency.html" 
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition-all"
-        >
-          <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
-          <Ambulance size={14} className="text-rose-600" /> SOS 108
-        </a>
+
 
         {/* Notifications */}
         <button 

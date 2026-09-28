@@ -68,11 +68,10 @@ async function apiCall(endpoint, payload) {
           ? "clinic" 
           : emailLower.includes("doctor")
           ? "doctor"
-          : emailLower.includes("emergency") || emailLower.includes("sos") || emailLower.includes("ambulance")
-          ? "emergency"
           : emailLower.includes("blood")
           ? "bloodbank"
           : "patient";
+
 
         let userObj = {
           id: "demo-user-1",
@@ -130,14 +129,6 @@ async function apiCall(endpoint, payload) {
             doctorId: "DOC-101",
             specialty: "Cardiology",
             phone: "+91 98000 00005"
-          };
-        } else if (mockRole === "emergency") {
-          userObj = {
-            ...userObj,
-            name: "Mumbai Emergency Control Center",
-            centerId: "SOS-MUM-01",
-            phone: "+91 98000 00006",
-            address: "Central Disaster Management Cell, Mumbai"
           };
         } else if (mockRole === "bloodbank") {
           userObj = {
@@ -1208,7 +1199,6 @@ const ROLE_META = {
   hospital:  { label: "Hospital Admin",          color: "indigo",  icon: Building2,   portal: "/hospital.html" },
   clinic:    { label: "Clinic",                  color: "sky",     icon: Building2,   portal: "/clinic.html" },
   doctor:    { label: "Doctor",                  color: "indigo",  icon: User,        portal: "/doctor.html" },
-  emergency: { label: "Emergency & SOS Dispatch", color: "rose",   icon: Ambulance,   portal: "/emergency.html" },
   bloodbank: { label: "Blood Bank Service",      color: "red",     icon: Droplets,    portal: "/bloodbank.html" },
 };
 
