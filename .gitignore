@@ -27,6 +27,8 @@ dist-ssr
 .env
 .env*.local
 server/.env
+*.sqlite
 *.sqlite-journal
+server/*.sqlite
 .agents/
 scratch/

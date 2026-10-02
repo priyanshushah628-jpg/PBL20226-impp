@@ -209,8 +209,8 @@ exports.getSlots = async (req, res) => {
       schedule = {
         workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
         startTime: '09:00',
-        endTime: '18:00',
-        slotDuration: 15,
+        endTime: '17:00',
+        slotDuration: 60,
         breaks: [{ start: '13:00', end: '14:00' }]
       };
     }
@@ -233,13 +233,15 @@ exports.getSlots = async (req, res) => {
 
     const slots = [];
     const [startH, startM] = (schedule.startTime || '09:00').split(':').map(Number);
-    const [endH, endM] = (schedule.endTime || '18:00').split(':').map(Number);
-    const slotDuration = schedule.slotDuration || 15;
+    const [endH, endM] = (schedule.endTime || '17:00').split(':').map(Number);
+    const slotDuration = 60; // 1-hour customized gap
 
     let currentMinutes = startH * 60 + startM;
     const endMinutes = endH * 60 + endM;
 
-    const breaks = schedule.breaks || [];
+    const breaks = schedule.breaks && schedule.breaks.length > 0 
+      ? schedule.breaks 
+      : [{ start: '13:00', end: '14:00' }]; // Lunch break: 01:00 PM - 02:00 PM
 
     while (currentMinutes + slotDuration <= endMinutes) {
       const slotStartH = String(Math.floor(currentMinutes / 60)).padStart(2, '0');
@@ -318,6 +320,11 @@ exports.bookAppointment = async (req, res) => {
     // Fetch doctor info
     const doctor = await User.findOne({ where: { doctorId } }) || { name: 'Dr. Specialist' };
 
+    // Create monotonic queue number for clinic queue
+    const maxSeq = await Queue.max('sequenceNumber', { where: { clinicId, doctorId } }) || 0;
+    const nextSeq = maxSeq + 1;
+    const queueNumber = `Q${nextSeq}`;
+
     // Create appointment (Reserves slot)
     const appt = await Appointment.create({
       clinicId,
@@ -332,13 +339,48 @@ exports.bookAppointment = async (req, res) => {
       endTime: endTime || startTime,
       type: 'online',
       status: 'scheduled',
+      queueNumber,
       paymentStatus: 'pending',
       notes: notes || 'Online booking reservation'
     });
 
+    // Automatically add patient into clinic Live Queue
+    const q = await Queue.create({
+      clinicId,
+      doctorId,
+      doctorName: doctor.name,
+      patientId,
+      appointmentId: appt.id.toString(),
+      patientName: patientName || (req.user ? req.user.name : 'Patient'),
+      patientMobile: patientPhone || (req.user ? req.user.phone : 'Walk-in'),
+      patientEmail: patientEmail || (req.user ? req.user.email : ''),
+      queueNumber,
+      sequenceNumber: nextSeq,
+      type: 'online',
+      status: 'waiting',
+      checkInStatus: 'checked-in',
+      checkInTime: new Date(),
+      priority: 0,
+      notes: notes || `Online Appointment (${startTime})`
+    });
+
+    const waitingAhead = await Queue.count({
+      where: {
+        clinicId,
+        doctorId,
+        status: 'waiting',
+        checkInStatus: 'checked-in',
+        sequenceNumber: { [Op.lt]: nextSeq }
+      }
+    });
+
     res.json({
-      message: 'Appointment reserved successfully. Please arrive at the clinic and check in.',
-      appointment: appt
+      message: `Appointment reserved! You are added to the live clinic queue as ${queueNumber}.`,
+      appointment: appt,
+      queueNumber,
+      queueEntry: q,
+      patientsAhead: waitingAhead,
+      estimatedWait: `${Math.max(10, waitingAhead * 15)} mins`
     });
   } catch (err) {
     console.error('bookAppointment error:', err);

@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import {
   ShieldCheck, Lock, CreditCard, Smartphone, Building2, Wallet,
   Calendar, Clock, MapPin, CheckCircle2, AlertCircle, ArrowLeft,
-  Download, RefreshCw, FileText, Sparkles, Tag, ChevronDown,
+  Download, RefreshCw, FileText, Sparkles, ChevronDown,
   ChevronUp, Check, Info, HeartPulse, User, Phone, Mail, Stethoscope,
   Pill, Activity, X, ExternalLink, HelpCircle
 } from "lucide-react";
@@ -52,9 +52,6 @@ export default function MediVersePaymentCheckout() {
 
   // Wallet state
   const [selectedWallet, setSelectedWallet] = useState("paytm");
-
-  // EMI state
-  const [selectedEmiTenure, setSelectedEmiTenure] = useState("3");
 
   // Customer / Delivery info
   const [customerName, setCustomerName] = useState(session.name || payload.customer?.name || "Priyanshu Shah");
@@ -205,14 +202,11 @@ export default function MediVersePaymentCheckout() {
     if (selectedMethod === PAYMENT_METHODS.WALLET) {
       return !!selectedWallet;
     }
-    if (selectedMethod === PAYMENT_METHODS.EMI) {
-      return !!selectedEmiTenure;
-    }
     return true;
   }, [
     selectedMethod, customerName, customerPhone, customerEmail, deliveryAddress,
     payload.paymentType, showQrCode, upiId, cardNumber, expiry, cvv,
-    selectedBank, selectedWallet, selectedEmiTenure
+    selectedBank, selectedWallet
   ]);
 
   // Handle Pay submission
@@ -239,7 +233,6 @@ export default function MediVersePaymentCheckout() {
         upi: selectedMethod === PAYMENT_METHODS.UPI ? { id: upiId || `${selectedUpiApp}@upi` } : undefined,
         bank: selectedMethod === PAYMENT_METHODS.NETBANKING ? selectedBank : undefined,
         wallet: selectedMethod === PAYMENT_METHODS.WALLET ? selectedWallet : undefined,
-        emi: selectedMethod === PAYMENT_METHODS.EMI ? { tenureMonths: selectedEmiTenure } : undefined,
       };
 
       const result = await processPayment(requestData);
@@ -666,13 +659,12 @@ trailer << /Size 5 /Root 1 0 R >> startxref 380 %%EOF`;
               </div>
 
               {/* Payment Methods Tab Buttons */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { id: PAYMENT_METHODS.UPI, label: "UPI", sub: "GPay, PhonePe", icon: Smartphone },
-                  { id: PAYMENT_METHODS.CARD, label: "Cards", sub: "Debit / Credit", icon: CreditCard },
-                  { id: PAYMENT_METHODS.NETBANKING, label: "NetBanking", sub: "All Banks", icon: Building2 },
-                  { id: PAYMENT_METHODS.WALLET, label: "Wallets", sub: "Paytm, Amazon", icon: Wallet },
-                  { id: PAYMENT_METHODS.EMI, label: "EMI Plans", sub: "From ₹175/mo", icon: Tag },
+                  { id: PAYMENT_METHODS.UPI, label: "UPI", sub: "GPay, PhonePe" },
+                  { id: PAYMENT_METHODS.CARD, label: "Cards", sub: "Debit / Credit" },
+                  { id: PAYMENT_METHODS.NETBANKING, label: "NetBanking", sub: "All Banks" },
+                  { id: PAYMENT_METHODS.WALLET, label: "Wallets", sub: "Paytm, Amazon" },
                 ].map(m => (
                   <button
                     key={m.id}
@@ -684,8 +676,7 @@ trailer << /Size 5 /Root 1 0 R >> startxref 380 %%EOF`;
                         : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/50"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <m.icon size={18} className={selectedMethod === m.id ? "text-amber-600" : "text-slate-400"} />
+                    <div className="flex items-center justify-end mb-2">
                       <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
                         selectedMethod === m.id ? "border-amber-500 bg-amber-500 text-white" : "border-slate-300"
                       }`}>
@@ -945,7 +936,6 @@ trailer << /Size 5 /Root 1 0 R >> startxref 380 %%EOF`;
                               : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
                           }`}
                         >
-                          <span className="text-base">{bank.icon}</span>
                           <span className="text-xs font-bold truncate">{bank.name}</span>
                         </button>
                       ))}
@@ -984,60 +974,14 @@ trailer << /Size 5 /Root 1 0 R >> startxref 380 %%EOF`;
                             : "border-slate-200 bg-white hover:bg-slate-50"
                         }`}
                       >
-                        <div className="flex items-center gap-3">
-                          <span className="text-xl">{w.icon}</span>
-                          <div>
-                            <p className="text-xs font-black text-slate-800">{w.name}</p>
-                            <span className="text-[10px] text-emerald-700 font-bold">{w.badge}</span>
-                          </div>
+                        <div>
+                          <p className="text-xs font-black text-slate-800">{w.name}</p>
+                          <span className="text-[10px] text-emerald-700 font-bold">{w.badge}</span>
                         </div>
                         <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
                           selectedWallet === w.id ? "border-amber-500 bg-amber-500 text-white" : "border-slate-300"
                         }`}>
                           {selectedWallet === w.id && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* ─── TAB 5: EMI ─── */}
-              {selectedMethod === PAYMENT_METHODS.EMI && (
-                <div className="space-y-4 pt-2 mv-fade-up">
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 leading-relaxed">
-                    <p className="font-extrabold flex items-center gap-1 text-amber-800">
-                      <Sparkles size={13} /> Healthcare Easy EMI Installments
-                    </p>
-                    <p className="text-[11px] text-amber-700 mt-0.5">
-                      Split your consultation or treatment fees across flexible monthly terms with zero paper documentation.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    {[
-                      { months: "3", rate: "No Cost EMI", fee: "₹0 Processing", monthly: Math.round(totalPayable / 3) },
-                      { months: "6", rate: "12% p.a. Standard", fee: "₹49 Processing", monthly: Math.round((totalPayable * 1.06) / 6) },
-                      { months: "9", rate: "13% p.a. Standard", fee: "₹99 Processing", monthly: Math.round((totalPayable * 1.09) / 9) },
-                      { months: "12", rate: "14% p.a. Standard", fee: "₹149 Processing", monthly: Math.round((totalPayable * 1.12) / 12) },
-                    ].map(plan => (
-                      <button
-                        key={plan.months}
-                        type="button"
-                        onClick={() => setSelectedEmiTenure(plan.months)}
-                        className={`w-full p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between text-left ${
-                          selectedEmiTenure === plan.months
-                            ? "border-amber-500 bg-amber-50 shadow-xs"
-                            : "border-slate-200 bg-white hover:bg-slate-50"
-                        }`}
-                      >
-                        <div>
-                          <p className="text-xs font-black text-slate-800">{plan.months} Months Plan</p>
-                          <p className="text-[10px] text-slate-500 font-semibold">{plan.rate} • {plan.fee}</p>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-sm font-extrabold text-amber-600 block">₹{plan.monthly} / mo</span>
-                          <span className="text-[10px] text-slate-400">Total: ₹{plan.monthly * Number(plan.months)}</span>
                         </div>
                       </button>
                     ))}
@@ -1278,11 +1222,6 @@ trailer << /Size 5 /Root 1 0 R >> startxref 380 %%EOF`;
         </div>
       </main>
 
-      {/* ─── 4. FOOTER ─── */}
-      <footer className="mt-auto border-t border-slate-200/80 bg-white py-6 px-4 text-center text-xs text-slate-400 space-y-1">
-        <p className="font-semibold text-slate-600">MediVerse AI Universal Checkout System</p>
-        <p>© 2026 MediVerse Health Networks Inc. All clinical transactions are encrypted under 256-bit AES standards.</p>
-      </footer>
     </div>
   );
 }

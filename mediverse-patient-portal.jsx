@@ -202,7 +202,17 @@ const INITIAL_FACILITIES = [
         reviews: 88,
         fee: "₹500",
         phone: "+91 98200 56789",
-        availableSlots: ["10:00 AM", "12:00 PM", "04:00 PM", "06:00 PM"]
+        workingHours: "09:00 AM – 05:00 PM",
+        lunchTime: "01:00 PM – 02:00 PM",
+        availableSlots: [
+          "09:00 AM - 10:00 AM",
+          "10:00 AM - 11:00 AM",
+          "11:00 AM - 12:00 PM",
+          "12:00 PM - 01:00 PM",
+          "02:00 PM - 03:00 PM",
+          "03:00 PM - 04:00 PM",
+          "04:00 PM - 05:00 PM"
+        ]
       }
     ]
   },
@@ -673,6 +683,26 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
   const adherencePercent = totalCount > 0 ? Math.round((takenCount / totalCount) * 100) : 100;
   const nextApp = upcomingAppointments.length > 0 ? upcomingAppointments[0] : null;
 
+  const liveQueueTicket = useMemo(() => {
+    try {
+      const q = localStorage.getItem("mediverse_live_queue");
+      if (q) return JSON.parse(q);
+      const clinicAppt = upcomingAppointments.find(a => a.isClinic || a.queueNumber);
+      if (clinicAppt) {
+        return {
+          queueNumber: clinicAppt.queueNumber || "Q1",
+          doctorName: clinicAppt.doctor,
+          clinicName: clinicAppt.facility,
+          date: clinicAppt.date,
+          time: clinicAppt.time,
+          patientsAhead: 1,
+          estimatedWait: "15 mins"
+        };
+      }
+    } catch(e) {}
+    return null;
+  }, [upcomingAppointments]);
+
   return (
     <div className="space-y-8 animate-fade-up">
       {/* Hero Welcome Command Banner */}
@@ -712,6 +742,45 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
           </div>
         </div>
       </div>
+
+      {/* Live Clinic OPD Queue Ticket Banner */}
+      {liveQueueTicket && (
+        <div className="p-5 rounded-3xl bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/5 border-2 border-amber-300 shadow-sm animate-fade-up">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="h-12 w-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-black text-lg shadow-sm shrink-0">
+                {liveQueueTicket.queueNumber || "Q1"}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-amber-500 text-white shadow-2xs">
+                    Live Clinic Queue
+                  </span>
+                  <span className="text-xs font-bold text-slate-800">
+                    {liveQueueTicket.doctorName || "OPD Doctor"} · {liveQueueTicket.clinicName || "Clinic"}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 mt-1">
+                  Today ({liveQueueTicket.date || "Today"}) · Slot: <strong>{liveQueueTicket.time}</strong> · {liveQueueTicket.patientsAhead ?? 1} patient(s) ahead
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <div className="text-right">
+                <p className="text-[10px] font-bold text-slate-400 uppercase">Estimated Wait</p>
+                <p className="text-xs font-extrabold text-amber-700">{liveQueueTicket.estimatedWait || "15 mins"}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => go("appointments")}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 transition-all"
+              >
+                Track Queue <ArrowRight size={13} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 3 Bento Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2187,6 +2256,50 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
       });
   }, []);
 
+  const [selectedClinicQueue, setSelectedClinicQueue] = useState(null);
+
+  const isClinicFacility = (f) => {
+    if (!f) return false;
+    const t = (f.type || "").toLowerCase();
+    const n = (f.name || "").toLowerCase();
+    const id = String(f.id || "").toLowerCase();
+    return t.includes("clinic") || n.includes("clinic") || id.includes("clinic");
+  };
+
+  const todayFormatted = useMemo(() => {
+    const today = new Date();
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    return {
+      formatted: `${today.getDate()} ${months[today.getMonth()]} ${today.getFullYear()}`,
+      dayName: daysOfWeek[today.getDay()],
+      dayNum: today.getDate(),
+      month: months[today.getMonth()],
+      year: today.getFullYear(),
+    };
+  }, []);
+
+  const CLINIC_1_HOUR_SLOTS = [
+    "09:00 AM - 10:00 AM",
+    "10:00 AM - 11:00 AM",
+    "11:00 AM - 12:00 PM",
+    "12:00 PM - 01:00 PM",
+    "02:00 PM - 03:00 PM",
+    "03:00 PM - 04:00 PM",
+    "04:00 PM - 05:00 PM"
+  ];
+
+  const getDoctorSlots = (doc, isClinic) => {
+    if (!doc) return [];
+    if (isClinic) {
+      if (Array.isArray(doc.availableSlots) && doc.availableSlots.length > 0 && doc.availableSlots.some(s => s.includes("-"))) {
+        return doc.availableSlots;
+      }
+      return CLINIC_1_HOUR_SLOTS;
+    }
+    return doc.availableSlots || doc.slots || ["09:00 AM", "10:30 AM", "02:00 PM", "04:30 PM"];
+  };
+
   const isPharmacyFacility = (f) => {
     if (!f) return false;
     const t = (f.type || "").toLowerCase();
@@ -2305,7 +2418,11 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
   const handleFacilitySelect = (facility) => {
     setSelectedFacility(facility);
     setSelectedDoctor(null);
-    setSelectedDate("");
+    if (isClinicFacility(facility)) {
+      setSelectedDate(todayFormatted.formatted);
+    } else {
+      setSelectedDate("");
+    }
     setSelectedTime("");
     setSearchDoctor("");
     setDoctorSpecialtyFilter("All");
@@ -2459,6 +2576,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
 
   const proceedToUniversalCheckout = () => {
     const isMedicineOrder = isPharmacyFacility(selectedFacility) || selectedFacility?.type === "Medical Center";
+    const isClinic = isClinicFacility(selectedFacility);
     const subtotal = isMedicineOrder 
       ? cartTotalSum 
       : (parseInt(String(selectedDoctor?.fee || 500).replace(/[^\d]/g, ""), 10) || 500);
@@ -2476,9 +2594,9 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
         title: isMedicineOrder ? (selectedFacility?.name || "MediVerse Pharmacy") : (selectedDoctor?.name || "Specialist Doctor"),
         subtitle: isMedicineOrder ? "Prescription & Healthcare Medicines" : (selectedDoctor?.specialty || "General Consultation"),
         provider: selectedFacility?.name || "MediVerse Health Partner",
-        date: selectedDate || "Tomorrow",
-        time: selectedTime || "10:30 AM",
-        type: isMedicineOrder ? "Home Delivery Order" : "In-Person Consultation",
+        date: selectedDate || (isClinic ? todayFormatted.formatted : "Tomorrow"),
+        time: selectedTime || (isClinic ? "09:00 AM - 10:00 AM" : "10:30 AM"),
+        type: isMedicineOrder ? "Home Delivery Order" : isClinic ? "Clinic OPD Consultation (Same Day)" : "In-Person Consultation",
       },
       items: isMedicineOrder ? medCart.map(item => ({
         id: item.id,
@@ -2503,7 +2621,14 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
       currency: "INR",
       metadata: {
         facilityId: selectedFacility?.id,
+        facilityName: selectedFacility?.name,
+        isClinic: isClinic,
         doctorId: selectedDoctor?.id,
+        doctorName: selectedDoctor?.name,
+        doctorPhone: selectedDoctor?.phone,
+        doctorSpecialty: selectedDoctor?.specialty,
+        slot: selectedTime,
+        date: selectedDate || (isClinic ? todayFormatted.formatted : "Today"),
       }
     };
 
@@ -2516,9 +2641,61 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
     window.location.href = `/payment.html?type=${isMedicineOrder ? 'pharmacy' : 'appointment'}`;
   };
 
-  const handleProcessPayment = (e) => {
+  const handleProcessPayment = async (e) => {
     e.preventDefault();
     setIsProcessingPayment(true);
+    const isClinic = isClinicFacility(selectedFacility);
+
+    let queueTicket = null;
+    let patientsAheadCount = 1;
+    let estimatedWaitTime = "15-20 mins";
+
+    if (isClinic && selectedDoctor) {
+      try {
+        const queueRes = await fetch("http://localhost:5000/api/clinic/appointments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            clinicId: selectedFacility.id || "CLINIC-1",
+            doctorId: selectedDoctor.id || selectedDoctor.doctorId || "DOC-202",
+            date: selectedDate || todayFormatted.formatted,
+            startTime: selectedTime || "09:00 AM - 10:00 AM",
+            patientName: patient?.name || "Patient",
+            patientPhone: patient?.phone || "+91 98200 00000",
+            patientEmail: patient?.email || "patient@mediverse.com",
+            notes: `Online Clinic OPD Booking (${selectedTime})`
+          })
+        }).then(r => r.json()).catch(() => null);
+
+        if (queueRes && (queueRes.queueNumber || queueRes.queueEntry)) {
+          queueTicket = queueRes.queueNumber || (queueRes.queueEntry && queueRes.queueEntry.queueNumber);
+          patientsAheadCount = queueRes.patientsAhead !== undefined ? queueRes.patientsAhead : 1;
+          estimatedWaitTime = queueRes.estimatedWait || "15 mins";
+        }
+      } catch (err) {
+        console.warn("Queue registration fallback:", err);
+      }
+      if (!queueTicket) {
+        queueTicket = `Q${Math.floor(Math.random() * 4) + 1}`;
+      }
+      setSelectedClinicQueue({
+        queueNumber: queueTicket,
+        patientsAhead: patientsAheadCount,
+        estimatedWait: estimatedWaitTime
+      });
+      try {
+        localStorage.setItem("mediverse_live_queue", JSON.stringify({
+          queueNumber: queueTicket,
+          doctorName: selectedDoctor.name,
+          clinicName: selectedFacility.name,
+          time: selectedTime || "09:00 AM - 10:00 AM",
+          date: selectedDate || todayFormatted.formatted,
+          patientsAhead: patientsAheadCount,
+          estimatedWait: estimatedWaitTime,
+          timestamp: new Date().toISOString()
+        }));
+      } catch (e) {}
+    }
     
     setTimeout(() => {
       setIsProcessingPayment(false);
@@ -2530,7 +2707,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
         date: new Date().toISOString(),
         amount: paymentAmount,
         recipient: selectedFacility.name,
-        type: isMedicineOrder ? "Medicine Delivery" : "Hospital Consultation",
+        type: isMedicineOrder ? "Medicine Delivery" : isClinic ? "Clinic Consultation" : "Hospital Consultation",
         status: "Success"
       };
 
@@ -2614,18 +2791,23 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
           ...prev
         ]);
       } else {
+        const assignedQueue = queueTicket || (isClinic ? `Q${Math.floor(Math.random() * 4) + 1}` : undefined);
         const newAppointment = {
           id: Date.now(),
           doctor: selectedDoctor.name,
           specialty: selectedDoctor.specialty,
-          date: selectedDate,
+          date: selectedDate || todayFormatted.formatted,
           time: selectedTime,
           mode: "In-person",
           status: "Confirmed",
           facility: selectedFacility.name,
           phone: selectedDoctor.phone,
           fee: selectedDoctor.fee,
-          paid: true
+          paid: true,
+          isClinic: isClinic,
+          queueNumber: assignedQueue,
+          workingHours: selectedDoctor.workingHours || (isClinic ? "09:00 AM – 05:00 PM" : undefined),
+          lunchTime: selectedDoctor.lunchTime || (isClinic ? "01:00 PM – 02:00 PM" : undefined)
         };
 
         setUpcomingAppointments(prev => [newAppointment, ...prev]);
@@ -2647,8 +2829,8 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
 
         setNotifications(prev => [
           {
-            title: "Appointment Booked & Paid",
-            detail: `${selectedDoctor.name} at ${selectedFacility.name} on ${selectedDate} at ${selectedTime}. Paid ${selectedDoctor.fee}.`,
+            title: isClinic ? `Clinic OPD Booked (Queue ${assignedQueue})` : "Appointment Booked & Paid",
+            detail: `${selectedDoctor.name} at ${selectedFacility.name} on ${selectedDate} at ${selectedTime}. ${assignedQueue ? `Queue Token: ${assignedQueue}.` : ''} Paid ${selectedDoctor.fee}.`,
             time: "Just now",
             type: "appointment",
             unread: true
@@ -2658,7 +2840,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
       }
 
       setBookingStep(5);
-    }, 2000);
+    }, 1200);
   };
 
   if (isBooking) {
@@ -2925,23 +3107,47 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
               <div className="space-y-4">
                 {filteredDoctors.map((doctor) => {
                   const isSelectedDoc = selectedDoctor?.id === doctor.id;
+                  const isClinic = isClinicFacility(selectedFacility);
+                  const doctorWorkingHours = doctor.workingHours || (isClinic ? "09:00 AM – 05:00 PM" : null);
+                  const doctorLunchTime = doctor.lunchTime || (isClinic ? "01:00 PM – 02:00 PM" : null);
+                  const doctorSlots = getDoctorSlots(doctor, isClinic);
+
                   return (
                     <Card key={doctor.id} className={`p-5 border transition-all bg-white ${isSelectedDoc ? "border-amber-400 shadow-sm" : ""}`}>
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-12 w-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center font-bold text-sm">
+                        <div className="flex items-start sm:items-center gap-3">
+                          <div className="h-12 w-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center font-bold text-sm shrink-0">
                             {doctor.name.split(" ").slice(-1)[0][0]}
                           </div>
                           <div>
                             <p className="text-sm font-bold text-slate-700">{doctor.name}</p>
                             <p className="text-xs text-slate-400 mt-0.5">{doctor.specialty} · Rating {doctor.rating}⭐ · Consultation Fee: {doctor.fee}</p>
+                            {isClinic && (
+                              <div className="flex flex-wrap items-center gap-2 mt-2">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
+                                  <Clock size={12} className="text-emerald-600" />
+                                  Available: {doctorWorkingHours}
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
+                                  <Clock size={12} className="text-amber-600" />
+                                  Lunch Break: {doctorLunchTime}
+                                </span>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
+                                  Same-Day Booking
+                                </span>
+                              </div>
+                            )}
                           </div>
                         </div>
                         <GhostButton 
                           className={isSelectedDoc ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 border-transparent cursor-pointer shadow-sm shadow-amber-500/20" : "cursor-pointer"}
                           onClick={() => {
                             setSelectedDoctor(doctor);
-                            setSelectedDate("");
+                            if (isClinic) {
+                              setSelectedDate(todayFormatted.formatted);
+                            } else {
+                              setSelectedDate("");
+                            }
                             setSelectedTime("");
                           }}
                         >
@@ -2951,46 +3157,88 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
 
                       {isSelectedDoc && (
                         <div className="mt-5 pt-5 border-t border-slate-100/80 space-y-4 mv-fade-up">
-                          <div>
-                            <p className="text-xs font-semibold text-slate-500 mb-2">Choose Date</p>
-                            <div className="flex gap-2 overflow-x-auto pb-1.5 mv-scroll">
-                              {dateOptions.map((opt) => {
-                                const dateSelected = selectedDate === opt.formatted;
-                                return (
-                                  <button
-                                    key={opt.formatted}
-                                    type="button"
-                                    onClick={() => setSelectedDate(opt.formatted)}
-                                    className={`px-3.5 py-2 rounded-xl text-center border shrink-0 transition-all flex flex-col items-center min-w-[75px] cursor-pointer ${
-                                      dateSelected 
-                                        ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
-                                        : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
-                                    }`}
-                                  >
-                                    <span className="text-[10px] uppercase font-semibold opacity-80">{opt.dayName}</span>
-                                    <span className="text-sm font-extrabold mt-0.5">{opt.dayNum}</span>
-                                    <span className="text-[9px] font-semibold">{opt.month}</span>
-                                  </button>
-                                );
-                              })}
+                          {/* DATE SELECTION: Clinic is Same-Day Only */}
+                          {isClinic ? (
+                            <div className="p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                                  <CalendarDays size={18} />
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <p className="text-xs font-extrabold text-slate-800">Same-Day Clinic Consultation</p>
+                                    <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-amber-500 text-white shadow-2xs">
+                                      Today Only
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-slate-600 mt-0.5 font-medium">
+                                    Date: <strong>{todayFormatted.dayName}, {todayFormatted.formatted}</strong> · Clinic accepts appointments for today only
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="text-right sm:border-l sm:border-amber-200/60 sm:pl-4">
+                                <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Queue Allocation</p>
+                                <p className="text-xs font-extrabold text-emerald-700 mt-0.5">Auto-Assigned Live Token</p>
+                              </div>
                             </div>
-                          </div>
+                          ) : (
+                            <div>
+                              <p className="text-xs font-semibold text-slate-500 mb-2">Choose Date</p>
+                              <div className="flex gap-2 overflow-x-auto pb-1.5 mv-scroll">
+                                {dateOptions.map((opt) => {
+                                  const dateSelected = selectedDate === opt.formatted;
+                                  return (
+                                    <button
+                                      key={opt.formatted}
+                                      type="button"
+                                      onClick={() => setSelectedDate(opt.formatted)}
+                                      className={`px-3.5 py-2 rounded-xl text-center border shrink-0 transition-all flex flex-col items-center min-w-[75px] cursor-pointer ${
+                                        dateSelected 
+                                          ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
+                                          : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                                      }`}
+                                    >
+                                      <span className="text-[10px] uppercase font-semibold opacity-80">{opt.dayName}</span>
+                                      <span className="text-sm font-extrabold mt-0.5">{opt.dayNum}</span>
+                                      <span className="text-[9px] font-semibold">{opt.month}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
 
                           {selectedDate && (
                             <div className="mv-fade-up">
-                              <p className="text-xs font-semibold text-slate-500 mb-2">Available Time Slots</p>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
-                                {(doctor.availableSlots || doctor.slots || ["09:00 AM", "10:30 AM", "02:00 PM", "04:30 PM"]).map((slot) => {
+                              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <p className="text-xs font-semibold text-slate-500">
+                                  {isClinic ? "Available 1-Hour Consultation Slots" : "Available Time Slots"}
+                                </p>
+                                {isClinic && (
+                                  <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
+                                    <Clock size={12} className="text-amber-500" />
+                                    1-Hour Consultation Gap · Lunch Break ({doctorLunchTime}) Excluded
+                                  </span>
+                                )}
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                                {doctorSlots.map((slot) => {
                                   const isSlotSelected = selectedTime === slot;
                                   return (
                                     <button
                                       key={slot}
                                       type="button"
-                                      onClick={() => setSelectedTime(slot)}
-                                      className={`py-2 px-2.5 text-xs font-semibold rounded-lg border text-center transition-all cursor-pointer ${
+                                      onClick={() => {
+                                        if (isClinic && !doctorSlots.includes(slot)) {
+                                          showToast("This slot is outside doctor's available hours", "error");
+                                          return;
+                                        }
+                                        setSelectedTime(slot);
+                                      }}
+                                      className={`py-2.5 px-3 text-xs font-bold rounded-xl border text-center transition-all cursor-pointer ${
                                         isSlotSelected 
-                                          ? "bg-amber-500 border-amber-500 text-white" 
-                                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                                          ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
+                                          : "bg-white border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/30"
                                       }`}
                                     >
                                       {slot}
@@ -2998,6 +3246,11 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                                   );
                                 })}
                               </div>
+                              {isClinic && (
+                                <p className="text-[11px] text-slate-400 mt-2 italic">
+                                  * Only slots within {doctor.name}'s duty window ({doctorWorkingHours}) are accepted.
+                                </p>
+                              )}
                             </div>
                           )}
 
@@ -3267,6 +3520,16 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     <span className="text-xs font-medium text-slate-400">Timeslot</span>
                     <span className="text-sm font-semibold text-slate-700 text-right">{selectedTime}</span>
                   </div>
+                  {isClinicFacility(selectedFacility) && (
+                    <div className="flex justify-between items-center py-2.5 bg-amber-50/70 -mx-6 px-6 border-y border-amber-200/60">
+                      <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                        <Clock size={13} className="text-amber-600" /> Clinic Live OPD Queue
+                      </span>
+                      <span className="text-xs font-extrabold text-amber-800 bg-amber-200/50 px-2 py-0.5 rounded-lg border border-amber-300/60">
+                        Auto-assigned upon payment
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center py-2.5">
                     <span className="text-xs font-medium text-slate-400">Consultation Fee</span>
                     <span className="text-sm font-bold text-slate-800 text-right">{selectedDoctor?.fee}</span>
@@ -3520,6 +3783,20 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     </div>
                   </div>
                   
+                  {isClinicFacility(selectedFacility) && (
+                    <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] uppercase font-black text-amber-900 tracking-wider">Live OPD Queue Token</span>
+                        <p className="text-xs font-semibold text-slate-600 mt-0.5">
+                          {selectedClinicQueue?.patientsAhead !== undefined ? selectedClinicQueue.patientsAhead : 1} patient(s) ahead · {selectedClinicQueue?.estimatedWait || "15 mins wait"}
+                        </p>
+                      </div>
+                      <span className="px-3.5 py-1.5 rounded-xl bg-amber-500 text-white font-extrabold text-sm shadow-xs">
+                        {selectedClinicQueue?.queueNumber || "Q1"}
+                      </span>
+                    </div>
+                  )}
+                  
                   <div className="pt-2.5 border-t border-slate-200/50 flex flex-col gap-2">
                     <div className="flex justify-between items-center flex-wrap gap-2">
                       <div className="flex flex-col gap-0.5">
@@ -3701,6 +3978,18 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-700 leading-snug">{a.doctor}</p>
                       <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{a.specialty} · {a.mode} · {a.facility}</p>
+                      {a.workingHours && (
+                        <p className="text-[11px] text-emerald-700 font-semibold mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded text-emerald-700 border border-emerald-200/60">
+                            <Clock size={11} className="text-emerald-600" /> Available: {a.workingHours}
+                          </span>
+                          {a.lunchTime && (
+                            <span className="inline-flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded text-amber-700 border border-amber-200/60">
+                              <Clock size={11} className="text-amber-600" /> Lunch: {a.lunchTime}
+                            </span>
+                          )}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center sm:items-end gap-3 sm:gap-4 justify-between sm:justify-end w-full sm:w-auto shrink-0 pl-1 sm:pl-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100/60">

@@ -29,7 +29,6 @@ export const PAYMENT_METHODS = {
   CARD: "card",
   NETBANKING: "netbanking",
   WALLET: "wallet",
-  EMI: "emi",
 };
 
 export const PAYMENT_STATUS = {
@@ -42,31 +41,31 @@ export const PAYMENT_STATUS = {
 };
 
 export const POPULAR_BANKS = [
-  { id: "HDFC", name: "HDFC Bank", code: "HDFC", icon: "🏛️" },
-  { id: "ICICI", name: "ICICI Bank", code: "ICICI", icon: "🏛️" },
-  { id: "SBI", name: "State Bank of India", code: "SBIN", icon: "🏛️" },
-  { id: "AXIS", name: "Axis Bank", code: "UTIB", icon: "🏛️" },
-  { id: "KOTAK", name: "Kotak Mahindra Bank", code: "KKBK", icon: "🏛️" },
-  { id: "PNB", name: "Punjab National Bank", code: "PUNB", icon: "🏛️" },
+  { id: "HDFC", name: "HDFC Bank", code: "HDFC" },
+  { id: "ICICI", name: "ICICI Bank", code: "ICICI" },
+  { id: "SBI", name: "State Bank of India", code: "SBIN" },
+  { id: "AXIS", name: "Axis Bank", code: "UTIB" },
+  { id: "KOTAK", name: "Kotak Mahindra Bank", code: "KKBK" },
+  { id: "PNB", name: "Punjab National Bank", code: "PUNB" },
 ];
 
 export const ALL_BANKS = [
   ...POPULAR_BANKS,
-  { id: "BOB", name: "Bank of Baroda", code: "BARB", icon: "🏛️" },
-  { id: "INDUSIND", name: "IndusInd Bank", code: "INDB", icon: "🏛️" },
-  { id: "YES", name: "Yes Bank", code: "YESB", icon: "🏛️" },
-  { id: "IDFC", name: "IDFC FIRST Bank", code: "IDFB", icon: "🏛️" },
-  { id: "CANARA", name: "Canara Bank", code: "CNRB", icon: "🏛️" },
-  { id: "UNION", name: "Union Bank of India", code: "UBIN", icon: "🏛️" },
-  { id: "FEDERAL", name: "Federal Bank", code: "FDRL", icon: "🏛️" },
+  { id: "BOB", name: "Bank of Baroda", code: "BARB" },
+  { id: "INDUSIND", name: "IndusInd Bank", code: "INDB" },
+  { id: "YES", name: "Yes Bank", code: "YESB" },
+  { id: "IDFC", name: "IDFC FIRST Bank", code: "IDFB" },
+  { id: "CANARA", name: "Canara Bank", code: "CNRB" },
+  { id: "UNION", name: "Union Bank of India", code: "UBIN" },
+  { id: "FEDERAL", name: "Federal Bank", code: "FDRL" },
 ];
 
 export const WALLET_PROVIDERS = [
-  { id: "paytm", name: "Paytm Wallet", badge: "Instant", icon: "📱" },
-  { id: "phonepe", name: "PhonePe Wallet", badge: "Instant", icon: "🟣" },
-  { id: "amazonpay", name: "Amazon Pay", badge: "Cashback Available", icon: "🛒" },
-  { id: "mobikwik", name: "MobiKwik", badge: "SuperCash", icon: "⚡" },
-  { id: "airtel", name: "Airtel Payments Bank", badge: "Secure", icon: "🔴" },
+  { id: "paytm", name: "Paytm Wallet", badge: "Instant" },
+  { id: "phonepe", name: "PhonePe Wallet", badge: "Instant" },
+  { id: "amazonpay", name: "Amazon Pay", badge: "Cashback Available" },
+  { id: "mobikwik", name: "MobiKwik", badge: "SuperCash" },
+  { id: "airtel", name: "Airtel Payments Bank", badge: "Secure" },
 ];
 
 export const UPI_APPS = [
@@ -341,6 +340,14 @@ export function recordCompletedPayment(result, originalPayload) {
 
     // 2. If Appointment, register in upcoming appointments
     if (originalPayload.paymentType === PAYMENT_TYPES.APPOINTMENT) {
+      const isClinic = Boolean(
+        originalPayload.metadata?.isClinic || 
+        (originalPayload.service?.provider || "").toLowerCase().includes("clinic") ||
+        (originalPayload.service?.title || "").toLowerCase().includes("clinic") ||
+        (originalPayload.service?.type || "").toLowerCase().includes("clinic")
+      );
+      const assignedQueue = isClinic ? `Q${Math.floor(Math.random() * 4) + 1}` : undefined;
+
       const apptsKey = `mediverse_upcoming${userSuffix}`;
       const existingAppts = JSON.parse(localStorage.getItem(apptsKey)) || [];
       const newAppt = {
@@ -348,13 +355,58 @@ export function recordCompletedPayment(result, originalPayload) {
         doctor: originalPayload.service?.title || "Dr. Rohan Mehta",
         specialty: originalPayload.service?.subtitle || "General Physician",
         facility: originalPayload.service?.provider || "CarePlus Clinic",
-        date: originalPayload.service?.date || "Tomorrow",
-        time: originalPayload.service?.time || "10:30 AM",
+        date: originalPayload.service?.date || "Today",
+        time: originalPayload.service?.time || (isClinic ? "09:00 AM - 10:00 AM" : "10:30 AM"),
         status: "CONFIRMED",
-        type: originalPayload.service?.type || "In-Clinic Consultation",
+        type: originalPayload.service?.type || (isClinic ? "In-Clinic Consultation" : "In-Person Consultation"),
         txnId: result.transactionId,
+        isClinic,
+        queueNumber: assignedQueue,
       };
       localStorage.setItem(apptsKey, JSON.stringify([newAppt, ...existingAppts]));
+
+      // If Clinic, synchronously register in backend live queue and store live queue ticket
+      if (isClinic) {
+        const liveTicket = {
+          queueNumber: assignedQueue,
+          clinicName: originalPayload.service?.provider || "Clinic",
+          doctorName: originalPayload.service?.title || "Doctor",
+          date: originalPayload.service?.date || "Today",
+          time: originalPayload.service?.time || "09:00 AM - 10:00 AM",
+          patientsAhead: 1,
+          estimatedWait: "15-20 mins",
+          timestamp: new Date().toISOString()
+        };
+        try {
+          localStorage.setItem("mediverse_live_queue", JSON.stringify(liveTicket));
+          fetch("http://localhost:5000/api/clinic/appointments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              clinicId: originalPayload.metadata?.facilityId || "CLINIC-1",
+              doctorId: originalPayload.metadata?.doctorId || "DOC-202",
+              date: originalPayload.service?.date || new Date().toISOString().split("T")[0],
+              startTime: originalPayload.service?.time || "09:00 AM - 10:00 AM",
+              patientName: originalPayload.customer?.name || "Patient",
+              patientPhone: originalPayload.customer?.phone || "+91 98200 00000",
+              patientEmail: originalPayload.customer?.email || "patient@mediverse.com",
+              notes: `Universal Payment Checkout Booking (${result.transactionId})`
+            })
+          }).then(res => res.json()).then(qData => {
+            if (qData && (qData.queueNumber || qData.queueEntry)) {
+              const qNum = qData.queueNumber || (qData.queueEntry && qData.queueEntry.queueNumber) || assignedQueue;
+              localStorage.setItem("mediverse_live_queue", JSON.stringify({
+                ...liveTicket,
+                queueNumber: qNum,
+                patientsAhead: qData.patientsAhead !== undefined ? qData.patientsAhead : 1,
+                estimatedWait: qData.estimatedWait || "15 mins"
+              }));
+            }
+          }).catch(() => {});
+        } catch (e) {
+          console.warn("Clinic queue sync notice:", e);
+        }
+      }
     }
 
     // 3. If Pharmacy Order, register in medicine orders
