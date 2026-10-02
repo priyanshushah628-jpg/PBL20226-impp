@@ -134,7 +134,7 @@ exports.getFacilities = async (req, res) => {
         address: u.address || "Mumbai, Maharashtra",
         phone: u.phone || "+91 22 2640 0000",
         coords: { lat: 19.0760 + (idx * 0.01), lng: 72.8777 + (idx * 0.01) },
-        beds: { icu: 8, ventilator: 4, general: 25 },
+        beds: (type === "Private Hospital" || type === "Govt. Hospital") ? { icu: 8, ventilator: 4, general: 25 } : null,
         doctors: docs
       };
     });

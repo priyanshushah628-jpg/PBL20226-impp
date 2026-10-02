@@ -191,7 +191,7 @@ const INITIAL_FACILITIES = [
     address: "Pali Hill, Bandra West, Mumbai 400050",
     phone: "+91 22 2600 4455",
     coords: { lat: 19.0620, lng: 72.8315 },
-    beds: { icu: 2, ventilator: 1, general: 8 },
+    beds: null,
     doctors: [
       {
         id: "doc-5",
@@ -683,9 +683,6 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 border border-white/30 text-white text-xs font-extrabold uppercase tracking-wider backdrop-blur-sm">
-                <Sparkles size={13} className="text-amber-200" /> ABDM Verified Profile
-              </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 border border-white/30 text-white text-xs font-bold backdrop-blur-sm">
                 <Heart size={12} className="text-rose-200 fill-rose-200" /> Blood Group: {patient.bloodGroup || "O+"}
               </span>
@@ -716,8 +713,8 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
         </div>
       </div>
 
-      {/* 4 Bento Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 3 Bento Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Card 1: Upcoming Consultations */}
         <div 
           onClick={() => go("appointments")}
@@ -765,29 +762,7 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
           </div>
         </div>
 
-        {/* Card 3: Live Hospital Bed Network */}
-        <a 
-          href="/hospital.html"
-          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-orange-300 transition-all cursor-pointer group relative overflow-hidden block"
-        >
-          <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Building2 size={20} />
-            </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 uppercase tracking-wider flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-ping"></span> Live Bed Feed
-            </span>
-          </div>
-          <div className="mt-4">
-            <p className="text-3xl font-black text-slate-900 tracking-tight">34+ Beds</p>
-            <p className="text-xs font-bold text-slate-500 mt-1">ICU & Ventilators Available</p>
-            <p className="text-[11px] font-medium text-orange-600 mt-1.5 truncate">
-              Apollo & Lilavati Hospitals
-            </p>
-          </div>
-        </a>
-
-        {/* Card 4: Health Records Vault */}
+        {/* Card 3: Health Records Vault */}
         <div 
           onClick={() => go("reports")}
           className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group relative overflow-hidden"
@@ -1464,7 +1439,7 @@ function InsurancePage({ patient, insurance: propInsurance }) {
     <div className="space-y-8 mv-fade-up">
       <PageHeader 
         title="Digital Insurance & Health Card" 
-        subtitle="ABDM-linked cashless medical coverage and claims ledger" 
+        subtitle="Cashless medical coverage and claims ledger" 
         action={
           <div className="flex gap-2.5">
             <input 
@@ -2881,7 +2856,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                 </div>
               </div>
 
-              {selectedFacility?.beds && (
+              {selectedFacility?.beds && selectedFacility.type !== "Clinic" && selectedFacility.type !== "Medical Center" && !selectedFacility.type?.toLowerCase().includes("clinic") && (
                 <div className="p-4 bg-white/80 rounded-xl border border-amber-100/50 flex flex-col md:flex-row gap-3.5">
                   <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block md:mt-2 shrink-0">Emergency Capacity:</span>
                   <div className="grid grid-cols-3 gap-2 w-full text-center">
@@ -3005,7 +2980,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                             <div className="mv-fade-up">
                               <p className="text-xs font-semibold text-slate-500 mb-2">Available Time Slots</p>
                               <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
-                                {doctor.slots.map((slot) => {
+                                {(doctor.availableSlots || doctor.slots || ["09:00 AM", "10:30 AM", "02:00 PM", "04:30 PM"]).map((slot) => {
                                   const isSlotSelected = selectedTime === slot;
                                   return (
                                     <button
@@ -3316,7 +3291,7 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                   </div>
                   <div className="flex justify-between items-center pt-3 border-t border-slate-100">
                     <span className="text-xs font-medium text-slate-400">Delivery Location</span>
-                    <span className="text-xs font-semibold text-slate-600 truncate max-w-xs">{patient.address}</span>
+                    <span className="text-xs font-semibold text-slate-600 truncate max-w-xs">{patient?.address || "Registered Address"}</span>
                   </div>
                   <div className="flex justify-between items-center pt-3 border-t border-slate-200">
                     <span className="text-sm font-bold text-slate-500">Grand Total Sum:</span>
