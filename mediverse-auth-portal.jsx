@@ -85,12 +85,12 @@ async function apiCall(endpoint, payload) {
         if (mockRole === "patient") {
           userObj = {
             ...userObj,
-            name: "Demo Patient",
-            age: "28",
-            gender: "Female",
-            bloodGroup: "O+",
-            phone: "+91 98000 00001",
-            address: "Bandra West, Mumbai",
+            name: payload.name || "Demo Patient",
+            age: payload.age || "28",
+            gender: payload.gender || "Male",
+            bloodGroup: payload.bloodGroup || "O+",
+            phone: payload.phone || "+91 98000 00001",
+            address: payload.address || "Bandra West, Mumbai",
             allergies: ["Penicillin", "Peanuts"]
           };
         } else if (mockRole === "medical") {
@@ -788,8 +788,12 @@ const BLOOD_GROUPS = ["A+","A−","B+","B−","AB+","AB−","O+","O−"];
 function PatientProfilePage({ credentials, go }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState(credentials.googleName || "");
+  const [gender, setGender] = useState("Male");
   const [phone, setPhone] = useState("");
   const [age, setAge] = useState("");
+  const [dob, setDob] = useState("");
+  const [height, setHeight] = useState("");
+  const [weight, setWeight] = useState("");
   const [address, setAddress] = useState("");
   const [bloodGroup, setBloodGroup] = useState("");
   const [allergies, setAllergies] = useState([""]);
@@ -799,6 +803,18 @@ function PatientProfilePage({ credentials, go }) {
   const addAllergy = () => setAllergies(a => [...a, ""]);
   const removeAllergy = i => setAllergies(a => a.filter((_, idx) => idx !== i));
   const updateAllergy = (i, v) => setAllergies(a => a.map((x, idx) => idx === i ? v : x));
+
+  const handleDobChange = (e) => {
+    const val = e.target.value;
+    setDob(val);
+    if (val) {
+      const birthYear = new Date(val).getFullYear();
+      const currentYear = new Date().getFullYear();
+      if (birthYear && currentYear >= birthYear) {
+        setAge(String(currentYear - birthYear));
+      }
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -815,8 +831,12 @@ function PatientProfilePage({ credentials, go }) {
         password: credentials.password, 
         confirmPassword: credentials.password, 
         name, 
+        gender,
         phone, 
         age, 
+        dob,
+        height,
+        weight,
         address, 
         bloodGroup, 
         allergies: allergies.filter(a => a.trim()) 
@@ -850,9 +870,55 @@ function PatientProfilePage({ credentials, go }) {
       <form onSubmit={handleSubmit} className="space-y-4">
         {step === 0 && (
           <>
-            <InputField icon={User} label="Full Legal Name" placeholder="e.g. Ananya Sharma" value={name} onChange={e => setName(e.target.value)} />
+            <InputField icon={User} label="Full Legal Name" placeholder="e.g. Priyanshu Shah" value={name} onChange={e => setName(e.target.value)} />
+            
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Gender <span className="text-rose-500">*</span></label>
+              <div className="grid grid-cols-3 gap-2">
+                {["Male", "Female", "Other"].map(g => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setGender(g)}
+                    className={`py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                      gender === g
+                        ? "bg-amber-500 border-amber-500 text-white shadow-xs"
+                        : "border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/40"
+                    }`}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <InputField icon={Phone} label="Mobile Number" type="tel" placeholder="+91 98XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
-            <InputField icon={Activity} label="Age" type="number" placeholder="e.g. 28" value={age} onChange={e => setAge(e.target.value)} />
+            
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Date of Birth</label>
+                <input 
+                  type="date" 
+                  value={dob} 
+                  onChange={handleDobChange} 
+                  className="mv-input text-xs" 
+                  style={{ paddingLeft: "1rem" }} 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Age <span className="text-rose-500">*</span></label>
+                <input 
+                  type="number" 
+                  required
+                  placeholder="e.g. 19" 
+                  value={age} 
+                  onChange={e => setAge(e.target.value)} 
+                  className="mv-input text-xs" 
+                  style={{ paddingLeft: "1rem" }} 
+                />
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">Home Delivery Address <span className="text-rose-500">*</span></label>
               <div className="relative">
@@ -889,6 +955,31 @@ function PatientProfilePage({ credentials, go }) {
                     {bg}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Height <span className="text-slate-400 font-normal">(optional)</span></label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. 175 cm or 5'9''" 
+                  value={height} 
+                  onChange={e => setHeight(e.target.value)} 
+                  className="mv-input text-xs" 
+                  style={{ paddingLeft: "1rem" }} 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Weight <span className="text-slate-400 font-normal">(optional)</span></label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. 68 kg" 
+                  value={weight} 
+                  onChange={e => setWeight(e.target.value)} 
+                  className="mv-input text-xs" 
+                  style={{ paddingLeft: "1rem" }} 
+                />
               </div>
             </div>
             

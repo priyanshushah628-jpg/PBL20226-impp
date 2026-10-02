@@ -22,6 +22,10 @@ const User = sequelize.define('User', {
   medicalName: { type: DataTypes.STRING, allowNull: true },
   hospitalName: { type: DataTypes.STRING, allowNull: true },
   age: { type: DataTypes.STRING, allowNull: true },
+  gender: { type: DataTypes.STRING, allowNull: true },
+  dob: { type: DataTypes.STRING, allowNull: true },
+  height: { type: DataTypes.STRING, allowNull: true },
+  weight: { type: DataTypes.STRING, allowNull: true },
   bloodGroup: { type: DataTypes.STRING, allowNull: true },
   address: { type: DataTypes.STRING, allowNull: true },
   

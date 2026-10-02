@@ -7,7 +7,9 @@ const {
   resendEmailOtp,
   resendPhoneOtp,
   login,
-  googleLogin
+  googleLogin,
+  updateProfile,
+  getProfile
 } = require('../controllers/authController');
 
 router.post('/register', register);
@@ -16,7 +18,9 @@ router.post('/verify-phone-otp', verifyPhoneOtp);
 router.post('/resend-email-otp', resendEmailOtp);
 router.post('/resend-phone-otp', resendPhoneOtp);
 router.post('/login', login);
-
 router.post('/google-login', googleLogin);
+router.get('/profile', getProfile);
+router.put('/profile', updateProfile);
+router.post('/profile', updateProfile);
 module.exports = router;
 

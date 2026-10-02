@@ -134,7 +134,8 @@ exports.verifyEmailOtp = async (req, res) => {
         clinicId: user.clinicId || `CLINIC-${user.id}`,
         admin: user.ownerName || user.name,
         hospitalName: user.hospitalName,
-        medicalName: user.medicalName
+        medicalName: user.medicalName,
+        ...user.toJSON()
       }
     });
   } catch (error) {
@@ -354,5 +355,92 @@ exports.googleLogin = async (req, res) => {
   } catch (error) {
     console.error('Google Login Error:', error);
     res.status(500).json({ message: 'Server error during Google login.' });
+  }
+};
+
+// 8. UPDATE PROFILE
+exports.updateProfile = async (req, res) => {
+  try {
+    const { email, id, name, phone, address, gender, dob, age, bloodGroup, height, weight } = req.body;
+    
+    let user = null;
+    if (id) {
+      user = await User.findByPk(id);
+    }
+    if (!user && email) {
+      const { Sequelize } = require('sequelize');
+      user = await User.findOne({
+        where: Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('email')), email.toLowerCase().trim())
+      });
+    }
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    if (name !== undefined) user.name = name;
+    if (phone !== undefined) user.phone = phone;
+    if (address !== undefined) user.address = address;
+    if (gender !== undefined) user.gender = gender;
+    if (dob !== undefined) user.dob = dob;
+    if (age !== undefined) user.age = String(age);
+    if (bloodGroup !== undefined) user.bloodGroup = bloodGroup;
+    if (height !== undefined) user.height = height;
+    if (weight !== undefined) user.weight = weight;
+
+    await user.save();
+
+    res.status(200).json({
+      message: 'Profile updated successfully',
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        doctorId: user.doctorId,
+        hospitalId: user.hospitalId,
+        ...user.toJSON()
+      }
+    });
+  } catch (error) {
+    console.error('Update Profile Error:', error);
+    res.status(500).json({ message: 'Server error while updating profile.' });
+  }
+};
+
+// 9. GET PROFILE
+exports.getProfile = async (req, res) => {
+  try {
+    const email = req.query.email || (req.user && req.user.email);
+    const id = req.query.id || (req.user && req.user.id);
+    let user = null;
+    if (id) {
+      user = await User.findByPk(id);
+    }
+    if (!user && email) {
+      const { Sequelize } = require('sequelize');
+      user = await User.findOne({
+        where: Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('email')), email.toLowerCase().trim())
+      });
+    }
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        doctorId: user.doctorId,
+        hospitalId: user.hospitalId,
+        ...user.toJSON()
+      }
+    });
+  } catch (error) {
+    console.error('Get Profile Error:', error);
+    res.status(500).json({ message: 'Server error while retrieving profile' });
   }
 };

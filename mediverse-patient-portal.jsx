@@ -690,7 +690,7 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
                 <Heart size={12} className="text-rose-200 fill-rose-200" /> Blood Group: {patient.bloodGroup || "O+"}
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 border border-white/30 text-white text-xs font-bold backdrop-blur-sm">
-                Age: {patient.age || "28"} yrs ({patient.gender || "Female"})
+                Age: {patient.age ? `${patient.age} yrs` : "—"}{patient.gender ? ` (${patient.gender})` : ""}
               </span>
             </div>
 
@@ -1042,16 +1042,30 @@ function DashboardPage({ patient, upcomingAppointments, reminders, go, onStartBo
 }
 
 function ProfilePage({ patient, onOpenEditModal }) {
+  const formatDob = () => {
+    if (patient.dob && patient.age) return `${patient.dob} (${patient.age} yrs)`;
+    if (patient.dob) return patient.dob;
+    if (patient.age) return `${patient.age} yrs`;
+    return "Not set";
+  };
+
+  const formatHeightWeight = () => {
+    if (patient.height && patient.weight) return `${patient.height} / ${patient.weight}`;
+    if (patient.height) return `${patient.height}`;
+    if (patient.weight) return `${patient.weight}`;
+    return "Not set (Click Edit profile to add)";
+  };
+
   const rows = [
-    { label: "Full name", value: patient.name, icon: User },
-    { label: "Patient ID", value: patient.id, icon: ClipboardList },
-    { label: "Date of birth", value: `${patient.dob} (${patient.age} yrs)`, icon: CalendarDays },
-    { label: "Gender", value: patient.gender, icon: User },
-    { label: "Blood group", value: patient.bloodGroup, icon: Droplet },
-    { label: "Height / Weight", value: `${patient.height} / ${patient.weight}`, icon: Activity },
-    { label: "Phone", value: patient.phone, icon: Phone },
-    { label: "Email", value: patient.email, icon: Mail },
-    { label: "Address", value: patient.address, icon: MapPin },
+    { label: "Full name", value: patient.name || "—", icon: User },
+    { label: "Patient ID", value: patient.id || "—", icon: ClipboardList },
+    { label: "Date of birth", value: formatDob(), icon: CalendarDays },
+    { label: "Gender", value: patient.gender || "Not set", icon: User },
+    { label: "Blood group", value: patient.bloodGroup || "Not set", icon: Droplet },
+    { label: "Height / Weight", value: formatHeightWeight(), icon: Activity },
+    { label: "Phone", value: patient.phone || "—", icon: Phone },
+    { label: "Email", value: patient.email || "—", icon: Mail },
+    { label: "Address", value: patient.address || "—", icon: MapPin },
   ];
   return (
     <div className="space-y-6">
@@ -3988,9 +4002,15 @@ function NotificationsPage({ notifications, setNotifications }) {
 function SettingsPage({ patient, setPatient }) {
   const [toggles, setToggles] = useState({ email: true, sms: false, push: true, twofa: true });
   
-  const [name, setName] = useState(patient.name);
-  const [phone, setPhone] = useState(patient.phone);
-  const [address, setAddress] = useState(patient.address);
+  const [name, setName] = useState(patient.name || "");
+  const [phone, setPhone] = useState(patient.phone || "");
+  const [address, setAddress] = useState(patient.address || "");
+  const [gender, setGender] = useState(patient.gender || "Male");
+  const [dob, setDob] = useState(patient.dob || "");
+  const [age, setAge] = useState(patient.age || "");
+  const [bloodGroup, setBloodGroup] = useState(patient.bloodGroup || "O+");
+  const [height, setHeight] = useState(patient.height || "");
+  const [weight, setWeight] = useState(patient.weight || "");
   
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -4001,15 +4021,60 @@ function SettingsPage({ patient, setPatient }) {
 
   const flip = (k) => setToggles((t) => ({ ...t, [k]: !t[k] }));
   
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    setPatient(prev => ({
-      ...prev,
+    const updated = {
+      ...patient,
       name,
       phone,
-      address
-    }));
-    showBanner("Profile details saved successfully!");
+      address,
+      gender,
+      dob,
+      age,
+      bloodGroup,
+      height,
+      weight,
+    };
+    setPatient(updated);
+
+    try {
+      const s = JSON.parse(localStorage.getItem("mediverse_session")) || {};
+      const userSuffix = s && s.email ? '_' + s.email : (s && s.id ? '_' + s.id : '');
+      localStorage.setItem('mediverse_patient' + userSuffix, JSON.stringify(updated));
+      localStorage.setItem("mediverse_session", JSON.stringify({
+        ...s,
+        name,
+        phone,
+        address,
+        gender,
+        dob,
+        age,
+        bloodGroup,
+        height,
+        weight,
+      }));
+    } catch (err) {}
+
+    try {
+      await fetch("http://localhost:5000/api/auth/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: patient.email,
+          name,
+          phone,
+          address,
+          gender,
+          dob,
+          age,
+          bloodGroup,
+          height,
+          weight,
+        }),
+      });
+    } catch (err) {}
+
+    showBanner("Profile and health vitals saved successfully!");
   };
 
   const handleChangePassword = (e) => {
@@ -4076,13 +4141,62 @@ function SettingsPage({ patient, setPatient }) {
               <label className="block text-xs font-semibold text-slate-500 mb-1">User Name (Full Name)</label>
               <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">Phone Number</label>
-              <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={phone} onChange={e => setPhone(e.target.value)} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Phone Number</label>
+                <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={phone} onChange={e => setPhone(e.target.value)} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Gender</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {["Male", "Female", "Other"].map(g => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGender(g)}
+                      className={`py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                        gender === g
+                          ? "bg-amber-500 border-amber-500 text-white"
+                          : "border-slate-200 text-slate-700 hover:border-amber-300"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Blood Group</label>
+                <select
+                  value={bloodGroup}
+                  onChange={e => setBloodGroup(e.target.value)}
+                  className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 cursor-pointer bg-white"
+                >
+                  {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(bg => (
+                    <option key={bg} value={bg}>{bg}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Age (yrs)</label>
+                <input type="number" placeholder="e.g. 19" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={age} onChange={e => setAge(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Height</label>
+                <input type="text" placeholder="e.g. 175 cm or 5'9''" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={height} onChange={e => setHeight(e.target.value)} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Weight</label>
+                <input type="text" placeholder="e.g. 68 kg" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={weight} onChange={e => setWeight(e.target.value)} />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Home Address</label>
-              <textarea required rows={2} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={address} onChange={e => setAddress(e.target.value)} />
+              <textarea required rows={2} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 resize-none" value={address} onChange={e => setAddress(e.target.value)} />
             </div>
             <div className="pt-2">
               <PrimaryButton type="submit">Save Changes</PrimaryButton>
@@ -4424,8 +4538,13 @@ export default function App() {
     setGlobalSearch("");
   }, [active]);
 
-  // App-level Dynamic States — start empty, populated from session
-  const [patient, setPatient] = useState(EMPTY_PATIENT);
+  // App-level Dynamic States — start empty, populated from session and scoped storage
+  const [patient, setPatient] = useState(() => lsInit('mediverse_patient', EMPTY_PATIENT));
+  useEffect(() => {
+    if (patient && (patient.email || patient.name)) {
+      try { localStorage.setItem('mediverse_patient' + userSuffix, JSON.stringify(patient)); } catch (e) {}
+    }
+  }, [patient, userSuffix]);
   const [upcomingAppointments, setUpcomingAppointments] = useState(() => lsInit('mediverse_upcoming', []));
   useEffect(() => { localStorage.setItem('mediverse_upcoming' + userSuffix, JSON.stringify(upcomingAppointments)); }, [upcomingAppointments, userSuffix]);
   
@@ -4470,26 +4589,64 @@ export default function App() {
       session = {
         id: "demo-patient",
         role: "patient",
-        name: "Ananya Sharma",
+        name: "Priyanshu Shah",
         email: "patient@mediverse.com",
         phone: "+91 98000 00001",
-        age: 28,
-        bloodGroup: "O+",
+        age: 19,
+        gender: "Male",
+        bloodGroup: "A+",
         address: "12 Bandra West, Mumbai, Maharashtra 400050"
       };
     }
-    // Populate patient profile from auth session
+    // Populate patient profile from auth session & scoped storage
+    const localSaved = lsInit('mediverse_patient', null);
     setPatient(prev => ({
       ...prev,
-      name: session.name || "Ananya Sharma",
-      email: session.email || "patient@mediverse.com",
-      phone: session.phone || "+91 98000 00001",
-      age: session.age || 28,
-      address: session.address || "12 Bandra West, Mumbai, Maharashtra 400050",
-      bloodGroup: session.bloodGroup || "O+",
-      id: "MV-PT-" + String(session.id || "208471").slice(-6).toUpperCase(),
+      ...(localSaved || {}),
+      name: localSaved?.name || session.name || "Patient",
+      email: session.email || localSaved?.email || "patient@mediverse.com",
+      phone: localSaved?.phone || session.phone || "+91 98000 00001",
+      age: localSaved?.age || session.age || "",
+      gender: localSaved?.gender || session.gender || "",
+      dob: localSaved?.dob || session.dob || "",
+      height: localSaved?.height || session.height || "",
+      weight: localSaved?.weight || session.weight || "",
+      bloodGroup: localSaved?.bloodGroup || session.bloodGroup || "",
+      address: localSaved?.address || session.address || "",
+      id: "MV-PT-" + String(session.id || "1").slice(-6).toUpperCase(),
       password: session.password || "",
     }));
+
+    // If user has email, fetch latest profile from backend database to ensure freshness
+    if (session.email) {
+      fetch(`http://localhost:5000/api/auth/profile?email=${encodeURIComponent(session.email)}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (data && data.user) {
+            setPatient(p => {
+              const updated = {
+                ...p,
+                name: data.user.name || p.name,
+                phone: data.user.phone || p.phone,
+                address: data.user.address || p.address,
+                gender: data.user.gender || p.gender,
+                dob: data.user.dob || p.dob,
+                age: data.user.age || p.age,
+                bloodGroup: data.user.bloodGroup || p.bloodGroup,
+                height: data.user.height || p.height,
+                weight: data.user.weight || p.weight,
+              };
+              try {
+                localStorage.setItem('mediverse_patient' + userSuffix, JSON.stringify(updated));
+                const cur = JSON.parse(localStorage.getItem("mediverse_session")) || {};
+                localStorage.setItem("mediverse_session", JSON.stringify({ ...cur, ...updated }));
+              } catch (e) {}
+              return updated;
+            });
+          }
+        })
+        .catch(() => {});
+    }
     // Seed allergies from registration if any
     if (session.allergies?.length) {
       const seeded = session.allergies
@@ -4567,10 +4724,17 @@ export default function App() {
   const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   // Profile Edit fields inside Profile modal
-  const [editName, setEditName] = useState(patient.name);
-  const [editPhone, setEditPhone] = useState(patient.phone);
-  const [editEmail, setEditEmail] = useState(patient.email);
-  const [editAddress, setEditAddress] = useState(patient.address);
+  const [editName, setEditName] = useState(patient.name || "");
+  const [editPhone, setEditPhone] = useState(patient.phone || "");
+  const [editEmail, setEditEmail] = useState(patient.email || "");
+  const [editAddress, setEditAddress] = useState(patient.address || "");
+  const [editGender, setEditGender] = useState(patient.gender || "Male");
+  const [editDob, setEditDob] = useState(patient.dob || "");
+  const [editAge, setEditAge] = useState(patient.age || "");
+  const [editBloodGroup, setEditBloodGroup] = useState(patient.bloodGroup || "O+");
+  const [editHeight, setEditHeight] = useState(patient.height || "");
+  const [editWeight, setEditWeight] = useState(patient.weight || "");
+  const [editSaving, setEditSaving] = useState(false);
 
   // Live Chat Drawer States
   const [chatOpen, setChatOpen] = useState(false);
@@ -4589,23 +4753,81 @@ export default function App() {
   };
 
   const handleOpenEditModal = () => {
-    setEditName(patient.name);
-    setEditPhone(patient.phone);
-    setEditEmail(patient.email);
-    setEditAddress(patient.address);
+    setEditName(patient.name || "");
+    setEditPhone(patient.phone || "");
+    setEditEmail(patient.email || "");
+    setEditAddress(patient.address || "");
+    setEditGender(patient.gender || "Male");
+    setEditDob(patient.dob || "");
+    setEditAge(patient.age || "");
+    setEditBloodGroup(patient.bloodGroup || "O+");
+    setEditHeight(patient.height || "");
+    setEditWeight(patient.weight || "");
     setEditProfileOpen(true);
   };
 
-  const handleSaveProfileModal = (e) => {
+  const handleSaveProfileModal = async (e) => {
     e.preventDefault();
-    setPatient(prev => ({
-      ...prev,
+    setEditSaving(true);
+    const updated = {
+      ...patient,
       name: editName,
       phone: editPhone,
       email: editEmail,
-      address: editAddress
-    }));
+      address: editAddress,
+      gender: editGender,
+      dob: editDob,
+      age: editAge,
+      bloodGroup: editBloodGroup,
+      height: editHeight,
+      weight: editWeight,
+    };
+    setPatient(updated);
+
+    try {
+      localStorage.setItem('mediverse_patient' + userSuffix, JSON.stringify(updated));
+      const s = JSON.parse(localStorage.getItem("mediverse_session")) || {};
+      localStorage.setItem("mediverse_session", JSON.stringify({
+        ...s,
+        name: editName,
+        phone: editPhone,
+        email: editEmail,
+        address: editAddress,
+        gender: editGender,
+        dob: editDob,
+        age: editAge,
+        bloodGroup: editBloodGroup,
+        height: editHeight,
+        weight: editWeight,
+      }));
+    } catch (err) {
+      console.error("Local storage sync error:", err);
+    }
+
+    try {
+      await fetch("http://localhost:5000/api/auth/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: editEmail || patient.email,
+          name: editName,
+          phone: editPhone,
+          address: editAddress,
+          gender: editGender,
+          dob: editDob,
+          age: editAge,
+          bloodGroup: editBloodGroup,
+          height: editHeight,
+          weight: editWeight,
+        }),
+      });
+    } catch (err) {
+      console.warn("Backend profile sync error:", err);
+    }
+
+    setEditSaving(false);
     setEditProfileOpen(false);
+    showToast("Profile & health metrics saved successfully!", "success");
   };
 
   const handleOpenChat = (doctorName) => {
@@ -4766,35 +4988,182 @@ export default function App() {
       </div>
 
       {editProfileOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <Card className="p-6 max-w-md w-full mv-fade-up bg-white">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="mv-display font-bold text-slate-800 text-lg">Edit Personal Profile</h3>
-              <button className="text-slate-400 hover:text-slate-600 cursor-pointer" type="button" onClick={() => setEditProfileOpen(false)}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="p-6 sm:p-8 max-w-xl w-full my-8 mv-fade-up bg-white rounded-3xl border border-slate-200/90 shadow-2xl relative max-h-[90vh] overflow-y-auto mv-scroll">
+            <div className="flex justify-between items-start mb-5 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="mv-display font-extrabold text-slate-800 text-xl">Edit Profile & Health Details</h3>
+                <p className="text-xs text-slate-400 mt-0.5">Update your personal contact information and health vitals</p>
+              </div>
+              <button 
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer transition-colors" 
+                type="button" 
+                onClick={() => setEditProfileOpen(false)}
+              >
+                <X size={20} />
+              </button>
             </div>
-            <form onSubmit={handleSaveProfileModal} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Full Name</label>
-                <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={editName} onChange={e => setEditName(e.target.value)} />
+            
+            <form onSubmit={handleSaveProfileModal} className="space-y-5">
+              {/* Section 1: Personal Credentials */}
+              <div className="space-y-3.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+                  <User size={14} /> Personal Information
+                </h4>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Full Legal Name <span className="text-rose-500">*</span></label>
+                  <input 
+                    required 
+                    type="text" 
+                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                    value={editName} 
+                    onChange={e => setEditName(e.target.value)} 
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Phone Number <span className="text-rose-500">*</span></label>
+                    <input 
+                      required 
+                      type="tel" 
+                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      value={editPhone} 
+                      onChange={e => setEditPhone(e.target.value)} 
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address <span className="text-rose-500">*</span></label>
+                    <input 
+                      required 
+                      type="email" 
+                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      value={editEmail} 
+                      onChange={e => setEditEmail(e.target.value)} 
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Home Address <span className="text-rose-500">*</span></label>
+                  <textarea 
+                    required 
+                    rows={2} 
+                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white resize-none" 
+                    value={editAddress} 
+                    onChange={e => setEditAddress(e.target.value)} 
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Phone Number</label>
-                <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={editPhone} onChange={e => setEditPhone(e.target.value)} />
+
+              {/* Section 2: Health & Physical Metrics */}
+              <div className="space-y-3.5 pt-3 border-t border-slate-100">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+                  <Activity size={14} /> Health & Physical Vitals
+                </h4>
+                
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Gender <span className="text-rose-500">*</span></label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {["Male", "Female", "Other"].map(g => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setEditGender(g)}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
+                          editGender === g
+                            ? "bg-amber-500 border-amber-500 text-white shadow-xs"
+                            : "border-slate-200 text-slate-700 hover:border-amber-300 bg-slate-50 hover:bg-white"
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Blood Group</label>
+                    <select
+                      value={editBloodGroup}
+                      onChange={e => setEditBloodGroup(e.target.value)}
+                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white cursor-pointer"
+                    >
+                      {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(bg => (
+                        <option key={bg} value={bg}>{bg}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Age (yrs)</label>
+                    <input 
+                      type="number" 
+                      placeholder="e.g. 19"
+                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      value={editAge} 
+                      onChange={e => setEditAge(e.target.value)} 
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Date of Birth</label>
+                    <input 
+                      type="date" 
+                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      value={editDob} 
+                      onChange={e => {
+                        setEditDob(e.target.value);
+                        if (e.target.value) {
+                          const y = new Date(e.target.value).getFullYear();
+                          const curY = new Date().getFullYear();
+                          if (y && curY >= y) setEditAge(String(curY - y));
+                        }
+                      }} 
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Height</label>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. 175 cm or 5'9''"
+                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      value={editHeight} 
+                      onChange={e => setEditHeight(e.target.value)} 
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Weight</label>
+                  <input 
+                    type="text" 
+                    placeholder="e.g. 68 kg"
+                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                    value={editWeight} 
+                    onChange={e => setEditWeight(e.target.value)} 
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Email Address</label>
-                <input required type="email" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={editEmail} onChange={e => setEditEmail(e.target.value)} />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Home Address</label>
-                <textarea required rows={2} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={editAddress} onChange={e => setEditAddress(e.target.value)} />
-              </div>
-              <div className="flex gap-2 pt-2 justify-end">
-                <GhostButton onClick={() => setEditProfileOpen(false)}>Cancel</GhostButton>
-                <PrimaryButton type="submit">Save Changes</PrimaryButton>
+
+              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 justify-end">
+                <button
+                  type="button"
+                  onClick={() => setEditProfileOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSaving}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-extrabold shadow-sm active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {editSaving ? "Saving Changes..." : "Save Profile & Vitals"}
+                </button>
               </div>
             </form>
-          </Card>
+          </div>
         </div>
       )}
 
