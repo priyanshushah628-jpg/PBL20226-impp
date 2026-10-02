@@ -17,7 +17,7 @@ export default defineConfig({
         clinic: resolve(import.meta.dirname, 'clinic.html'),
         doctor: resolve(import.meta.dirname, 'doctor.html'),
         bloodbank: resolve(import.meta.dirname, 'bloodbank.html'),
-
+        payment: resolve(import.meta.dirname, 'payment.html'),
       },
     },
   },

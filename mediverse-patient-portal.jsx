@@ -6,7 +6,7 @@ import {
   Phone, Shield, ShieldCheck, Sparkles, Stethoscope, Edit, Eye, EyeOff, MoreVertical, Filter,
   ArrowRight, ClipboardList, CreditCard, LogOut, Home, Check, Info, Building2,
   Syringe, CalendarDays, Pill, Clock, FileBarChart, Trash2, Send, MessageSquare, Map, Boxes,
-  Truck, Ambulance, Zap, BadgeCheck, QrCode, Copy
+  Truck, Ambulance, Zap, BadgeCheck, QrCode, Copy, Lock
 } from "lucide-react";
 import QRCode from "qrcode";
 import {
@@ -2046,10 +2046,18 @@ function BillingTransactionsPage({ transactions }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader 
-        title="Billing & Transactions" 
-        subtitle="Track securely settled payments to clinics, consultation fees, and pharmacy medical centers" 
-      />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <PageHeader 
+          title="Billing & Transactions" 
+          subtitle="Track securely settled payments to clinics, consultation fees, and pharmacy medical centers" 
+        />
+        <a
+          href="/payment.html"
+          className="self-start sm:self-auto py-2.5 px-4 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+        >
+          <CreditCard size={14} /> Open Universal Checkout Gateway →
+        </a>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard icon={CreditCard} label="Total Payments Settled" value={`₹${totalPaid}`} sub={`Across ${filteredTxns.length} transactions`} tone="blue" />
@@ -2473,6 +2481,65 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
   const cartTotalSum = useMemo(() => {
     return medCart.reduce((acc, item) => acc + (item.price * item.qty), 0);
   }, [medCart]);
+
+  const proceedToUniversalCheckout = () => {
+    const isMedicineOrder = isPharmacyFacility(selectedFacility) || selectedFacility?.type === "Medical Center";
+    const subtotal = isMedicineOrder 
+      ? cartTotalSum 
+      : (parseInt(String(selectedDoctor?.fee || 500).replace(/[^\d]/g, ""), 10) || 500);
+
+    const payload = {
+      paymentType: isMedicineOrder ? "PHARMACY_ORDER" : "APPOINTMENT",
+      customer: {
+        id: patient?.id || "P101",
+        name: patient?.name || "Priyanshu Shah",
+        email: patient?.email || "priyanshu.shah@somaiya.edu",
+        phone: patient?.phone || "+91 98209 11022",
+        address: patient?.address || "Mumbai, India",
+      },
+      service: {
+        title: isMedicineOrder ? (selectedFacility?.name || "MediVerse Pharmacy") : (selectedDoctor?.name || "Specialist Doctor"),
+        subtitle: isMedicineOrder ? "Prescription & Healthcare Medicines" : (selectedDoctor?.specialty || "General Consultation"),
+        provider: selectedFacility?.name || "MediVerse Health Partner",
+        date: selectedDate || "Tomorrow",
+        time: selectedTime || "10:30 AM",
+        type: isMedicineOrder ? "Home Delivery Order" : "In-Person Consultation",
+      },
+      items: isMedicineOrder ? medCart.map(item => ({
+        id: item.id,
+        name: item.name,
+        quantity: item.qty,
+        unitPrice: item.price,
+        totalPrice: item.price * item.qty,
+      })) : [
+        {
+          id: "CONSULT-01",
+          name: `${selectedDoctor?.name || 'Doctor'} Consultation Fee`,
+          quantity: 1,
+          unitPrice: subtotal,
+          totalPrice: subtotal,
+        }
+      ],
+      subtotal: subtotal,
+      deliveryFee: isMedicineOrder ? 49 : 0,
+      platformFee: 20,
+      discount: 0,
+      tax: Math.round(subtotal * 0.05),
+      currency: "INR",
+      metadata: {
+        facilityId: selectedFacility?.id,
+        doctorId: selectedDoctor?.id,
+      }
+    };
+
+    try {
+      sessionStorage.setItem("mediverse_checkout_payload", JSON.stringify(payload));
+      localStorage.setItem("mediverse_checkout_payload", JSON.stringify(payload));
+    } catch (e) {
+      console.warn("Storage write error", e);
+    }
+    window.location.href = `/payment.html?type=${isMedicineOrder ? 'pharmacy' : 'appointment'}`;
+  };
 
   const handleProcessPayment = (e) => {
     e.preventDefault();
@@ -3258,13 +3325,24 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                 </div>
               )}
 
-              <div className="flex gap-3 mt-6 pt-2">
-                <GhostButton className="flex-1 justify-center" onClick={() => setBookingStep(2)}>
+              <div className="flex flex-col sm:flex-row gap-2 mt-6 pt-2">
+                <GhostButton className="justify-center" onClick={() => setBookingStep(2)}>
                   Edit Items/Slots
                 </GhostButton>
-                <PrimaryButton className="flex-1 justify-center" onClick={() => setBookingStep(4)}>
-                  Proceed to Payment
-                </PrimaryButton>
+                <button
+                  type="button"
+                  onClick={proceedToUniversalCheckout}
+                  className="flex-1 py-3 px-4 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                >
+                  <Lock size={14} /> Universal Checkout Gateway →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingStep(4)}
+                  className="py-3 px-3 rounded-xl text-xs font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors cursor-pointer"
+                >
+                  Quick Pay
+                </button>
               </div>
             </Card>
           </div>
@@ -3274,6 +3352,15 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
         {bookingStep === 4 && (
           <div className="max-w-md mx-auto space-y-6 mv-fade-up">
             <Card className="p-6 bg-white relative overflow-hidden">
+              <button
+                type="button"
+                onClick={proceedToUniversalCheckout}
+                className="w-full mb-4 py-2.5 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <Sparkles size={14} className="text-amber-600" />
+                <span>Prefer UPI QR, Wallets or NetBanking? Open Universal Gateway →</span>
+              </button>
+
               <div className="flex justify-between items-center mb-5 pb-4 border-b border-slate-100">
                 <div>
                   <h3 className="mv-display font-bold text-slate-800 text-base">Secure Gateway Checkout</h3>
