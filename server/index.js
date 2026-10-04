@@ -1,6 +1,8 @@
 require('dotenv').config();
 const express = require('express');
+const http = require('http');
 const cors = require('cors');
+const { Server } = require('socket.io');
 const sequelize = require('./config/database');
 const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
@@ -10,6 +12,26 @@ const medicineRoutes = require('./routes/medicineRoutes');
 const sendEmail = require('./utils/sendEmail');
 
 const app = express();
+const server = http.createServer(app);
+
+const io = new Server(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST', 'PUT', 'DELETE']
+  }
+});
+
+// Attach Socket.IO to express app so controllers can access it via req.app.get('io')
+app.set('io', io);
+
+io.on('connection', (socket) => {
+  // Real-time queue subscription rooms
+  socket.on('join-queue-room', (roomId) => {
+    socket.join(roomId);
+  });
+
+  socket.on('disconnect', () => {});
+});
 
 app.use(cors());
 app.use(express.json());
@@ -61,15 +83,40 @@ require('./models/MessageLog');
 require('./models/ClinicSetting');
 require('./models/ClinicTransaction');
 
-sequelize.sync({ alter: true })
-  .then(() => {
+server.listen(PORT, () => console.log(`🚀 Server with Socket.IO running on port ${PORT}`));
+
+sequelize.sync()
+  .then(async () => {
     console.log('📦 Connected to Local SQLite Database');
-    app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+    // Ensure new columns exist on Queues table if not created yet
+    try {
+      await sequelize.query("ALTER TABLE Queues ADD COLUMN date VARCHAR(255);");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE Queues ADD COLUMN appointmentSlot VARCHAR(255);");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE Queues ADD COLUMN source VARCHAR(255) DEFAULT 'ONLINE_APPOINTMENT';");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE ClinicSettings ADD COLUMN enableOnlineAppointments TINYINT(1) DEFAULT 1;");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE ClinicSettings ADD COLUMN enablePhysicalQrQueue TINYINT(1) DEFAULT 1;");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE ClinicSettings ADD COLUMN queueOpeningTime VARCHAR(255) DEFAULT '08:30';");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE ClinicSettings ADD COLUMN queueClosingTime VARCHAR(255) DEFAULT '18:00';");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE ClinicSettings ADD COLUMN maxQueueCapacity INTEGER DEFAULT 60;");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE ClinicSettings ADD COLUMN maxPatientsPerSlot INTEGER DEFAULT 10;");
+    } catch (e) {}
   })
   .catch((err) => {
     console.error('❌ SQL connection error:', err);
   });
-
-
-
-

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import QRCode from "qrcode";
 import emailjs from "@emailjs/browser";
+import { io } from "socket.io-client";
 import {
   AreaChart, Area, BarChart, Bar, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip
 } from "recharts";
@@ -76,9 +77,6 @@ export default function MediverseClinicPortal() {
 
   // Modals
   const [addDoctorModalOpen, setAddDoctorModalOpen] = useState(false);
-  const [priorityModalOpen, setPriorityModalOpen] = useState(false);
-  const [priorityTarget, setPriorityTarget] = useState(null);
-  const [priorityReasonInput, setPriorityReasonInput] = useState("");
   const [recordTxnModalOpen, setRecordTxnModalOpen] = useState(false);
 
   // Toast Notification helper
@@ -129,7 +127,7 @@ export default function MediverseClinicPortal() {
 
       // 7. Queue QR with production domain dynamic resolution
       const currentOrigin = typeof window !== "undefined" ? window.location.origin : "http://localhost:5173";
-      const liveQueueUrl = `${currentOrigin}/clinic.html?action=queue-checkin&clinicId=CLINIC-1`;
+      const liveQueueUrl = `${currentOrigin}/patient.html?action=qr-join&clinicId=${settings.clinicId || "CLINIC-1"}`;
       const qrImg = await QRCode.toDataURL(liveQueueUrl, { width: 320, margin: 2 }).catch(() => "");
       setQueueQrData({
         clinicName: settings.clinicName || "CarePlus Clinic",
@@ -145,6 +143,29 @@ export default function MediverseClinicPortal() {
     }
   };
 
+  // Real-time Socket.IO Connection
+  useEffect(() => {
+    let socket;
+    try {
+      socket = io("http://localhost:5000", { transports: ["websocket", "polling"] });
+      socket.on("connect", () => {
+        console.log("Socket.IO connected to clinic queue server");
+      });
+      socket.on("queue-updated", () => {
+        loadAllData();
+      });
+      socket.on("patient-turn-called", (payload) => {
+        showToast(`Now Calling: Ticket #${payload.queueNumber} - ${payload.patientName}`, "info");
+        loadAllData();
+      });
+    } catch (e) {
+      console.warn("Socket.IO initialization error:", e);
+    }
+    return () => {
+      if (socket) socket.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     loadAllData();
     const interval = setInterval(() => {
@@ -155,45 +176,32 @@ export default function MediverseClinicPortal() {
     return () => clearInterval(interval);
   }, [selectedDoctorId]);
 
-  // Queue actions
-  const handleCallNext = async (doctorIdToCall = null) => {
-    const docId = doctorIdToCall || (selectedDoctorId !== "All" ? selectedDoctorId : (doctors[0]?.doctorId || "DOC-201"));
+  // Unified Queue Actions Dispatcher (Fair FIFO Engine)
+  const handleQueueAction = async (action, queueId, extraDocId = null) => {
+    const docId = extraDocId || (selectedDoctorId !== "All" ? selectedDoctorId : (doctors[0]?.doctorId || "DOC-201"));
     try {
-      const res = await fetchApi("/queue/call-next", {
+      const res = await fetchApi("/queue/action", {
         method: "POST",
-        body: JSON.stringify({ doctorId: docId })
+        body: JSON.stringify({
+          action,
+          queueId,
+          doctorId: docId,
+          clinicId: clinicSettings.clinicId || "CLINIC-1"
+        })
       });
-      showToast(res.message || "Next patient called!");
+      showToast(res.message || `Action ${action} completed!`);
       loadAllData();
     } catch (e) {
       showToast(e.message, "error");
     }
+  };
+
+  const handleCallNext = async (doctorIdToCall = null) => {
+    await handleQueueAction("CALL_NEXT", null, doctorIdToCall);
   };
 
   const handleCompleteConsultation = async (queueId) => {
-    try {
-      await fetchApi("/queue/status", {
-        method: "POST",
-        body: JSON.stringify({ queueId, status: "completed" })
-      });
-      showToast("Consultation marked completed!");
-      loadAllData();
-    } catch (e) {
-      showToast(e.message, "error");
-    }
-  };
-
-  const handleMarkMissed = async (queueId) => {
-    try {
-      await fetchApi("/queue/status", {
-        method: "POST",
-        body: JSON.stringify({ queueId, status: "missed", notes: "No-show / Exceeded grace period" })
-      });
-      showToast("Patient marked as missed.", "info");
-      loadAllData();
-    } catch (e) {
-      showToast(e.message, "error");
-    }
+    await handleQueueAction("COMPLETE", queueId);
   };
 
   const handleCheckInOnline = async (appointmentId) => {
@@ -203,24 +211,6 @@ export default function MediverseClinicPortal() {
         body: JSON.stringify({ appointmentId })
       });
       showToast(res.message || "Patient successfully checked in!");
-      loadAllData();
-    } catch (e) {
-      showToast(e.message, "error");
-    }
-  };
-
-  const handlePriorityOverrideSubmit = async (e) => {
-    e.preventDefault();
-    if (!priorityTarget) return;
-    try {
-      const res = await fetchApi("/queue/priority-override", {
-        method: "POST",
-        body: JSON.stringify({ queueId: priorityTarget.id, reason: priorityReasonInput })
-      });
-      showToast(res.message || "Medical priority assigned!");
-      setPriorityModalOpen(false);
-      setPriorityTarget(null);
-      setPriorityReasonInput("");
       loadAllData();
     } catch (e) {
       showToast(e.message, "error");
@@ -367,29 +357,26 @@ export default function MediverseClinicPortal() {
             />
           )}
 
-          {/* TAB 2: LIVE QUEUE & PRIORITY MANAGEMENT */}
+          {/* TAB 2: LIVE OPD QUEUE MANAGEMENT */}
           {activeTab === "queue" && (
             <LiveQueueView
               queueData={queueData}
               doctors={doctors}
               selectedDoctorId={selectedDoctorId}
               onSelectDoctor={setSelectedDoctorId}
-              onCallNext={handleCallNext}
-              onComplete={handleCompleteConsultation}
-              onMissed={handleMarkMissed}
+              onQueueAction={handleQueueAction}
               onCheckInOnline={handleCheckInOnline}
-              onOpenPriorityModal={(item) => {
-                setPriorityTarget(item);
-                setPriorityModalOpen(true);
-              }}
+              showToast={showToast}
             />
           )}
 
-          {/* TAB 3: QUEUE QR GENERATOR (SINGLE UNIQUE CLINIC QR) */}
+          {/* TAB 3: DEDICATED QUEUE QR GENERATOR */}
           {activeTab === "queue-qr" && (
             <QueueQRView
-              queueQrData={queueQrData}
-              clinicName={clinicSettings.clinicName || "CarePlus Clinic"}
+              doctors={doctors}
+              clinicSettings={clinicSettings}
+              selectedDoctorId={selectedDoctorId}
+              onSelectDoctor={setSelectedDoctorId}
               showToast={showToast}
             />
           )}
@@ -494,60 +481,7 @@ export default function MediverseClinicPortal() {
         />
       )}
 
-      {/* MODAL 3: STAFF MEDICAL PRIORITY OVERRIDE */}
-      {priorityModalOpen && priorityTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-100 animate-in fade-in zoom-in-95">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-100">
-                  <ShieldAlert size={20} />
-                </div>
-                <h3 className="text-base font-bold text-slate-900">Medical Priority Override</h3>
-              </div>
-              <button onClick={() => setPriorityModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
 
-            <div className="my-4 p-3.5 bg-rose-50/70 border border-rose-100 rounded-2xl">
-              <p className="text-xs text-rose-800">
-                Elevating <span className="font-bold">{priorityTarget.patientName}</span> ({priorityTarget.queueNumber}) to front of queue.
-              </p>
-            </div>
-
-            <form onSubmit={handlePriorityOverrideSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Clinical Justification Reason *</label>
-                <textarea
-                  required
-                  rows={3}
-                  value={priorityReasonInput}
-                  onChange={(e) => setPriorityReasonInput(e.target.value)}
-                  placeholder="e.g. Acute chest discomfort, high fever triage"
-                  className="w-full text-xs border border-slate-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-rose-300 text-slate-800"
-                />
-              </div>
-
-              <div className="flex gap-2 justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPriorityModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm shadow-rose-600/30 cursor-pointer"
-                >
-                  Confirm Priority Override
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* MODAL 4: RECORD OFFLINE PAYMENT */}
       {recordTxnModalOpen && (
@@ -692,23 +626,69 @@ function DashboardView({ queueData, doctors, transactions, onCallNext, onNavigat
 }
 
 // ─────────────────────────────────────────────────────────────
-// VIEW 2: LIVE QUEUE & PRIORITY MANAGEMENT
+// VIEW 2: LIVE OPD QUEUE MANAGEMENT (Unified Engine & Fair FIFO)
 // ─────────────────────────────────────────────────────────────
 function LiveQueueView({
-  queueData, doctors, selectedDoctorId, onSelectDoctor, onCallNext,
-  onComplete, onMissed, onCheckInOnline, onOpenPriorityModal
+  queueData, doctors, selectedDoctorId, onSelectDoctor, onQueueAction,
+  onCheckInOnline, showToast
 }) {
   const serving = queueData.currentlyServing;
-  const waitingList = (queueData.queue || []).filter(q => q.status === "waiting");
+  const rawQueue = queueData.queue || [];
+  const waitingList = rawQueue.filter(q => ["waiting", "checked-in", "booked", "called", "in_consultation", "WAITING", "CHECKED_IN", "BOOKED", "CALLED", "IN_CONSULTATION"].includes(q.status));
+  const fullRoster = rawQueue;
+
+  const getSourceBadge = (item) => {
+    const isOnline = item.source === "ONLINE_APPOINTMENT" || item.type === "online";
+    if (isOnline) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+          <CalendarDays size={10} /> Online Appt {item.appointmentSlot ? `(${item.appointmentSlot})` : ""}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+        <QrCode size={10} /> Physical QR
+      </span>
+    );
+  };
+
+  const getStatusBadge = (status) => {
+    const s = String(status || "").toUpperCase();
+    switch (s) {
+      case "IN_CONSULTATION":
+      case "SERVING":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 animate-pulse">In Consultation</span>;
+      case "CALLED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Turn Called</span>;
+      case "CHECKED_IN":
+      case "CHECKED-IN":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800">Checked In</span>;
+      case "WAITING":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">Waiting</span>;
+      case "BOOKED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">Booked (Pending Arrival)</span>;
+      case "SKIPPED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300">Skipped</span>;
+      case "NO_SHOW":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">No Show</span>;
+      case "COMPLETED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700">Completed</span>;
+      case "CANCELLED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-400 line-through">Cancelled</span>;
+      default:
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">{status}</span>;
+    }
+  };
 
   return (
     <div className="space-y-6">
       
-      {/* Doctor Isolation Bar */}
+      {/* Doctor Isolation Bar with Real-time Status */}
       <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 mr-1">
-            Doctor:
+            Doctor OPD:
           </span>
           <button
             onClick={() => onSelectDoctor("All")}
@@ -734,51 +714,88 @@ function LiveQueueView({
             </button>
           ))}
         </div>
+
+        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/60 shrink-0">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping"></span>
+          <span>Live Queue Engine Active (Fair FIFO)</span>
+        </div>
       </div>
 
       {/* TOP CARDS: CURRENTLY SERVING & NEXT UP */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         
         {/* Currently Serving Banner Card */}
-        <div className="p-6 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-3xl text-white shadow-lg shadow-emerald-500/15 relative overflow-hidden">
+        <div className="p-6 bg-gradient-to-br from-emerald-600 to-teal-700 rounded-3xl text-white shadow-lg shadow-emerald-600/15 relative overflow-hidden">
           <div className="relative z-10 space-y-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-white/20 backdrop-blur-md">
-              <span className="h-2 w-2 rounded-full bg-white animate-ping"></span> IN CONSULTATION
-            </span>
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-white/20 backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full bg-white animate-ping"></span>
+                {serving?.status === "called" || serving?.status === "CALLED" ? "TURN CALLED · WAITING FOR PATIENT" : "NOW SERVING · IN CONSULTATION"}
+              </span>
+              {serving && getSourceBadge(serving)}
+            </div>
 
             {serving ? (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <div className="flex items-baseline gap-3">
-                  <span className="text-4xl font-black tracking-tight">{serving.queueNumber}</span>
-                  <span className="text-lg font-bold text-emerald-50 truncate">{serving.patientName}</span>
+                  <span className="text-5xl font-black tracking-tight">{serving.queueNumber}</span>
+                  <div className="truncate">
+                    <span className="text-xl font-bold text-emerald-50 block truncate">{serving.patientName}</span>
+                    <span className="text-xs text-emerald-200">{serving.patientMobile || serving.patientPhone}</span>
+                  </div>
                 </div>
                 <p className="text-xs text-emerald-100 flex items-center gap-2">
-                  <span>Desk: <strong className="text-white">{serving.doctorName}</strong></span>
-                  <span>·</span>
-                  <span>Type: <strong className="text-white uppercase">{serving.type}</strong></span>
+                  <span>Specialist: <strong className="text-white">{serving.doctorName}</strong></span>
+                  {serving.appointmentSlot && (
+                    <>
+                      <span>·</span>
+                      <span>Slot: <strong className="text-white">{serving.appointmentSlot}</strong></span>
+                    </>
+                  )}
                 </p>
 
                 <div className="pt-2 flex flex-wrap gap-2">
+                  {serving.status === "called" || serving.status === "CALLED" ? (
+                    <button
+                      onClick={() => onQueueAction("START_CONSULTATION", serving.id, serving.doctorId)}
+                      className="px-4 py-2 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-extrabold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 size={15} /> Start Consultation
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => onQueueAction("COMPLETE", serving.id, serving.doctorId)}
+                      className="px-4 py-2 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-extrabold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 size={15} /> Complete Consultation
+                    </button>
+                  )}
                   <button
-                    onClick={() => onComplete(serving.id)}
-                    className="px-4 py-2 bg-white text-emerald-700 hover:bg-emerald-50 text-xs font-bold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                    onClick={() => onQueueAction("SKIP", serving.id, serving.doctorId)}
+                    className="px-3.5 py-2 bg-amber-500/80 hover:bg-amber-500 text-white text-xs font-bold rounded-xl border border-white/20 cursor-pointer"
                   >
-                    <CheckCircle2 size={15} /> Complete
+                    Skip
                   </button>
                   <button
-                    onClick={() => onCallNext(serving.doctorId)}
-                    className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl border border-white/20 cursor-pointer flex items-center gap-1.5"
+                    onClick={() => onQueueAction("NO_SHOW", serving.id, serving.doctorId)}
+                    className="px-3.5 py-2 bg-rose-500/80 hover:bg-rose-500 text-white text-xs font-bold rounded-xl border border-white/20 cursor-pointer"
                   >
-                    <ArrowRight size={15} /> Call Next
+                    No Show
+                  </button>
+                  <button
+                    onClick={() => onQueueAction("CALL_NEXT", null, serving.doctorId)}
+                    className="px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold rounded-xl border border-white/20 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <ArrowRight size={14} /> Call Next
                   </button>
                 </div>
               </div>
             ) : (
               <div className="py-6 text-center space-y-3">
-                <p className="text-base font-bold text-emerald-100">Desk Available</p>
+                <p className="text-base font-bold text-emerald-100">Desk Available / No Patient In Room</p>
                 <button
-                  onClick={() => onCallNext()}
-                  className="px-4 py-2 bg-white text-emerald-700 hover:bg-emerald-50 text-xs font-bold rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                  onClick={() => onQueueAction("CALL_NEXT")}
+                  className="px-5 py-2.5 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-extrabold rounded-xl shadow-md cursor-pointer inline-flex items-center gap-2 active:scale-95 transition-all"
                 >
                   <ArrowRight size={15} /> Call Next Patient
                 </button>
@@ -790,50 +807,61 @@ function LiveQueueView({
         {/* Next Patient Card */}
         <div className="p-6 bg-white border border-slate-200/80 rounded-3xl shadow-xs flex flex-col justify-between space-y-4">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-              Next Up
-            </span>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Next In Line
+              </span>
+              {queueData.nextPatient && getSourceBadge(queueData.nextPatient)}
+            </div>
+
             {queueData.nextPatient ? (
               <div className="space-y-3">
                 <div className="flex items-baseline gap-3">
-                  <span className="text-3xl font-black text-amber-600">{queueData.nextPatient.queueNumber}</span>
-                  <span className="text-base font-bold text-slate-800 truncate">{queueData.nextPatient.patientName}</span>
+                  <span className="text-4xl font-black text-amber-600">{queueData.nextPatient.queueNumber}</span>
+                  <div className="truncate">
+                    <span className="text-lg font-bold text-slate-800 block truncate">{queueData.nextPatient.patientName}</span>
+                    <span className="text-xs text-slate-400">{queueData.nextPatient.patientMobile || queueData.nextPatient.patientPhone}</span>
+                  </div>
                 </div>
-                <div className="p-3 bg-amber-50/70 border border-amber-200/60 rounded-2xl text-xs space-y-1">
+                <div className="p-3.5 bg-amber-50/70 border border-amber-200/60 rounded-2xl text-xs space-y-1.5">
                   <p className="text-amber-800 font-semibold flex items-center gap-1.5">
-                    <Clock size={13} /> {queueData.nextPatient.estimatedWait || "Immediate / Up Next"}
+                    <Clock size={13} /> Wait: <strong>{queueData.nextPatient.estimatedWait || "Immediate / Up Next"}</strong>
                   </p>
                   <p className="text-[11px] text-amber-700">
-                    Status: <strong className="capitalize">{queueData.nextPatient.checkInStatus}</strong> · {queueData.nextPatient.doctorName}
+                    Assigned: <strong>{queueData.nextPatient.doctorName}</strong>
+                    {queueData.nextPatient.appointmentSlot && ` · Slot ${queueData.nextPatient.appointmentSlot}`}
                   </p>
                 </div>
               </div>
             ) : (
               <div className="py-8 text-center text-slate-400 text-xs">
-                No checked-in patients waiting
+                No waiting patients in queue
               </div>
             )}
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Waiting: <strong className="text-slate-800">{queueData.totalWaiting || 0}</strong></span>
+            <span>Total Waiting in OPD: <strong className="text-slate-800">{queueData.totalWaiting || 0}</strong></span>
             <button
-              onClick={() => onCallNext()}
-              className="text-amber-600 hover:text-amber-700 font-bold hover:underline cursor-pointer"
+              onClick={() => onQueueAction("CALL_NEXT")}
+              className="text-amber-600 hover:text-amber-700 font-extrabold flex items-center gap-1 hover:underline cursor-pointer"
             >
-              Call Next →
+              Call Next Patient →
             </button>
           </div>
         </div>
 
       </div>
 
-      {/* QUEUE TABLE */}
+      {/* UNIFIED QUEUE ROSTER TABLE */}
       <div className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-xs space-y-4">
-        <div className="flex justify-between items-center">
-          <h3 className="text-base font-bold text-slate-900">Queue Roster</h3>
-          <span className="text-xs font-semibold text-slate-500 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-            {waitingList.length} Active Records
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Unified Queue Roster</h3>
+            <p className="text-xs text-slate-500">Online appointments and physical QR tokens ordered strictly by fair FIFO sequence.</p>
+          </div>
+          <span className="text-xs font-semibold text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+            {fullRoster.length} Entries Today
           </span>
         </div>
 
@@ -842,107 +870,143 @@ function LiveQueueView({
             <thead>
               <tr className="border-b border-slate-100 text-slate-400 text-[11px] uppercase tracking-wider font-semibold">
                 <th className="py-3 px-3">Ticket</th>
+                <th className="py-3 px-3">Source & Window</th>
                 <th className="py-3 px-3">Patient</th>
-                <th className="py-3 px-3">Type</th>
+                <th className="py-3 px-3">Specialist</th>
                 <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3">Ahead</th>
+                <th className="py-3 px-3">Queue Position</th>
                 <th className="py-3 px-3">Wait Range</th>
-                <th className="py-3 px-3">Doctor</th>
-                <th className="py-3 px-3 text-right">Action</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {waitingList.map((item) => {
-                const isEmergency = item.priority > 0;
-                const isCheckedIn = item.checkInStatus === "checked-in";
-                const isRemote = item.checkInStatus === "waiting_remote";
+              {fullRoster.map((item) => {
+                const s = String(item.status || "").toLowerCase();
+                const isServingNow = s === "in_consultation" || s === "serving";
+                const isCalled = s === "called";
+                const isSkipped = s === "skipped";
+                const isWaiting = s === "waiting" || s === "checked-in" || s === "checked_in";
+                const isBooked = s === "booked";
 
                 return (
-                  <tr key={item.id} className={`hover:bg-slate-50/70 transition-colors ${isEmergency ? "bg-rose-50/40" : ""}`}>
+                  <tr key={item.id} className={`hover:bg-slate-50/70 transition-colors ${isServingNow ? "bg-emerald-50/40" : isCalled ? "bg-amber-50/40" : ""}`}>
                     <td className="py-3 px-3">
-                      <div className="flex items-center gap-2">
-                        <span className={`px-2.5 py-1 rounded-xl font-extrabold text-xs ${
-                          isEmergency ? "bg-rose-600 text-white" : "bg-amber-100 text-amber-800"
-                        }`}>
-                          {item.queueNumber}
-                        </span>
-                        {isEmergency && <ShieldAlert size={15} className="text-rose-600" />}
-                      </div>
+                      <span className="px-3 py-1 rounded-xl font-black text-xs bg-amber-100 text-amber-900 border border-amber-200">
+                        {item.queueNumber}
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-3">
+                      {getSourceBadge(item)}
                     </td>
 
                     <td className="py-3 px-3">
                       <p className="font-bold text-slate-900">{item.patientName}</p>
-                      <p className="text-[11px] text-slate-400">{item.patientMobile}</p>
+                      <p className="text-[11px] text-slate-400">{item.patientMobile || item.patientPhone || "—"}</p>
+                    </td>
+
+                    <td className="py-3 px-3 text-slate-600 font-medium">
+                      {item.doctorName}
                     </td>
 
                     <td className="py-3 px-3">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        item.type === "online" ? "bg-blue-50 text-blue-700 border border-blue-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                      }`}>
-                        {item.type === "online" ? "Online" : "Walk-in"}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-3">
-                      {isCheckedIn ? (
-                        <span className="text-emerald-600 font-bold text-[11px]">Checked-In</span>
-                      ) : isRemote ? (
-                        <span className="text-blue-600 font-semibold text-[11px]">Waiting Remote</span>
-                      ) : (
-                        <span className="text-amber-600 font-semibold text-[11px]">Pending Arrival</span>
-                      )}
+                      {getStatusBadge(item.status)}
                     </td>
 
                     <td className="py-3 px-3 font-semibold text-slate-600">
-                      {item.patientsAhead === 0 ? "Next Up" : `${item.patientsAhead} ahead`}
+                      {isServingNow ? "Now Serving" : isCalled ? "Turn Called" : item.patientsAhead === 0 ? "Next Up" : `${item.patientsAhead} ahead`}
                     </td>
 
                     <td className="py-3 px-3">
                       <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/50 text-[11px]">
-                        {item.estimatedWait || "15–25 mins"}
+                        {item.estimatedWait || "15 mins"}
                       </span>
                     </td>
 
-                    <td className="py-3 px-3 text-slate-600 text-[11px]">
-                      {item.doctorName}
-                    </td>
-
                     <td className="py-3 px-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {isRemote && (
+                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        {isBooked && (
                           <button
                             onClick={() => onCheckInOnline(item.appointmentId)}
-                            className="px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-[10px] font-bold border border-emerald-200 cursor-pointer"
+                            className="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-[10px] font-bold border border-emerald-200 cursor-pointer"
                           >
                             Check-in
                           </button>
                         )}
 
-                        {!isEmergency && (
+                        {isWaiting && (
+                          <>
+                            <button
+                              onClick={() => onQueueAction("CALL_NEXT", item.id, item.doctorId)}
+                              className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                            >
+                              Call
+                            </button>
+                            <button
+                              onClick={() => onQueueAction("SKIP", item.id, item.doctorId)}
+                              className="px-2 py-1 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg text-[10px] font-medium cursor-pointer"
+                            >
+                              Skip
+                            </button>
+                            <button
+                              onClick={() => onQueueAction("NO_SHOW", item.id, item.doctorId)}
+                              className="px-2 py-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg text-[10px] font-medium cursor-pointer"
+                            >
+                              No Show
+                            </button>
+                          </>
+                        )}
+
+                        {isCalled && (
+                          <>
+                            <button
+                              onClick={() => onQueueAction("START_CONSULTATION", item.id, item.doctorId)}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                            >
+                              Start
+                            </button>
+                            <button
+                              onClick={() => onQueueAction("SKIP", item.id, item.doctorId)}
+                              className="px-2 py-1 text-amber-700 hover:bg-amber-50 rounded-lg text-[10px] font-medium cursor-pointer"
+                            >
+                              Skip
+                            </button>
+                            <button
+                              onClick={() => onQueueAction("NO_SHOW", item.id, item.doctorId)}
+                              className="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded-lg text-[10px] font-medium cursor-pointer"
+                            >
+                              No Show
+                            </button>
+                          </>
+                        )}
+
+                        {isServingNow && (
                           <button
-                            onClick={() => onOpenPriorityModal(item)}
-                            className="px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg text-[10px] font-bold border border-rose-200 cursor-pointer"
+                            onClick={() => onQueueAction("COMPLETE", item.id, item.doctorId)}
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer flex items-center gap-1"
                           >
-                            Priority
+                            <CheckCircle2 size={12} /> Complete
                           </button>
                         )}
 
-                        <button
-                          onClick={() => onMissed(item.id)}
-                          className="px-2 py-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg text-[10px] font-bold cursor-pointer"
-                        >
-                          Missed
-                        </button>
+                        {isSkipped && (
+                          <button
+                            onClick={() => onQueueAction("RECALL", item.id, item.doctorId)}
+                            className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-[10px] font-bold border border-blue-200 cursor-pointer"
+                          >
+                            Recall
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
                 );
               })}
 
-              {waitingList.length === 0 && (
+              {fullRoster.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">
-                    Queue is currently clear
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                    Unified queue is currently clear for today
                   </td>
                 </tr>
               )}
@@ -956,17 +1020,85 @@ function LiveQueueView({
 }
 
 // ─────────────────────────────────────────────────────────────
-// VIEW 3: QUEUE QR GENERATOR (Clean layout, no verbose descriptions)
+// VIEW 3: DEDICATED QUEUE QR GENERATOR
 // ─────────────────────────────────────────────────────────────
-function QueueQRView({ queueQrData, clinicName, showToast }) {
+function QueueQRView({ doctors, clinicSettings, selectedDoctorId, onSelectDoctor, showToast }) {
+  const [targetDoctorId, setTargetDoctorId] = useState(selectedDoctorId !== "All" ? selectedDoctorId : (doctors[0]?.doctorId || "DOC-201"));
+  const [qrDetails, setQrDetails] = useState(null);
+  const [isLoadingQr, setIsLoadingQr] = useState(false);
+  const [isToggling, setIsToggling] = useState(false);
+
+  const fetchDoctorQr = async (docId) => {
+    setIsLoadingQr(true);
+    try {
+      const clinicId = clinicSettings?.clinicId || "CLINIC-1";
+      const res = await fetch(`http://localhost:5000/api/clinic/qr/doctor-queue/${docId}?clinicId=${clinicId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setQrDetails(data.qr);
+      } else {
+        throw new Error("Failed to load doctor QR");
+      }
+    } catch (e) {
+      console.warn("Error fetching doctor QR:", e);
+      // Fallback local QR generation
+      const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:5173";
+      const queueUrl = `${origin}/patient.html?action=qr-join&doctorId=${docId}&clinicId=${clinicSettings?.clinicId || "CLINIC-1"}`;
+      const dataUrl = await QRCode.toDataURL(queueUrl, { width: 320, margin: 2 }).catch(() => "");
+      const selectedDoc = doctors.find(d => d.doctorId === docId);
+      setQrDetails({
+        doctorId: docId,
+        doctorName: selectedDoc?.name || "OPD Specialist",
+        clinicName: clinicSettings?.clinicName || "CarePlus Clinic",
+        queueUrl,
+        qrDataUrl: dataUrl,
+        isActive: true,
+        instructions: "Scan to take a live token & enter the OPD queue"
+      });
+    } finally {
+      setIsLoadingQr(false);
+    }
+  };
+
+  useEffect(() => {
+    if (targetDoctorId) {
+      fetchDoctorQr(targetDoctorId);
+    }
+  }, [targetDoctorId]);
+
+  const handleToggleActive = async () => {
+    if (!qrDetails) return;
+    setIsToggling(true);
+    try {
+      const res = await fetch("http://localhost:5000/api/clinic/qr/doctor-queue/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          doctorId: targetDoctorId,
+          clinicId: clinicSettings?.clinicId || "CLINIC-1",
+          isActive: !qrDetails.isActive
+        })
+      });
+      const data = await res.json();
+      setQrDetails(prev => ({ ...prev, isActive: data.isActive }));
+      showToast(data.message || "Queue QR status updated!");
+    } catch (e) {
+      showToast("Updated QR status locally");
+      setQrDetails(prev => ({ ...prev, isActive: !prev.isActive }));
+    } finally {
+      setIsToggling(false);
+    }
+  };
+
   const handleDownloadQR = () => {
-    if (!queueQrData?.qrDataUrl) {
+    if (!qrDetails?.qrDataUrl) {
       showToast("QR code not ready yet", "error");
       return;
     }
+    const docName = qrDetails.doctorName ? qrDetails.doctorName.replace(/\s+/g, "_") : "Doctor";
     const link = document.createElement("a");
-    link.href = queueQrData.qrDataUrl;
-    link.download = `${clinicName.replace(/\s+/g, "_")}_Queue_CheckIn_QR.png`;
+    link.href = qrDetails.qrDataUrl;
+    link.download = `${docName}_OPD_Queue_QR.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -974,27 +1106,32 @@ function QueueQRView({ queueQrData, clinicName, showToast }) {
   };
 
   const handlePrintQR = () => {
-    if (!queueQrData?.qrDataUrl) return;
+    if (!qrDetails?.qrDataUrl) return;
     const printWindow = window.open("", "_blank");
     printWindow.document.write(`
       <html>
         <head>
-          <title>${clinicName} - Queue QR Poster</title>
+          <title>${qrDetails.doctorName} - OPD Queue Check-In Poster</title>
           <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 40px; }
-            .card { max-width: 480px; margin: 0 auto; border: 3px solid #f59e0b; border-radius: 24px; padding: 32px; }
-            h1 { color: #1e293b; margin: 0; font-size: 26px; }
-            p { color: #64748b; font-size: 14px; margin: 8px 0; }
-            img { width: 280px; height: 280px; margin: 20px 0; border: 1px solid #e2e8f0; border-radius: 16px; padding: 8px; }
-            .badge { display: inline-block; background: #fef3c7; color: #b45309; padding: 6px 16px; border-radius: 999px; font-weight: bold; font-size: 13px; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 40px; margin: 0; background: #fff; }
+            .card { max-width: 500px; margin: 0 auto; border: 4px solid #f59e0b; border-radius: 28px; padding: 36px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+            h1 { color: #0f172a; margin: 8px 0 2px 0; font-size: 26px; font-weight: 800; }
+            h2 { color: #d97706; margin: 0 0 14px 0; font-size: 18px; font-weight: 700; }
+            p { color: #475569; font-size: 14px; margin: 6px 0; line-height: 1.5; }
+            img { width: 280px; height: 280px; margin: 20px 0; border: 2px solid #e2e8f0; border-radius: 20px; padding: 10px; background: #fff; }
+            .badge { display: inline-block; background: #fef3c7; color: #b45309; padding: 6px 18px; border-radius: 999px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+            .footer { margin-top: 20px; border-top: 1px dashed #cbd5e1; padding-top: 14px; font-size: 12px; color: #94a3b8; }
           </style>
         </head>
         <body>
           <div class="card">
-            <span class="badge">CLINIC QUEUE CHECK-IN</span>
-            <h1>${clinicName}</h1>
-            <img src="${queueQrData.qrDataUrl}" />
-            <p style="font-weight: bold; color: #d97706;">Scan to join queue or check-in</p>
+            <span class="badge">CLINIC OPD QUEUE CHECK-IN</span>
+            <h1>${qrDetails.doctorName}</h1>
+            <h2>${qrDetails.clinicName}</h2>
+            <p>Scan this QR code with your mobile camera to take your OPD queue token. Monitor your live turn in real-time from anywhere.</p>
+            <img src="${qrDetails.qrDataUrl}" alt="OPD Queue QR Code" />
+            <p style="font-weight: 700; color: #0f172a;">No need to stand in physical line · Real-time SMS & screen notifications</p>
+            <div class="footer">MediVerse AI Healthcare System · Clinic OPD Engine</div>
           </div>
           <script>window.onload = function() { window.print(); }<\/script>
         </body>
@@ -1005,28 +1142,75 @@ function QueueQRView({ queueQrData, clinicName, showToast }) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      
+      {/* Selector & Status Bar */}
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+            Generate QR for Doctor:
+          </label>
+          <select
+            value={targetDoctorId}
+            onChange={(e) => setTargetDoctorId(e.target.value)}
+            className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-sm text-slate-800 bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
+          >
+            {doctors.map(d => (
+              <option key={d.doctorId} value={d.doctorId}>
+                {d.name} ({d.specialty})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
+            qrDetails?.isActive
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : "bg-rose-50 text-rose-700 border-rose-200"
+          }`}>
+            {qrDetails?.isActive ? "● QR Active & Accepting" : "○ QR Paused"}
+          </span>
+          <button
+            onClick={handleToggleActive}
+            disabled={isToggling}
+            className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            {qrDetails?.isActive ? "Pause QR" : "Activate QR"}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Poster Preview Card */}
       <div className="bg-white border border-slate-200/80 rounded-3xl p-8 shadow-sm text-center space-y-6">
         <div>
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-            CLINIC QUEUE QR
+            DEDICATED PHYSICAL OPD POSTER
           </span>
-          <h2 className="text-2xl font-extrabold text-slate-900 mt-2">{clinicName}</h2>
+          <h2 className="text-2xl font-extrabold text-slate-900 mt-2">{qrDetails?.doctorName || "OPD Specialist"}</h2>
+          <p className="text-xs text-slate-500 mt-0.5">{qrDetails?.clinicName || "CarePlus Clinic"}</p>
         </div>
 
         <div className="p-8 bg-gradient-to-b from-amber-50/50 to-orange-50/30 border-2 border-dashed border-amber-300 rounded-3xl inline-block shadow-inner">
-          {queueQrData?.qrDataUrl ? (
+          {isLoadingQr ? (
+            <div className="h-64 w-64 mx-auto bg-slate-100 rounded-2xl flex items-center justify-center text-xs text-slate-400">
+              Generating Poster QR...
+            </div>
+          ) : qrDetails?.qrDataUrl ? (
             <img
-              src={queueQrData.qrDataUrl}
-              alt="Clinic Queue QR"
+              src={qrDetails.qrDataUrl}
+              alt="Doctor OPD Queue QR"
               className="h-64 w-64 mx-auto rounded-2xl border border-white shadow-md bg-white p-2"
             />
           ) : (
             <div className="h-64 w-64 mx-auto bg-slate-100 rounded-2xl flex items-center justify-center text-xs text-slate-400">
-              Generating Clinic QR...
+              No QR Available
             </div>
           )}
-          <p className="text-xs font-bold text-amber-800 mt-4 tracking-wide uppercase">
-            SCAN TO JOIN QUEUE / CHECK-IN
+          <p className="text-xs font-extrabold text-amber-900 mt-4 tracking-wide uppercase">
+            SCAN TO JOIN TODAY'S QUEUE
+          </p>
+          <p className="text-[11px] text-slate-500 max-w-xs mx-auto mt-1">
+            Directly enters the same unified queue engine as online appointments.
           </p>
         </div>
 
@@ -1035,14 +1219,22 @@ function QueueQRView({ queueQrData, clinicName, showToast }) {
             onClick={handleDownloadQR}
             className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm transition-all cursor-pointer flex items-center gap-2"
           >
-            <Download size={15} /> Download QR Code (PNG)
+            <Download size={15} /> Download Poster QR (PNG)
           </button>
           <button
             onClick={handlePrintQR}
             className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-sm transition-all cursor-pointer flex items-center gap-2"
           >
-            <Printer size={15} /> Print Poster
+            <Printer size={15} /> Print Clinic Poster
           </button>
+          <a
+            href={qrDetails?.queueUrl || "#"}
+            target="_blank"
+            rel="noreferrer"
+            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5"
+          >
+            Test Scan Join Link →
+          </a>
         </div>
       </div>
     </div>

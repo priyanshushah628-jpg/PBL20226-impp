@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   LayoutDashboard, User, Users, FileText, Bell, Settings, Search, ChevronDown,
   ChevronRight, ChevronLeft, Menu, X, Plus, Download, Heart, Activity, Droplet,
@@ -6,8 +6,9 @@ import {
   Phone, Shield, ShieldCheck, Sparkles, Stethoscope, Edit, Eye, MoreVertical, Filter,
   ArrowRight, ClipboardList, CreditCard, UserPlus, LogOut, Star, Home,
   Check, Info, Building2, CalendarDays, Clock, FileBarChart, Video, PenTool, Brain,
-  ListChecks, History as HistoryIcon, BarChart3,
+  ListChecks, History as HistoryIcon, BarChart3, QrCode, RefreshCw
 } from "lucide-react";
+import { io } from "socket.io-client";
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
   Tooltip, ResponsiveContainer, CartesianGrid,
@@ -283,32 +284,415 @@ function DashboardPage({ go, appointments }) {
 }
 
 function TodayPage({ appointments, setAppointments, setSlots, showToast }) {
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [queueData, setQueueData] = useState({ currentlyServing: null, nextPatient: null, totalWaiting: 0, queue: [] });
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Resolve Doctor ID
+  const activeDoctorId = useMemo(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem("mediverse_session"));
+      if (s && s.doctorId) return s.doctorId;
+    } catch (e) {}
+    return "DOC-201";
+  }, []);
+
+  const loadQueue = async () => {
+    try {
+      const res = await fetch(`http://localhost:5000/api/clinic/queue?doctorId=${activeDoctorId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setQueueData(data);
+      }
+    } catch (e) {
+      console.warn("Queue load warning:", e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Real-time Socket.IO Connection for Doctor Queue
+  useEffect(() => {
+    loadQueue();
+    let socket;
+    try {
+      socket = io("http://localhost:5000", { transports: ["websocket", "polling"] });
+      socket.on("connect", () => {
+        console.log("Doctor portal socket connected");
+      });
+      socket.on("queue-updated", () => {
+        loadQueue();
+      });
+      socket.on("patient-turn-called", (payload) => {
+        showToast(`Calling Queue Ticket #${payload.queueNumber} - ${payload.patientName}`, "info");
+        loadQueue();
+      });
+    } catch (e) {
+      console.warn("Doctor portal socket init error:", e);
+    }
+    return () => {
+      if (socket) socket.disconnect();
+    };
+  }, [activeDoctorId]);
+
+  const handleAction = async (action, queueId = null) => {
+    try {
+      const res = await fetch("http://localhost:5000/api/clinic/queue/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          queueId,
+          doctorId: activeDoctorId,
+          clinicId: "CLINIC-1"
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Action failed");
+      showToast(data.message || `Action ${action} successful!`, "success");
+      loadQueue();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  };
+
+  const serving = queueData.currentlyServing;
+  const roster = queueData.queue || [];
+
+  const getSourceBadge = (item) => {
+    const isOnline = item.source === "ONLINE_APPOINTMENT" || item.type === "online";
+    if (isOnline) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+          <CalendarDays size={10} /> Online Appt {item.appointmentSlot ? `(${item.appointmentSlot})` : ""}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+        <QrCode size={10} /> Physical QR
+      </span>
+    );
+  };
+
+  const getStatusBadge = (status) => {
+    const s = String(status || "").toUpperCase();
+    switch (s) {
+      case "IN_CONSULTATION":
+      case "SERVING":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 animate-pulse">In Room</span>;
+      case "CALLED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Turn Called</span>;
+      case "CHECKED_IN":
+      case "CHECKED-IN":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800">Checked In</span>;
+      case "WAITING":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">Waiting</span>;
+      case "BOOKED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">Booked (Pending Arrival)</span>;
+      case "SKIPPED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300">Skipped</span>;
+      case "NO_SHOW":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">No Show</span>;
+      case "COMPLETED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700">Completed</span>;
+      case "CANCELLED":
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-400 line-through">Cancelled</span>;
+      default:
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">{status}</span>;
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Today's Appointments" subtitle="Your live queue for today" action={<GhostButton icon={Filter} onClick={() => setFilterOpen(true)}>Filter</GhostButton>} />
-      <div className="space-y-3">
-        {appointments.map((a) => (
-          <Card key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mv-fade-up">
-            <div className="flex items-center gap-3"><Avatar name={a.patient} size={11} /><div><p className="text-sm font-semibold text-slate-700">{a.patient} <span className="text-xs text-slate-400 font-normal">· {a.age}y</span></p><p className="text-xs text-slate-400">{a.reason} · {a.mode}</p></div></div>
-            <div className="flex items-center gap-3"><span className="text-xs font-semibold text-slate-600">{a.time}</span><Badge tone={statusTone(a.status)}>{a.status}</Badge><GhostButton icon={a.mode === "Video" ? Video : Eye}>{a.mode === "Video" ? "Join" : "Open"}</GhostButton></div>
-          </Card>
-        ))}
-      </div>
-      
-      <Modal isOpen={filterOpen} onClose={() => setFilterOpen(false)} title="Filter Appointments">
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs font-semibold text-slate-600">Status</label>
-            <select className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm">
-              <option>All Statuses</option>
-              <option>Booked</option>
-              <option>Completed</option>
-            </select>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+            <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Live OPD Engine (Socket.IO Connected)</span>
           </div>
-          <PrimaryButton onClick={() => { setFilterOpen(false); showToast("Filters applied successfully!"); }} className="w-full justify-center">Apply Filters</PrimaryButton>
+          <h2 className="text-2xl font-black text-slate-900 mt-1">Today's Live Queue</h2>
+          <p className="text-xs text-slate-500">Unified queue engine: online appointments and physical QR entries ordered by fair FIFO sequence.</p>
         </div>
-      </Modal>
+
+        <div className="flex items-center gap-2">
+          <GhostButton icon={RefreshCw} onClick={loadQueue}>Refresh</GhostButton>
+          <PrimaryButton icon={ArrowRight} onClick={() => handleAction("CALL_NEXT")}>Call Next Patient</PrimaryButton>
+        </div>
+      </div>
+
+      {/* TOP CARDS: NOW SERVING & NEXT IN LINE */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        
+        {/* Serving Banner */}
+        <div className="p-6 bg-gradient-to-br from-emerald-600 to-teal-700 rounded-3xl text-white shadow-lg shadow-emerald-600/15 relative overflow-hidden">
+          <div className="relative z-10 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-white/20 backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full bg-white animate-ping"></span>
+                {serving?.status === "called" || serving?.status === "CALLED" ? "TURN CALLED · WAITING AT RECEPTION" : "NOW SERVING · IN CONSULTATION"}
+              </span>
+              {serving && getSourceBadge(serving)}
+            </div>
+
+            {serving ? (
+              <div className="space-y-3">
+                <div className="flex items-baseline gap-3">
+                  <span className="text-5xl font-black tracking-tight">{serving.queueNumber}</span>
+                  <div className="truncate">
+                    <span className="text-xl font-bold text-emerald-50 block truncate">{serving.patientName}</span>
+                    <span className="text-xs text-emerald-200">{serving.patientMobile || serving.patientPhone}</span>
+                  </div>
+                </div>
+
+                {serving.appointmentSlot && (
+                  <p className="text-xs text-emerald-100">
+                    Appointment Window: <strong className="text-white">{serving.appointmentSlot}</strong>
+                  </p>
+                )}
+
+                <div className="pt-2 flex flex-wrap gap-2">
+                  {serving.status === "called" || serving.status === "CALLED" ? (
+                    <button
+                      onClick={() => handleAction("START_CONSULTATION", serving.id)}
+                      className="px-4 py-2 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-extrabold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 size={15} /> Start Consultation
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleAction("COMPLETE", serving.id)}
+                      className="px-4 py-2 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-extrabold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 size={15} /> Complete Consultation
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleAction("SKIP", serving.id)}
+                    className="px-3.5 py-2 bg-amber-500/80 hover:bg-amber-500 text-white text-xs font-bold rounded-xl border border-white/20 cursor-pointer"
+                  >
+                    Skip
+                  </button>
+                  <button
+                    onClick={() => handleAction("NO_SHOW", serving.id)}
+                    className="px-3.5 py-2 bg-rose-500/80 hover:bg-rose-500 text-white text-xs font-bold rounded-xl border border-white/20 cursor-pointer"
+                  >
+                    No Show
+                  </button>
+                  <button
+                    onClick={() => handleAction("CALL_NEXT")}
+                    className="px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold rounded-xl border border-white/20 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <ArrowRight size={14} /> Call Next
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="py-8 text-center space-y-3">
+                <p className="text-base font-bold text-emerald-100">Consultation Room Available</p>
+                <button
+                  onClick={() => handleAction("CALL_NEXT")}
+                  className="px-5 py-2.5 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-extrabold rounded-xl shadow-md cursor-pointer inline-flex items-center gap-2 active:scale-95 transition-all"
+                >
+                  <ArrowRight size={15} /> Call Next Patient
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Next Patient */}
+        <div className="p-6 bg-white border border-slate-200/80 rounded-3xl shadow-xs flex flex-col justify-between space-y-4">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Next Up
+              </span>
+              {queueData.nextPatient && getSourceBadge(queueData.nextPatient)}
+            </div>
+
+            {queueData.nextPatient ? (
+              <div className="space-y-3">
+                <div className="flex items-baseline gap-3">
+                  <span className="text-4xl font-black text-amber-600">{queueData.nextPatient.queueNumber}</span>
+                  <div className="truncate">
+                    <span className="text-lg font-bold text-slate-800 block truncate">{queueData.nextPatient.patientName}</span>
+                    <span className="text-xs text-slate-400">{queueData.nextPatient.patientMobile || queueData.nextPatient.patientPhone}</span>
+                  </div>
+                </div>
+                <div className="p-3.5 bg-amber-50/70 border border-amber-200/60 rounded-2xl text-xs space-y-1.5">
+                  <p className="text-amber-800 font-semibold flex items-center gap-1.5">
+                    <Clock size={13} /> Estimated wait: <strong>{queueData.nextPatient.estimatedWait || "Immediate / Up Next"}</strong>
+                  </p>
+                  {queueData.nextPatient.appointmentSlot && (
+                    <p className="text-[11px] text-amber-700">
+                      Slot: <strong>{queueData.nextPatient.appointmentSlot}</strong>
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="py-8 text-center text-slate-400 text-xs">
+                No checked-in patients waiting
+              </div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>Patients Waiting: <strong className="text-slate-800">{queueData.totalWaiting || 0}</strong></span>
+            <button
+              onClick={() => handleAction("CALL_NEXT")}
+              className="text-amber-600 hover:text-amber-700 font-extrabold flex items-center gap-1 hover:underline cursor-pointer"
+            >
+              Call Next Patient →
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      {/* UNIFIED QUEUE ROSTER */}
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-xs space-y-4">
+        <div className="flex justify-between items-center">
+          <h3 className="text-base font-bold text-slate-900">Patient Roster (FIFO Order)</h3>
+          <span className="text-xs font-semibold text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+            {roster.length} Entries Today
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-100 text-slate-400 text-[11px] uppercase tracking-wider font-semibold">
+                <th className="py-3 px-3">Ticket</th>
+                <th className="py-3 px-3">Source & Window</th>
+                <th className="py-3 px-3">Patient</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3">Position</th>
+                <th className="py-3 px-3">Est. Wait</th>
+                <th className="py-3 px-3 text-right">Action Controls</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {roster.map((item) => {
+                const s = String(item.status || "").toLowerCase();
+                const isServingNow = s === "in_consultation" || s === "serving";
+                const isCalled = s === "called";
+                const isSkipped = s === "skipped";
+                const isWaiting = s === "waiting" || s === "checked-in" || s === "checked_in";
+
+                return (
+                  <tr key={item.id} className={`hover:bg-slate-50/70 transition-colors ${isServingNow ? "bg-emerald-50/40" : isCalled ? "bg-amber-50/40" : ""}`}>
+                    <td className="py-3 px-3">
+                      <span className="px-3 py-1 rounded-xl font-black text-xs bg-amber-100 text-amber-900 border border-amber-200">
+                        {item.queueNumber}
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-3">
+                      {getSourceBadge(item)}
+                    </td>
+
+                    <td className="py-3 px-3">
+                      <p className="font-bold text-slate-900">{item.patientName}</p>
+                      <p className="text-[11px] text-slate-400">{item.patientMobile || item.patientPhone || "—"}</p>
+                    </td>
+
+                    <td className="py-3 px-3">
+                      {getStatusBadge(item.status)}
+                    </td>
+
+                    <td className="py-3 px-3 font-semibold text-slate-600">
+                      {isServingNow ? "Now Serving" : isCalled ? "Turn Called" : item.patientsAhead === 0 ? "Next Up" : `${item.patientsAhead} ahead`}
+                    </td>
+
+                    <td className="py-3 px-3">
+                      <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/50 text-[11px]">
+                        {item.estimatedWait || "15 mins"}
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        {isWaiting && (
+                          <>
+                            <button
+                              onClick={() => handleAction("CALL_NEXT", item.id)}
+                              className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                            >
+                              Call
+                            </button>
+                            <button
+                              onClick={() => handleAction("SKIP", item.id)}
+                              className="px-2 py-1 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg text-[10px] font-medium cursor-pointer"
+                            >
+                              Skip
+                            </button>
+                            <button
+                              onClick={() => handleAction("NO_SHOW", item.id)}
+                              className="px-2 py-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg text-[10px] font-medium cursor-pointer"
+                            >
+                              No Show
+                            </button>
+                          </>
+                        )}
+
+                        {isCalled && (
+                          <>
+                            <button
+                              onClick={() => handleAction("START_CONSULTATION", item.id)}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                            >
+                              Start
+                            </button>
+                            <button
+                              onClick={() => handleAction("SKIP", item.id)}
+                              className="px-2 py-1 text-amber-700 hover:bg-amber-50 rounded-lg text-[10px] font-medium cursor-pointer"
+                            >
+                              Skip
+                            </button>
+                            <button
+                              onClick={() => handleAction("NO_SHOW", item.id)}
+                              className="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded-lg text-[10px] font-medium cursor-pointer"
+                            >
+                              No Show
+                            </button>
+                          </>
+                        )}
+
+                        {isServingNow && (
+                          <button
+                            onClick={() => handleAction("COMPLETE", item.id)}
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer flex items-center gap-1"
+                          >
+                            <CheckCircle2 size={12} /> Complete
+                          </button>
+                        )}
+
+                        {isSkipped && (
+                          <button
+                            onClick={() => handleAction("RECALL", item.id)}
+                            className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-[10px] font-bold border border-blue-200 cursor-pointer"
+                          >
+                            Recall
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {roster.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                    No patients waiting in queue today
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

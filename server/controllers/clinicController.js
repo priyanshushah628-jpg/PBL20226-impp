@@ -293,6 +293,158 @@ function formatTime12(time24) {
   return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
 }
 
+// ─────────────────────────────────────────────────────────────
+// 2. UNIFIED APPOINTMENT & QUEUE ENGINE
+// ─────────────────────────────────────────────────────────────
+
+// Helper: Parse 12h time string e.g. "04:00 PM" or "4:00 PM" to minutes from midnight
+function parse12hToMinutes(str) {
+  if (!str) return null;
+  const m = String(str).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  const mer = m[3] ? m[3].toUpperCase() : '';
+  if (mer === 'PM' && h < 12) h += 12;
+  if (mer === 'AM' && h === 12) h = 0;
+  return h * 60 + min;
+}
+
+// Helper: Determine time window status for appointment slot
+function resolveAppointmentTimeStatus(dateStr, slotStr) {
+  if (!slotStr || slotStr.toLowerCase().includes('walk-in') || slotStr.toLowerCase().includes('physical')) {
+    return { statusText: 'Physical Walk-in (Queue Active)', badge: 'Physical QR', isQueueActive: true };
+  }
+
+  const parts = slotStr.split(/[-–]/).map(s => s.trim());
+  if (parts.length === 0) {
+    return { statusText: 'Queue Active', badge: slotStr, isQueueActive: true };
+  }
+
+  const startPart = parts[0];
+  const startMins = parse12hToMinutes(startPart);
+  if (startMins === null) {
+    return { statusText: 'Queue Active', badge: slotStr, isQueueActive: true };
+  }
+
+  const now = new Date();
+  const currentMins = now.getHours() * 60 + now.getMinutes();
+
+  if (currentMins < startMins - 30) {
+    return {
+      statusText: `Upcoming · Appointment starts at ${startPart}`,
+      badge: slotStr,
+      isQueueActive: false
+    };
+  }
+
+  if (currentMins >= startMins - 30 && currentMins < startMins) {
+    return {
+      statusText: `Queue Opens Soon (Please Check In)`,
+      badge: slotStr,
+      isQueueActive: true
+    };
+  }
+
+  return {
+    statusText: 'Queue Active',
+    badge: slotStr,
+    isQueueActive: true
+  };
+}
+
+// Helper: Broadcast live queue update via Socket.IO
+async function broadcastQueueState(req, clinicId, doctorId, date) {
+  try {
+    const io = req.app && req.app.get('io');
+    if (!io) return;
+
+    const today = date || new Date().toISOString().split('T')[0];
+    const where = { clinicId, date: today };
+    if (doctorId && doctorId !== 'All') where.doctorId = doctorId;
+
+    const allEntries = await Queue.findAll({
+      where,
+      order: [['sequenceNumber', 'ASC']]
+    });
+
+    const serving = allEntries.find(q => 
+      ['IN_CONSULTATION', 'CALLED', 'serving'].includes(q.status)
+    ) || null;
+
+    const waitingList = allEntries.filter(q => 
+      ['WAITING', 'CHECKED_IN', 'waiting'].includes(q.status)
+    );
+
+    const nextPatient = waitingList.length > 0 ? waitingList[0] : null;
+
+    const setting = await ClinicSetting.findOne({ where: { clinicId } }) || { avgConsultationMinutes: 10 };
+    const avgDuration = setting.avgConsultationMinutes || 10;
+
+    const enriched = allEntries.map(item => {
+      const isServing = ['IN_CONSULTATION', 'CALLED', 'serving'].includes(item.status);
+      const isCancelled = item.status === 'CANCELLED';
+      const isCompleted = item.status === 'COMPLETED';
+
+      const ahead = allEntries.filter(q => 
+        q.sequenceNumber < item.sequenceNumber && 
+        ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'].includes(q.status)
+      ).length;
+
+      let estMinutes = ahead * avgDuration;
+      let waitText = '';
+
+      if (isServing) {
+        waitText = 'In Consultation';
+        estMinutes = 0;
+      } else if (isCompleted) {
+        waitText = 'Completed';
+        estMinutes = 0;
+      } else if (isCancelled) {
+        waitText = 'Cancelled';
+        estMinutes = 0;
+      } else if (ahead === 0) {
+        waitText = 'Immediate / Up Next';
+      } else {
+        waitText = `~${estMinutes} mins`;
+      }
+
+      const timeInfo = resolveAppointmentTimeStatus(today, item.appointmentSlot);
+
+      return {
+        ...item.toJSON(),
+        queueNumber: item.queueNumber || String(item.sequenceNumber),
+        patientsAhead: ahead,
+        estimatedWaitMinutes: estMinutes,
+        estimatedWait: waitText,
+        timeStatus: timeInfo.statusText,
+        timeWindowBadge: timeInfo.badge,
+        isQueueActive: timeInfo.isQueueActive
+      };
+    });
+
+    const payload = {
+      clinicId,
+      doctorId,
+      date: today,
+      currentlyServing: serving ? { ...serving.toJSON(), estimatedWait: 'In Consultation' } : null,
+      nextPatient: nextPatient ? nextPatient.toJSON() : null,
+      totalWaiting: waitingList.length,
+      queue: enriched
+    };
+
+    io.emit('queue-updated', payload);
+    if (doctorId) {
+      io.to(`doctor-${doctorId}`).emit('queue-updated', payload);
+    }
+    if (clinicId) {
+      io.to(`clinic-${clinicId}`).emit('queue-updated', payload);
+    }
+  } catch (err) {
+    console.error('broadcastQueueState error:', err);
+  }
+}
+
 exports.bookAppointment = async (req, res) => {
   try {
     const { doctorId, date, startTime, endTime, patientName, patientPhone, patientEmail, notes } = req.body;
@@ -303,13 +455,15 @@ exports.bookAppointment = async (req, res) => {
       return res.status(400).json({ error: 'Doctor, date, and appointment slot are required.' });
     }
 
+    const todayDate = date || new Date().toISOString().split('T')[0];
+
     // Constraint: Check existing bookings for that slot
     const existing = await Appointment.findOne({
       where: {
         doctorId,
-        date,
+        date: todayDate,
         startTime,
-        status: { [Op.notIn]: ['cancelled', 'missed'] }
+        status: { [Op.notIn]: ['cancelled', 'missed', 'CANCELLED'] }
       }
     });
 
@@ -320,12 +474,21 @@ exports.bookAppointment = async (req, res) => {
     // Fetch doctor info
     const doctor = await User.findOne({ where: { doctorId } }) || { name: 'Dr. Specialist' };
 
-    // Create monotonic queue number for clinic queue
-    const maxSeq = await Queue.max('sequenceNumber', { where: { clinicId, doctorId } }) || 0;
-    const nextSeq = maxSeq + 1;
-    const queueNumber = `Q${nextSeq}`;
+    // Fetch clinic settings
+    const setting = await ClinicSetting.findOne({ where: { clinicId } }) || { avgConsultationMinutes: 10 };
+    const avgDuration = setting.avgConsultationMinutes || 10;
 
-    // Create appointment (Reserves slot)
+    // Atomic server-side monotonic sequence number for (clinicId, doctorId, date)
+    const maxEntry = await Queue.findOne({
+      where: { clinicId, doctorId, date: todayDate },
+      order: [['sequenceNumber', 'DESC']]
+    });
+    const nextSeq = maxEntry ? maxEntry.sequenceNumber + 1 : 1;
+    const queueNumber = String(nextSeq);
+
+    const slotLabel = `${startTime} – ${endTime || startTime}`;
+
+    // Create appointment (reserves slot)
     const appt = await Appointment.create({
       clinicId,
       doctorId,
@@ -334,7 +497,7 @@ exports.bookAppointment = async (req, res) => {
       patientName: patientName || (req.user ? req.user.name : 'Patient'),
       patientPhone: patientPhone || (req.user ? req.user.phone : ''),
       patientEmail: patientEmail || (req.user ? req.user.email : ''),
-      date,
+      date: todayDate,
       startTime,
       endTime: endTime || startTime,
       type: 'online',
@@ -344,7 +507,7 @@ exports.bookAppointment = async (req, res) => {
       notes: notes || 'Online booking reservation'
     });
 
-    // Automatically add patient into clinic Live Queue
+    // Automatically add patient into Unified Live Queue
     const q = await Queue.create({
       clinicId,
       doctorId,
@@ -352,35 +515,45 @@ exports.bookAppointment = async (req, res) => {
       patientId,
       appointmentId: appt.id.toString(),
       patientName: patientName || (req.user ? req.user.name : 'Patient'),
-      patientMobile: patientPhone || (req.user ? req.user.phone : 'Walk-in'),
+      patientMobile: patientPhone || (req.user ? req.user.phone : ''),
       patientEmail: patientEmail || (req.user ? req.user.email : ''),
       queueNumber,
       sequenceNumber: nextSeq,
+      date: todayDate,
+      appointmentSlot: slotLabel,
+      source: 'ONLINE_APPOINTMENT',
       type: 'online',
-      status: 'waiting',
-      checkInStatus: 'checked-in',
-      checkInTime: new Date(),
+      status: 'BOOKED',
+      checkInStatus: 'remote',
+      checkInTime: null,
       priority: 0,
-      notes: notes || `Online Appointment (${startTime})`
+      estimatedWaitMinutes: 0,
+      notes: notes || `Online Appointment (${slotLabel})`
     });
 
     const waitingAhead = await Queue.count({
       where: {
         clinicId,
         doctorId,
-        status: 'waiting',
-        checkInStatus: 'checked-in',
+        date: todayDate,
+        status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'] },
         sequenceNumber: { [Op.lt]: nextSeq }
       }
     });
 
+    const timeStatus = resolveAppointmentTimeStatus(todayDate, slotLabel);
+
+    // Broadcast queue update to all doctor/clinic/patient listeners
+    await broadcastQueueState(req, clinicId, doctorId, todayDate);
+
     res.json({
-      message: `Appointment reserved! You are added to the live clinic queue as ${queueNumber}.`,
+      message: `Appointment reserved! You are in the queue as #${queueNumber}.`,
       appointment: appt,
       queueNumber,
       queueEntry: q,
       patientsAhead: waitingAhead,
-      estimatedWait: `${Math.max(10, waitingAhead * 15)} mins`
+      estimatedWait: `~${waitingAhead * avgDuration} mins`,
+      timeStatus: timeStatus.statusText
     });
   } catch (err) {
     console.error('bookAppointment error:', err);
@@ -409,66 +582,88 @@ exports.getAppointments = async (req, res) => {
 };
 
 // ─────────────────────────────────────────────────────────────
-// 3. QUEUE SYSTEM: FIFO + PRIORITY + ESTIMATED WAIT TIMES
+// 3. REALTIME QUEUE SYSTEM: UNIFIED FIFO + ESTIMATED WAIT TIMES
 // ─────────────────────────────────────────────────────────────
-
-// Helper to calculate dynamic wait time range
-function calculateWaitRange(patientsAhead, avgConsultTime = 15, doctorStatus = 'Active') {
-  if (patientsAhead <= 0) return 'Immediate / Up Next';
-  const minMinutes = patientsAhead * avgConsultTime;
-  const maxMinutes = minMinutes + 10;
-  return `Estimated wait: ${minMinutes}–${maxMinutes} minutes`;
-}
 
 exports.getQueue = async (req, res) => {
   try {
     const clinicId = resolveClinicId(req);
-    const { doctorId } = req.query;
+    const { doctorId, date } = req.query;
+    const today = date || new Date().toISOString().split('T')[0];
 
-    const where = {
-      clinicId,
-      status: { [Op.in]: ['waiting', 'serving'] }
-    };
+    const where = { clinicId, date: today };
     if (doctorId && doctorId !== 'All') where.doctorId = doctorId;
 
-    // Strict Queue Ordering Rule:
-    // 1. Priority DESC (staff emergency override first)
-    // 2. sequenceNumber ASC (strict FIFO by server creation order)
-    const queueList = await Queue.findAll({
+    const allEntries = await Queue.findAll({
       where,
-      order: [
-        ['priority', 'DESC'],
-        ['sequenceNumber', 'ASC']
-      ]
+      order: [['sequenceNumber', 'ASC']]
     });
 
-    // Determine currently serving and next up
-    const serving = queueList.find(q => q.status === 'serving') || null;
-    const waitingList = queueList.filter(q => q.status === 'waiting' && q.checkInStatus === 'checked-in');
+    const serving = allEntries.find(q => 
+      ['IN_CONSULTATION', 'CALLED', 'serving'].includes(q.status)
+    ) || null;
+
+    const waitingList = allEntries.filter(q => 
+      ['WAITING', 'CHECKED_IN', 'waiting'].includes(q.status)
+    );
+
     const nextPatient = waitingList.length > 0 ? waitingList[0] : null;
 
-    // Enhance queue entries with ahead count and dynamic wait time range
-    let checkedInCounter = 0;
-    const enriched = queueList.map(item => {
-      const isServing = item.status === 'serving';
-      const isCheckedIn = item.checkInStatus === 'checked-in';
-      
-      let ahead = 0;
-      if (!isServing && isCheckedIn) {
-        ahead = checkedInCounter;
-        checkedInCounter++;
+    const setting = await ClinicSetting.findOne({ where: { clinicId } }) || { avgConsultationMinutes: 10 };
+    const avgDuration = setting.avgConsultationMinutes || 10;
+
+    const enriched = allEntries.map(item => {
+      const isServing = ['IN_CONSULTATION', 'CALLED', 'serving'].includes(item.status);
+      const isCompleted = item.status === 'COMPLETED';
+      const isCancelled = item.status === 'CANCELLED';
+
+      const ahead = allEntries.filter(q => 
+        q.sequenceNumber < item.sequenceNumber && 
+        ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'].includes(q.status)
+      ).length;
+
+      let estMinutes = ahead * avgDuration;
+      let waitText = '';
+      if (isServing) {
+        waitText = 'In Consultation';
+        estMinutes = 0;
+      } else if (isCompleted) {
+        waitText = 'Completed';
+        estMinutes = 0;
+      } else if (isCancelled) {
+        waitText = 'Cancelled';
+        estMinutes = 0;
+      } else if (ahead === 0) {
+        waitText = 'Immediate / Up Next';
+      } else {
+        waitText = `~${estMinutes} mins`;
       }
+
+      const timeInfo = resolveAppointmentTimeStatus(today, item.appointmentSlot);
 
       return {
         ...item.toJSON(),
+        queueNumber: item.queueNumber || String(item.sequenceNumber),
         patientsAhead: ahead,
-        estimatedWait: isServing ? 'Currently in Consultation' : calculateWaitRange(ahead, 15)
+        estimatedWaitMinutes: estMinutes,
+        estimatedWait: waitText,
+        timeStatus: timeInfo.statusText,
+        timeWindowBadge: timeInfo.badge,
+        isQueueActive: timeInfo.isQueueActive
       };
     });
 
     res.json({
-      currentlyServing: serving ? { ...serving.toJSON(), estimatedWait: 'In Consultation' } : null,
-      nextPatient: nextPatient ? nextPatient.toJSON() : null,
+      currentlyServing: serving ? {
+        ...serving.toJSON(),
+        queueNumber: serving.queueNumber || String(serving.sequenceNumber),
+        estimatedWait: 'In Consultation'
+      } : null,
+      nextPatient: nextPatient ? {
+        ...nextPatient.toJSON(),
+        queueNumber: nextPatient.queueNumber || String(nextPatient.sequenceNumber)
+      } : null,
+      upcoming: enriched.filter(q => ['WAITING', 'CHECKED_IN', 'BOOKED', 'waiting'].includes(q.status)),
       totalWaiting: waitingList.length,
       queue: enriched
     });
@@ -478,165 +673,199 @@ exports.getQueue = async (req, res) => {
   }
 };
 
-// Physical / Walk-in patient joins queue via QR scan or reception
+// Physical QR join & walk-in
 exports.joinWalkInQueue = async (req, res) => {
+  return exports.joinQrQueue(req, res);
+};
+
+exports.joinQrQueue = async (req, res) => {
   try {
     const clinicId = resolveClinicId(req);
-    const { doctorId, patientName, patientMobile, patientEmail, notes } = req.body;
+    const { doctorId, patientName, patientEmail, queueQrToken } = req.body;
+    const patientMobile = req.body.patientMobile || req.body.patientPhone || req.body.phone;
 
-    if (!doctorId || !patientName) {
-      return res.status(400).json({ error: 'Doctor selection and patient name are required.' });
+    if (!doctorId || !patientName || !patientMobile) {
+      return res.status(400).json({ error: 'Doctor, patient name, and mobile number are required.' });
     }
 
-    // Check duplicate active queue for same phone & doctor today
-    if (patientMobile) {
-      const active = await Queue.findOne({
-        where: {
-          clinicId,
-          doctorId,
-          patientMobile,
-          status: { [Op.in]: ['waiting', 'serving'] }
-        }
+    const today = new Date().toISOString().split('T')[0];
+
+    // Check clinic settings
+    let setting = await ClinicSetting.findOne({ where: { clinicId } });
+    if (!setting) {
+      setting = await ClinicSetting.create({
+        clinicId,
+        clinicName: 'CarePlus Clinic',
+        enablePhysicalQrQueue: true,
+        queueOpeningTime: '08:30',
+        queueClosingTime: '18:00',
+        avgConsultationMinutes: 10
       });
-      if (active) {
-        return res.status(400).json({
-          error: `Patient is already registered in this queue as ${active.queueNumber}. Please wait for your turn.`,
-          queueNumber: active.queueNumber
-        });
+    }
+
+    if (setting.enablePhysicalQrQueue === false) {
+      return res.status(403).json({ error: 'Physical QR queue joining is currently disabled by the clinic.' });
+    }
+
+    // Verify queue opening / closing hours
+    const now = new Date();
+    const currentMins = now.getHours() * 60 + now.getMinutes();
+    const openMins = parse12hToMinutes(setting.queueOpeningTime || '08:30') || (8 * 60 + 30);
+    const closeMins = parse12hToMinutes(setting.queueClosingTime || '18:00') || (18 * 60);
+
+    if (currentMins < openMins) {
+      return res.status(400).json({
+        error: `Queue is currently closed. Today's physical queue opens at ${setting.queueOpeningTime || '08:30 AM'}.`
+      });
+    }
+
+    if (currentMins > closeMins) {
+      return res.status(400).json({
+        error: `Today's queue is now closed. Queue closed at ${setting.queueClosingTime || '06:00 PM'}.`
+      });
+    }
+
+    // Prevent duplicate active queue registration for same phone & doctor today
+    const active = await Queue.findOne({
+      where: {
+        clinicId,
+        doctorId,
+        patientMobile,
+        date: today,
+        status: { [Op.in]: ['BOOKED', 'CHECKED_IN', 'WAITING', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'] }
       }
+    });
+
+    if (active) {
+      return res.status(409).json({
+        error: `You are already registered in today's queue as #${active.queueNumber}. Your current status is ${active.status}.`,
+        queueNumber: active.queueNumber,
+        queueEntry: active
+      });
     }
 
     // Server-side monotonic sequence number
-    const maxSeq = await Queue.max('sequenceNumber', { where: { clinicId, doctorId } }) || 0;
-    const nextSeq = maxSeq + 1;
-    const queueNumber = `Q${nextSeq}`;
+    const maxEntry = await Queue.findOne({
+      where: { clinicId, doctorId, date: today },
+      order: [['sequenceNumber', 'DESC']]
+    });
+    const nextSeq = maxEntry ? maxEntry.sequenceNumber + 1 : 1;
+    const queueNumber = String(nextSeq);
 
-    // Get doctor name
+    // Doctor info
     const doctor = await User.findOne({ where: { doctorId } }) || { name: 'Dr. Physician' };
 
     const q = await Queue.create({
       clinicId,
       doctorId,
       doctorName: doctor.name,
+      patientId: req.user ? req.user.id.toString() : null,
       patientName,
-      patientMobile: patientMobile || 'Walk-in',
+      patientMobile,
       patientEmail: patientEmail || '',
+      appointmentId: null,
       queueNumber,
       sequenceNumber: nextSeq,
+      date: today,
+      appointmentSlot: 'Physical Walk-in (QR)',
+      source: 'PHYSICAL_QR',
       type: 'physical',
-      status: 'waiting',
+      status: 'WAITING',
       checkInStatus: 'checked-in',
       checkInTime: new Date(),
       priority: 0,
-      notes: notes || 'Physical Walk-in via Clinic Reception'
+      estimatedWaitMinutes: 0,
+      notes: 'Joined via Physical Clinic QR Scan'
     });
 
-    // Calculate position
+    const avgDuration = setting.avgConsultationMinutes || 10;
     const waitingAhead = await Queue.count({
       where: {
         clinicId,
         doctorId,
-        status: 'waiting',
-        checkInStatus: 'checked-in',
+        date: today,
+        status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'] },
         sequenceNumber: { [Op.lt]: nextSeq }
       }
     });
 
+    // Broadcast queue update to all listeners
+    await broadcastQueueState(req, clinicId, doctorId, today);
+
     res.json({
-      message: `Queue ticket created! You are ${queueNumber}`,
+      success: true,
+      message: `You have joined the queue! Your Ticket Number is #${queueNumber}.`,
       queueNumber,
       sequenceNumber: nextSeq,
       patientsAhead: waitingAhead,
-      estimatedWait: calculateWaitRange(waitingAhead, 15),
+      estimatedWait: waitingAhead === 0 ? 'Immediate / Up Next' : `~${waitingAhead * avgDuration} mins`,
       queueEntry: q
     });
   } catch (err) {
-    console.error('joinWalkInQueue error:', err);
+    console.error('joinQrQueue error:', err);
     res.status(500).json({ error: err.message });
   }
 };
 
-// Online appointment patient reaches clinic & checks in
+// Online appointment patient reaches clinic & checks in (Preserves stable queue position!)
 exports.checkInOnlinePatient = async (req, res) => {
   try {
     const clinicId = resolveClinicId(req);
     const { appointmentId, mobile } = req.body;
+    const today = new Date().toISOString().split('T')[0];
 
-    let appt = null;
+    let q = null;
     if (appointmentId) {
-      appt = await Appointment.findOne({ where: { id: appointmentId, clinicId } });
+      q = await Queue.findOne({ where: { appointmentId: String(appointmentId), clinicId } });
     } else if (mobile) {
-      const today = new Date().toISOString().split('T')[0];
-      appt = await Appointment.findOne({
+      q = await Queue.findOne({
         where: {
           clinicId,
-          patientPhone: mobile,
+          patientMobile: mobile,
           date: today,
-          status: 'scheduled'
+          status: { [Op.in]: ['BOOKED', 'scheduled', 'waiting', 'WAITING'] }
         }
       });
     }
 
-    if (!appt) {
-      return res.status(404).json({ error: 'Scheduled appointment not found for check-in today.' });
+    if (!q) {
+      return res.status(404).json({ error: 'Active appointment not found for check-in today.' });
     }
 
-    // Check grace period logic
-    const clinicSetting = await ClinicSetting.findOne({ where: { clinicId } }) || { gracePeriodMinutes: 15 };
-    const graceMinutes = clinicSetting.gracePeriodMinutes || 15;
+    // Stable numbering: Keep sequenceNumber and queueNumber exactly as assigned!
+    await q.update({
+      status: 'WAITING',
+      checkInStatus: 'checked-in',
+      checkInTime: new Date()
+    });
 
-    // Server-side monotonic sequence number
-    const maxSeq = await Queue.max('sequenceNumber', { where: { clinicId, doctorId: appt.doctorId } }) || 0;
-    const nextSeq = maxSeq + 1;
-    const queueNumber = `Q${nextSeq}`;
-
-    // Create or update queue record
-    let q = await Queue.findOne({ where: { appointmentId: appt.id.toString() } });
-    if (q) {
-      await q.update({
-        checkInStatus: 'checked-in',
-        checkInTime: new Date(),
-        status: 'waiting',
-        queueNumber,
-        sequenceNumber: nextSeq
-      });
-    } else {
-      q = await Queue.create({
-        clinicId,
-        doctorId: appt.doctorId,
-        doctorName: appt.doctorName,
-        patientId: appt.patientId,
-        patientName: appt.patientName,
-        patientMobile: appt.patientPhone,
-        patientEmail: appt.patientEmail,
-        appointmentId: appt.id.toString(),
-        queueNumber,
-        sequenceNumber: nextSeq,
-        type: 'online',
-        status: 'waiting',
-        checkInStatus: 'checked-in',
-        checkInTime: new Date(),
-        priority: 0
-      });
+    if (q.appointmentId) {
+      const appt = await Appointment.findByPk(q.appointmentId);
+      if (appt) {
+        await appt.update({ status: 'checked-in', checkInTime: new Date() });
+      }
     }
 
-    await appt.update({ status: 'checked-in', queueNumber, checkInTime: new Date() });
+    const setting = await ClinicSetting.findOne({ where: { clinicId } }) || { avgConsultationMinutes: 10 };
+    const avgDuration = setting.avgConsultationMinutes || 10;
 
     const waitingAhead = await Queue.count({
       where: {
         clinicId,
-        doctorId: appt.doctorId,
-        status: 'waiting',
-        checkInStatus: 'checked-in',
-        sequenceNumber: { [Op.lt]: nextSeq }
+        doctorId: q.doctorId,
+        date: today,
+        status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'] },
+        sequenceNumber: { [Op.lt]: q.sequenceNumber }
       }
     });
 
+    await broadcastQueueState(req, clinicId, q.doctorId, today);
+
     res.json({
-      message: `Check-in confirmed! You are now active in the clinic queue as ${queueNumber}.`,
-      queueNumber,
+      message: `Check-in confirmed! You are ready in the queue as #${q.queueNumber}.`,
+      queueNumber: q.queueNumber,
       patientsAhead: waitingAhead,
-      estimatedWait: calculateWaitRange(waitingAhead, 15),
+      estimatedWait: waitingAhead === 0 ? 'Immediate / Up Next' : `~${waitingAhead * avgDuration} mins`,
       queueEntry: q
     });
   } catch (err) {
@@ -645,92 +874,297 @@ exports.checkInOnlinePatient = async (req, res) => {
   }
 };
 
-// Call Next Patient in queue
-exports.callNextPatient = async (req, res) => {
+// Queue Action Dispatcher (Call Next, Start Consultation, Complete, Skip, No Show, Recall, Cancel)
+exports.executeQueueAction = async (req, res) => {
   try {
     const clinicId = resolveClinicId(req);
-    const { doctorId } = req.body;
+    const { action, queueId, doctorId } = req.body;
+    const today = new Date().toISOString().split('T')[0];
 
-    if (!doctorId) {
-      return res.status(400).json({ error: 'doctorId is required to call next patient.' });
-    }
+    if (action === 'CALL_NEXT') {
+      if (!doctorId) {
+        return res.status(400).json({ error: 'doctorId is required to call next patient.' });
+      }
 
-    // Complete previous serving patient if any
-    const currentServing = await Queue.findOne({
-      where: { clinicId, doctorId, status: 'serving' }
-    });
-    if (currentServing) {
-      await currentServing.update({
-        status: 'completed',
-        consultationEndTime: new Date()
+      // 1. Complete previous in-consultation patient if any
+      const currentServing = await Queue.findOne({
+        where: {
+          clinicId,
+          doctorId,
+          date: today,
+          status: { [Op.in]: ['IN_CONSULTATION', 'CALLED', 'serving'] }
+        }
+      });
+      if (currentServing) {
+        await currentServing.update({
+          status: 'COMPLETED',
+          consultationEndTime: new Date()
+        });
+      }
+
+      // 2. Find next waiting patient in strict FIFO sequence order
+      const next = await Queue.findOne({
+        where: {
+          clinicId,
+          doctorId,
+          date: today,
+          status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'waiting'] }
+        },
+        order: [['sequenceNumber', 'ASC']]
+      });
+
+      if (!next) {
+        await broadcastQueueState(req, clinicId, doctorId, today);
+        return res.json({ message: 'No more waiting patients for this doctor today.', serving: null });
+      }
+
+      await next.update({
+        status: 'IN_CONSULTATION',
+        consultationStartTime: new Date()
+      });
+
+      // Send turn notification via Socket.IO
+      const io = req.app && req.app.get('io');
+      if (io) {
+        io.emit('patient-turn-called', {
+          queueNumber: next.queueNumber,
+          patientName: next.patientName,
+          doctorId: next.doctorId,
+          doctorName: next.doctorName,
+          message: `Your turn is now (#${next.queueNumber}). Please proceed to the consultation room.`
+        });
+      }
+
+      await broadcastQueueState(req, clinicId, doctorId, today);
+
+      return res.json({
+        message: `Now serving #${next.queueNumber} — ${next.patientName}`,
+        serving: next
       });
     }
 
-    // Find next checked-in waiting patient (Highest priority, then lowest sequence #)
-    const next = await Queue.findOne({
+    if (!queueId) {
+      return res.status(400).json({ error: 'queueId is required for this action.' });
+    }
+
+    const q = await Queue.findByPk(queueId);
+    if (!q) return res.status(404).json({ error: 'Queue record not found.' });
+
+    const targetDocId = doctorId || q.doctorId;
+    const targetDate = q.date || today;
+
+    switch (action) {
+      case 'START_CONSULTATION':
+        await q.update({ status: 'IN_CONSULTATION', consultationStartTime: new Date() });
+        break;
+      case 'COMPLETE':
+        await q.update({ status: 'COMPLETED', consultationEndTime: new Date() });
+        break;
+      case 'SKIP':
+        await q.update({ status: 'SKIPPED' });
+        break;
+      case 'NO_SHOW':
+        await q.update({ status: 'NO_SHOW' });
+        break;
+      case 'RECALL':
+        await q.update({ status: 'WAITING' });
+        break;
+      case 'CANCEL':
+        await q.update({ status: 'CANCELLED' });
+        if (q.appointmentId) {
+          const appt = await Appointment.findByPk(q.appointmentId);
+          if (appt) await appt.update({ status: 'cancelled' });
+        }
+        break;
+      case 'CHECK_IN':
+        await q.update({ status: 'WAITING', checkInStatus: 'checked-in', checkInTime: new Date() });
+        if (q.appointmentId) {
+          const appt = await Appointment.findByPk(q.appointmentId);
+          if (appt) await appt.update({ status: 'checked-in', checkInTime: new Date() });
+        }
+        break;
+      default:
+        return res.status(400).json({ error: `Unknown action: ${action}` });
+    }
+
+    await broadcastQueueState(req, clinicId, targetDocId, targetDate);
+
+    res.json({ message: `Queue action ${action} applied successfully`, queueEntry: q });
+  } catch (err) {
+    console.error('executeQueueAction error:', err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Backwards compatibility wrappers
+exports.callNextPatient = async (req, res) => {
+  req.body.action = 'CALL_NEXT';
+  return exports.executeQueueAction(req, res);
+};
+
+exports.updateQueueStatus = async (req, res) => {
+  const { status } = req.body;
+  const actionMap = {
+    completed: 'COMPLETE',
+    missed: 'SKIP',
+    cancelled: 'CANCEL',
+    serving: 'START_CONSULTATION'
+  };
+  req.body.action = actionMap[status] || status.toUpperCase();
+  return exports.executeQueueAction(req, res);
+};
+
+// Patient live ticket polling endpoint
+exports.getPatientQueueStatus = async (req, res) => {
+  try {
+    const { patientIdOrPhone } = req.params;
+    const clinicId = resolveClinicId(req);
+    const today = new Date().toISOString().split('T')[0];
+
+    const cleanDigits = String(patientIdOrPhone).replace(/[^\d]/g, '').slice(-10);
+
+    const whereConditions = [
+      { patientId: patientIdOrPhone },
+      { patientMobile: patientIdOrPhone },
+      { patientEmail: patientIdOrPhone }
+    ];
+    if (cleanDigits.length >= 7) {
+      whereConditions.push({ patientMobile: { [Op.like]: `%${cleanDigits}%` } });
+    }
+
+    const entry = await Queue.findOne({
+      where: {
+        clinicId,
+        date: today,
+        status: { [Op.in]: ['BOOKED', 'CHECKED_IN', 'WAITING', 'CALLED', 'IN_CONSULTATION', 'COMPLETED', 'waiting', 'serving'] },
+        [Op.or]: whereConditions
+      },
+      order: [['createdAt', 'DESC']]
+    });
+
+    if (!entry) {
+      return res.json({ inQueue: false, hasActiveTicket: false, entry: null, ticket: null });
+    }
+
+    const doctorId = entry.doctorId;
+
+    const serving = await Queue.findOne({
       where: {
         clinicId,
         doctorId,
-        status: 'waiting',
-        checkInStatus: 'checked-in'
-      },
-      order: [
-        ['priority', 'DESC'],
-        ['sequenceNumber', 'ASC']
-      ]
+        date: today,
+        status: { [Op.in]: ['IN_CONSULTATION', 'CALLED', 'serving'] }
+      }
     });
 
-    if (!next) {
-      return res.json({ message: 'No more waiting checked-in patients for this doctor.', serving: null });
-    }
-
-    await next.update({
-      status: 'serving',
-      consultationStartTime: new Date()
+    const ahead = await Queue.count({
+      where: {
+        clinicId,
+        doctorId,
+        date: today,
+        status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'] },
+        sequenceNumber: { [Op.lt]: entry.sequenceNumber }
+      }
     });
+
+    const setting = await ClinicSetting.findOne({ where: { clinicId } }) || { avgConsultationMinutes: 10 };
+    const avgDuration = setting.avgConsultationMinutes || 10;
+    const timeInfo = resolveAppointmentTimeStatus(today, entry.appointmentSlot);
+
+    const nowServingStr = serving ? (serving.queueNumber || String(serving.sequenceNumber)) : '—';
+    const waitStr = ahead === 0 ? 'Immediate / Up Next' : `~${ahead * avgDuration} mins`;
+
+    const ticketObj = {
+      id: entry.id,
+      ticketNumber: entry.queueNumber ? (entry.queueNumber.startsWith('Q') ? entry.queueNumber : `Q-${entry.queueNumber}`) : `Q-${entry.sequenceNumber}`,
+      sequenceNumber: entry.sequenceNumber,
+      doctorName: entry.doctorName,
+      doctorId: entry.doctorId,
+      clinicName: entry.clinicName,
+      clinicId: entry.clinicId,
+      patientName: entry.patientName,
+      patientPhone: entry.patientMobile,
+      appointmentSlot: entry.appointmentSlot,
+      date: entry.date,
+      status: entry.status,
+      patientsAhead: ahead,
+      estimatedWait: waitStr,
+      nowServing: nowServingStr,
+      timeStatus: timeInfo.statusText,
+      source: entry.source
+    };
 
     res.json({
-      message: `Now serving ${next.queueNumber} - ${next.patientName}`,
-      serving: next
+      inQueue: true,
+      hasActiveTicket: true,
+      entry: {
+        ...entry.toJSON(),
+        queueNumber: entry.queueNumber || String(entry.sequenceNumber),
+        timeStatus: timeInfo.statusText,
+        timeWindowBadge: timeInfo.badge,
+        isQueueActive: timeInfo.isQueueActive
+      },
+      ticket: ticketObj,
+      currentlyServing: serving ? {
+        queueNumber: serving.queueNumber || String(serving.sequenceNumber),
+        patientName: serving.patientName,
+        status: serving.status
+      } : null,
+      patientsAhead: ahead,
+      estimatedWaitMinutes: ahead * avgDuration,
+      estimatedWaitText: waitStr
     });
   } catch (err) {
-    console.error('callNextPatient error:', err);
+    console.error('getPatientQueueStatus error:', err);
     res.status(500).json({ error: err.message });
   }
 };
 
-// Update Queue Status (e.g. Completed, Missed, Cancelled)
-exports.updateQueueStatus = async (req, res) => {
+// Dedicated Doctor "Join Today's Queue" QR generator
+exports.getDoctorQueueQr = async (req, res) => {
   try {
-    const { queueId, status, notes } = req.body;
-    const q = await Queue.findByPk(queueId);
-    if (!q) return res.status(404).json({ error: 'Queue entry not found' });
+    const clinicId = resolveClinicId(req);
+    const { doctorId } = req.params;
 
-    const updates = { status };
-    if (status === 'completed') updates.consultationEndTime = new Date();
-    if (status === 'missed') updates.checkInStatus = 'missed';
-    if (notes) updates.notes = notes;
+    const doctor = await User.findOne({ where: { doctorId } }) || { name: 'Dr. Rahul Sharma', specialty: 'General Physician' };
+    const clinicSetting = await ClinicSetting.findOne({ where: { clinicId } }) || { clinicName: 'CarePlus Clinic' };
 
-    await q.update(updates);
-    res.json({ message: `Queue entry updated to ${status}`, queueEntry: q });
+    const token = crypto.createHash('md5').update(`${clinicId}-${doctorId}-${new Date().toISOString().split('T')[0]}`).digest('hex').substring(0, 10);
+
+    const clientOrigin = req.headers.origin || 'http://localhost:5173';
+    const queueUrl = `${clientOrigin}/patient.html?action=qr-join&clinicId=${encodeURIComponent(clinicId)}&doctorId=${encodeURIComponent(doctorId)}&token=${token}`;
+    
+    const qrDataUrl = await QRCode.toDataURL(queueUrl, { width: 320, margin: 2 });
+
+    res.json({
+      doctorId,
+      doctorName: doctor.name,
+      doctorSpecialty: doctor.specialty || 'General OPD',
+      clinicId,
+      clinicName: clinicSetting.clinicName || 'CarePlus Clinic',
+      queueQrToken: token,
+      queueUrl,
+      qrDataUrl,
+      active: clinicSetting.enablePhysicalQrQueue !== false
+    });
   } catch (err) {
+    console.error('getDoctorQueueQr error:', err);
     res.status(500).json({ error: err.message });
   }
 };
 
-// Staff authorized medical priority override
-exports.staffPriorityOverride = async (req, res) => {
+// Toggle physical QR queue availability
+exports.toggleQueueQr = async (req, res) => {
   try {
-    const { queueId, reason } = req.body;
-    const q = await Queue.findByPk(queueId);
-    if (!q) return res.status(404).json({ error: 'Queue entry not found' });
+    const clinicId = resolveClinicId(req);
+    const { active } = req.body;
 
-    await q.update({
-      priority: 1,
-      priorityReason: reason || 'Authorized medical emergency priority by clinic staff'
-    });
+    let setting = await ClinicSetting.findOne({ where: { clinicId } });
+    if (setting) {
+      await setting.update({ enablePhysicalQrQueue: Boolean(active) });
+    }
 
-    res.json({ message: `Medical priority assigned to ${q.queueNumber}`, queueEntry: q });
+    res.json({ message: `Physical QR queue is now ${active ? 'enabled' : 'disabled'}`, active: Boolean(active) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
