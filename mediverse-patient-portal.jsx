@@ -693,25 +693,11 @@ function DashboardPage({
       const q = localStorage.getItem("mediverse_live_queue");
       if (q) {
         const parsed = JSON.parse(q);
-        if (parsed.status !== "CANCELLED" && parsed.status !== "Cancelled") return parsed;
-      }
-      const clinicAppt = upcomingAppointments.find(a => (a.isClinic || a.queueNumber) && a.status !== "Cancelled" && a.status !== "CANCELLED");
-      if (clinicAppt) {
-        return {
-          id: clinicAppt.id,
-          queueId: clinicAppt.id,
-          queueNumber: clinicAppt.queueNumber || "Q-1",
-          doctorName: clinicAppt.doctor,
-          clinicName: clinicAppt.facility,
-          date: clinicAppt.date,
-          time: clinicAppt.time,
-          patientsAhead: 1,
-          estimatedWait: "~15 mins"
-        };
+        if (parsed.status !== "CANCELLED" && parsed.status !== "Cancelled" && parsed.status !== "COMPLETED") return parsed;
       }
     } catch(e) {}
     return null;
-  }, [propLiveQueueTicket, upcomingAppointments]);
+  }, [propLiveQueueTicket]);
 
   return (
     <div className="space-y-8 animate-fade-up">
@@ -744,12 +730,6 @@ function DashboardPage({
               <CalendarDays size={16} /> Book / Order Care
             </button>
             <button
-              onClick={() => onOpenQrJoin ? onOpenQrJoin() : null}
-              className="px-4 py-3 rounded-2xl bg-white/20 hover:bg-white/30 border border-white/30 text-white text-xs sm:text-sm font-bold active:scale-95 transition-all flex items-center gap-2 cursor-pointer backdrop-blur-sm"
-            >
-              <QrCode size={15} className="text-amber-200" /> Join Queue (QR)
-            </button>
-            <button
               onClick={() => go("meds_ai")}
               className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-bold active:scale-95 transition-all flex items-center gap-2 cursor-pointer backdrop-blur-sm"
             >
@@ -759,20 +739,21 @@ function DashboardPage({
         </div>
       </div>
 
-      {/* Live OPD Queue Card (Spec-exact format) */}
+      {/* Live Active Queue Card */}
       {liveQueueTicket && (
         <div className="p-6 rounded-3xl bg-gradient-to-br from-amber-500/10 via-orange-500/10 to-amber-500/5 border-2 border-amber-300 shadow-md animate-fade-up space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-amber-200/70">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping"></span>
-              <span className="text-xs font-black text-amber-950 uppercase tracking-wider">Live OPD Queue</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200/60 text-amber-900 border border-amber-300">
-                Unified Queue Engine
+              <span className="text-xs font-bold text-slate-700">
+                Doctor: <strong className="text-slate-950 font-black">{liveQueueTicket.doctorName || "OPD Specialist"}</strong>
               </span>
             </div>
-            <div className="text-xs font-bold text-slate-700">
-              Doctor: <span className="text-slate-950 font-black">{liveQueueTicket.doctorName || "OPD Specialist"}</span>
-            </div>
+            {liveQueueTicket.timeStatus && (
+              <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-md">
+                {liveQueueTicket.timeStatus}
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
@@ -3751,7 +3732,7 @@ function AppointmentsPage({
                   {isClinicFacility(selectedFacility) && (
                     <div className="flex justify-between items-center py-2.5 bg-amber-50/70 -mx-6 px-6 border-y border-amber-200/60">
                       <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                        <Clock size={13} className="text-amber-600" /> Clinic Live OPD Queue
+                        <Clock size={13} className="text-amber-600" /> Clinic Queue Token
                       </span>
                       <span className="text-xs font-extrabold text-amber-800 bg-amber-200/50 px-2 py-0.5 rounded-lg border border-amber-300/60">
                         Auto-assigned upon payment
@@ -3998,7 +3979,7 @@ function AppointmentsPage({
                   {isClinicFacility(selectedFacility) && (
                     <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-center justify-between">
                       <div>
-                        <span className="text-[10px] uppercase font-black text-amber-900 tracking-wider">Live OPD Queue Token</span>
+                        <span className="text-[10px] uppercase font-black text-amber-900 tracking-wider">Clinic Queue Spot</span>
                         <p className="text-xs font-semibold text-slate-600 mt-0.5">
                           {selectedClinicQueue?.patientsAhead !== undefined ? selectedClinicQueue.patientsAhead : 1} patient(s) ahead · {selectedClinicQueue?.estimatedWait || "15 mins wait"}
                         </p>
@@ -5116,14 +5097,39 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
   const [doctorName, setDoctorName] = useState("");
 
   const fetchLiveList = async () => {
-    if (!queueTicket) return;
     setLoading(true);
     try {
-      const docId = queueTicket.doctorId || "DOC-201";
-      const res = await fetch(`http://localhost:5000/api/clinic/queue?doctorId=${docId}`);
+      const docId = queueTicket?.doctorId;
+      const clinicId = queueTicket?.clinicId || "CLINIC-1";
+      let url = "http://localhost:5000/api/clinic/queue";
+      if (docId) {
+        url += `?doctorId=${encodeURIComponent(docId)}&clinicId=${encodeURIComponent(clinicId)}`;
+      } else {
+        url += `?clinicId=${encodeURIComponent(clinicId)}`;
+      }
+      const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
-        setQueueList(data.queue || []);
+        let list = Array.isArray(data.queue) ? data.queue : [];
+        if (queueTicket) {
+          const hasUser = list.some(e => 
+            (queueTicket.id && String(e.id) === String(queueTicket.id)) || 
+            (queueTicket.queueNumber && String(e.queueNumber) === String(queueTicket.queueNumber)) || 
+            (queueTicket.sequenceNumber && String(e.sequenceNumber) === String(queueTicket.sequenceNumber))
+          );
+          if (!hasUser) {
+            list.unshift({
+              id: queueTicket.id || 'my-ticket',
+              sequenceNumber: queueTicket.sequenceNumber || 1,
+              queueNumber: queueTicket.queueNumber || `Q-${queueTicket.sequenceNumber || 1}`,
+              patientName: queueTicket.patientName || "You",
+              source: queueTicket.source || "ONLINE_APPOINTMENT",
+              status: queueTicket.status || "WAITING",
+              appointmentSlot: queueTicket.appointmentSlot || queueTicket.time || "OPD Appointment"
+            });
+          }
+        }
+        setQueueList(list);
         if (data.currentlyServing?.doctorName) {
           setDoctorName(data.currentlyServing.doctorName);
         } else if (data.queue?.[0]?.doctorName) {
@@ -5143,18 +5149,18 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
     }
   }, [isOpen, queueTicket]);
 
-  if (!isOpen || !queueTicket) return null;
+  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 space-y-4 max-h-[85vh] flex flex-col">
+    <div onClick={onClose} className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div onClick={e => e.stopPropagation()} className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 space-y-4 max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-              Live Real-Time Roster
+              Live Roster
             </span>
             <h3 className="text-base font-black text-slate-900 mt-1">
-              OPD Queue for {queueTicket.doctorName || doctorName || "Specialist"}
+              Queue for {queueTicket?.doctorName || doctorName || "Specialist Consultation"}
             </h3>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
@@ -5164,7 +5170,9 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
 
         <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
           {queueList.map((entry) => {
-            const isUser = String(entry.queueNumber) === String(queueTicket.queueNumber);
+            const isUser = (queueTicket?.queueNumber && String(entry.queueNumber) === String(queueTicket.queueNumber)) ||
+              (queueTicket?.sequenceNumber && String(entry.sequenceNumber) === String(queueTicket.sequenceNumber)) ||
+              (entry.patientPhone && queueTicket?.patientPhone && entry.patientPhone === queueTicket.patientPhone);
             const isServing = entry.status === "in_consultation" || entry.status === "serving" || entry.status === "IN_CONSULTATION";
             const isCalled = entry.status === "called" || entry.status === "CALLED";
             const isOnline = entry.source === "ONLINE_APPOINTMENT" || entry.type === "online";
@@ -5188,7 +5196,7 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
                       ? "bg-emerald-600 text-white"
                       : "bg-white text-slate-700 border border-slate-200"
                   }`}>
-                    {entry.queueNumber}
+                    {entry.queueNumber || entry.sequenceNumber || "—"}
                   </span>
 
                   <div>
@@ -5235,7 +5243,7 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
 
           {queueList.length === 0 && !loading && (
             <div className="py-8 text-center text-xs text-slate-400">
-              No other active patients in this doctor's queue.
+              No active patients currently in this doctor's queue.
             </div>
           )}
         </div>
@@ -5246,7 +5254,7 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
             disabled={loading}
             className="text-xs font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1.5 cursor-pointer"
           >
-            <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh Live Status
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh Status
           </button>
           <button
             onClick={onClose}
@@ -5525,6 +5533,9 @@ export default function App() {
           setLiveQueueTicket(updated);
           if (t.nowServing) setNowServingNumber(t.nowServing);
           localStorage.setItem("mediverse_live_queue", JSON.stringify(updated));
+        } else {
+          setLiveQueueTicket(null);
+          localStorage.removeItem("mediverse_live_queue");
         }
       }
     } catch (e) {
@@ -5534,6 +5545,7 @@ export default function App() {
 
   // Socket.IO Real-time Connection for Patient Portal
   useEffect(() => {
+    refreshQueueStatus();
     let socket;
     try {
       socket = io("http://localhost:5000", { transports: ["websocket", "polling"] });
