@@ -388,7 +388,7 @@ async function broadcastQueueState(req, clinicId, doctorId, date) {
 
       const ahead = allEntries.filter(q => 
         q.sequenceNumber < item.sequenceNumber && 
-        ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'].includes(q.status)
+        ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'BOOKED', 'waiting', 'serving'].includes(q.status)
       ).length;
 
       let estMinutes = ahead * avgDuration;
@@ -413,6 +413,7 @@ async function broadcastQueueState(req, clinicId, doctorId, date) {
 
       return {
         ...item.toJSON(),
+        patientPhone: item.patientMobile || '',
         queueNumber: item.queueNumber || String(item.sequenceNumber),
         patientsAhead: ahead,
         estimatedWaitMinutes: estMinutes,
@@ -447,7 +448,15 @@ async function broadcastQueueState(req, clinicId, doctorId, date) {
 
 exports.bookAppointment = async (req, res) => {
   try {
-    const { doctorId, date, startTime, endTime, patientName, patientPhone, patientEmail, notes } = req.body;
+    let { doctorId, date, startTime, endTime, slot, patientName, patientPhone, patientMobile, patientEmail, notes } = req.body;
+    patientPhone = patientPhone || patientMobile;
+    
+    if (slot && !startTime) {
+      const parts = slot.split(/[-–]/).map(s => s.trim());
+      startTime = parts[0] || '16:00';
+      endTime = parts[1] || '17:00';
+    }
+
     const clinicId = resolveClinicId(req);
     const patientId = req.user ? req.user.id.toString() : null;
 
@@ -457,8 +466,29 @@ exports.bookAppointment = async (req, res) => {
 
     const todayDate = date || new Date().toISOString().split('T')[0];
 
-    // Constraint: Check existing bookings for that slot
-    const existing = await Appointment.findOne({
+    // Fetch clinic settings
+    const setting = await ClinicSetting.findOne({ where: { clinicId } }) || { avgConsultationMinutes: 10, maxPatientsPerSlot: 10 };
+    const maxCapacity = setting.maxPatientsPerSlot || 10;
+    const avgDuration = setting.avgConsultationMinutes || 10;
+
+    // Check duplicate booking for same patient at this slot
+    if (patientPhone) {
+      const alreadyBooked = await Appointment.findOne({
+        where: {
+          doctorId,
+          date: todayDate,
+          startTime,
+          patientPhone,
+          status: { [Op.notIn]: ['cancelled', 'missed', 'CANCELLED'] }
+        }
+      });
+      if (alreadyBooked) {
+        return res.status(409).json({ error: 'You already have an appointment booked for this doctor at this time slot.' });
+      }
+    }
+
+    // Constraint: Check total bookings for that slot against maxPatientsPerSlot capacity
+    const bookedCount = await Appointment.count({
       where: {
         doctorId,
         date: todayDate,
@@ -467,16 +497,12 @@ exports.bookAppointment = async (req, res) => {
       }
     });
 
-    if (existing) {
-      return res.status(400).json({ error: 'This appointment slot is already reserved. Please select another slot.' });
+    if (bookedCount >= maxCapacity) {
+      return res.status(400).json({ error: `This appointment slot is fully booked (maximum ${maxCapacity} patients reached). Please select another slot.` });
     }
 
     // Fetch doctor info
     const doctor = await User.findOne({ where: { doctorId } }) || { name: 'Dr. Specialist' };
-
-    // Fetch clinic settings
-    const setting = await ClinicSetting.findOne({ where: { clinicId } }) || { avgConsultationMinutes: 10 };
-    const avgDuration = setting.avgConsultationMinutes || 10;
 
     // Atomic server-side monotonic sequence number for (clinicId, doctorId, date)
     const maxEntry = await Queue.findOne({
@@ -619,7 +645,7 @@ exports.getQueue = async (req, res) => {
 
       const ahead = allEntries.filter(q => 
         q.sequenceNumber < item.sequenceNumber && 
-        ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'].includes(q.status)
+        ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'BOOKED', 'waiting', 'serving'].includes(q.status)
       ).length;
 
       let estMinutes = ahead * avgDuration;
@@ -643,6 +669,7 @@ exports.getQueue = async (req, res) => {
 
       return {
         ...item.toJSON(),
+        patientPhone: item.patientMobile || '',
         queueNumber: item.queueNumber || String(item.sequenceNumber),
         patientsAhead: ahead,
         estimatedWaitMinutes: estMinutes,
@@ -784,7 +811,7 @@ exports.joinQrQueue = async (req, res) => {
         clinicId,
         doctorId,
         date: today,
-        status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'] },
+        status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'BOOKED', 'waiting', 'serving'] },
         sequenceNumber: { [Op.lt]: nextSeq }
       }
     });
@@ -908,7 +935,7 @@ exports.executeQueueAction = async (req, res) => {
           clinicId,
           doctorId,
           date: today,
-          status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'waiting'] }
+          status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'BOOKED', 'waiting'] }
         },
         order: [['sequenceNumber', 'ASC']]
       });
@@ -1062,7 +1089,7 @@ exports.getPatientQueueStatus = async (req, res) => {
         clinicId,
         doctorId,
         date: today,
-        status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'waiting', 'serving'] },
+        status: { [Op.in]: ['WAITING', 'CHECKED_IN', 'CALLED', 'IN_CONSULTATION', 'BOOKED', 'waiting', 'serving'] },
         sequenceNumber: { [Op.lt]: entry.sequenceNumber }
       }
     });
@@ -1088,8 +1115,10 @@ exports.getPatientQueueStatus = async (req, res) => {
       date: entry.date,
       status: entry.status,
       patientsAhead: ahead,
+      peopleAhead: ahead,
       estimatedWait: waitStr,
       nowServing: nowServingStr,
+      nowServingNumber: nowServingStr,
       timeStatus: timeInfo.statusText,
       source: entry.source
     };
