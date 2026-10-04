@@ -986,43 +986,7 @@ function DashboardPage({
             )}
           </div>
 
-          {/* Quick Care Platform Shortcuts Grid */}
-          <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <div 
-              onClick={() => onStartBooking()} 
-              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-400 hover:shadow-sm transition-all cursor-pointer text-center group"
-            >
-              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-105 transition-transform">
-                <CalendarDays size={18} />
-              </div>
-              <p className="text-xs font-extrabold text-slate-800">Book Visit</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Top Specialists</p>
-            </div>
 
-            <div 
-              onClick={() => onStartBooking("Medical Center")} 
-              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-400 hover:shadow-sm transition-all cursor-pointer text-center group"
-            >
-              <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-105 transition-transform">
-                <Truck size={18} />
-              </div>
-              <p className="text-xs font-extrabold text-slate-800">Order Meds</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Home Delivery</p>
-            </div>
-
-            <div 
-              onClick={() => go("meds_ai")} 
-              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-400 hover:shadow-sm transition-all cursor-pointer text-center group"
-            >
-              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-105 transition-transform">
-                <Sparkles size={18} />
-              </div>
-              <p className="text-xs font-extrabold text-slate-800">Drug AI Info</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">OpenFDA Database</p>
-            </div>
-
-
-          </div>
         </div>
 
         {/* Right Column (4 cols): Medicine Reminders & Quick Care */}
@@ -1081,27 +1045,7 @@ function DashboardPage({
             </button>
           </div>
 
-          {/* Insurance Card Teaser */}
-          <div 
-            onClick={() => go("insurance")}
-            className="p-5 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 text-white shadow-md shadow-amber-500/10 cursor-pointer relative overflow-hidden group"
-          >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-100">
-                MediVerse Digital Card
-              </span>
-              <CreditCard size={18} className="text-amber-100" />
-            </div>
-            <div className="mt-4">
-              <p className="text-sm font-extrabold truncate">{patient.name || "Insured Patient"}</p>
-              <p className="text-xs font-mono text-amber-100 mt-0.5">POL-8829-STAR-MED</p>
-              <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/15 text-[11px]">
-                <span className="text-amber-100">Sum Insured: ₹5,00,000</span>
-                <span className="font-bold underline text-white group-hover:text-amber-100">View Card →</span>
-              </div>
-            </div>
-          </div>
+
         </div>
 
       </div>
