@@ -2305,6 +2305,45 @@ function AppointmentsPage({
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   };
 
+  const get12hComponents = (timeStr) => {
+    const mins = parseTimeToMinutes(timeStr) ?? 540;
+    let h = Math.floor(mins / 60) % 24;
+    const m = mins % 60;
+    const period = h >= 12 ? "PM" : "AM";
+    if (h === 0) h = 12;
+    else if (h > 12) h -= 12;
+    return {
+      hour: String(h).padStart(2, "0"),
+      minute: String(m).padStart(2, "0"),
+      period
+    };
+  };
+
+  const make24hString = (hour, minute, period) => {
+    let h = parseInt(hour, 10) || 12;
+    const m = parseInt(minute, 10) || 0;
+    if (period === "PM" && h < 12) h += 12;
+    if (period === "AM" && h === 12) h = 0;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  };
+
+  const fromParts = useMemo(() => get12hComponents(customFromTime), [customFromTime]);
+  const toParts = useMemo(() => get12hComponents(customToTime), [customToTime]);
+
+  const handleUpdateFromTime = (newHour, newMinute, newPeriod) => {
+    const newFrom24 = make24hString(newHour, newMinute, newPeriod);
+    setCustomFromTime(newFrom24);
+    const m = parseTimeToMinutes(newFrom24);
+    if (m !== null) {
+      setCustomToTime(minutesToTimeInput(m + 60));
+    }
+  };
+
+  const handleUpdateToTime = (newHour, newMinute, newPeriod) => {
+    const newTo24 = make24hString(newHour, newMinute, newPeriod);
+    setCustomToTime(newTo24);
+  };
+
   const validateCustomSlot = (fromStr, toStr, doc) => {
     if (!fromStr || !toStr) {
       return { isValid: false, reason: "Please select both From and To consultation times." };
@@ -3292,39 +3331,148 @@ function AppointmentsPage({
 
                               {isClinic ? (
                                 <div className="p-4 bg-slate-50/80 border border-slate-200/90 rounded-2xl space-y-3.5">
-                                  {/* Custom From-To Inputs */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div>
-                                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        From (Start Time):
-                                      </label>
-                                      <input
-                                        type="time"
-                                        value={customFromTime}
-                                        onChange={(e) => {
-                                          const newFrom = e.target.value;
-                                          setCustomFromTime(newFrom);
-                                          const m = parseTimeToMinutes(newFrom);
-                                          if (m !== null) {
-                                            setCustomToTime(minutesToTimeInput(m + 60));
-                                          }
-                                        }}
-                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm font-semibold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all shadow-xs"
-                                      />
-                                      <p className="text-[10px] text-slate-400 mt-1 font-medium">Duty begins 09:00 AM</p>
+                                  {/* Normal 12-Hour Clock System: From - To with AM / PM */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                    {/* From Time Control */}
+                                    <div className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
+                                      <div className="flex items-center justify-between">
+                                        <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                                          <Clock size={13} className="text-amber-500" />
+                                          <span>From (Start Time):</span>
+                                        </label>
+                                        <span className="text-xs font-black text-amber-700 font-mono bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                                          {fromParts.hour}:{fromParts.minute} {fromParts.period}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex items-center gap-1.5">
+                                        {/* Hour Dropdown */}
+                                        <div className="flex-1">
+                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Hour</label>
+                                          <select
+                                            value={fromParts.hour}
+                                            onChange={(e) => handleUpdateFromTime(e.target.value, fromParts.minute, fromParts.period)}
+                                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-black text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                          >
+                                            {["01","02","03","04","05","06","07","08","09","10","11","12"].map((h) => (
+                                              <option key={h} value={h}>{h}</option>
+                                            ))}
+                                          </select>
+                                        </div>
+
+                                        <span className="font-black text-slate-300 text-lg self-end pb-1.5">:</span>
+
+                                        {/* Minute Dropdown */}
+                                        <div className="flex-1">
+                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Min</label>
+                                          <select
+                                            value={fromParts.minute}
+                                            onChange={(e) => handleUpdateFromTime(fromParts.hour, e.target.value, fromParts.period)}
+                                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-black text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                          >
+                                            {["00","05","10","15","20","25","30","35","40","45","50","55"].map((m) => (
+                                              <option key={m} value={m}>{m}</option>
+                                            ))}
+                                          </select>
+                                        </div>
+
+                                        {/* AM / PM Segment */}
+                                        <div className="self-end">
+                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">AM / PM</label>
+                                          <div className="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleUpdateFromTime(fromParts.hour, fromParts.minute, "AM")}
+                                              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                                fromParts.period === "AM" ? "bg-amber-500 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                                              }`}
+                                            >
+                                              AM
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleUpdateFromTime(fromParts.hour, fromParts.minute, "PM")}
+                                              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                                fromParts.period === "PM" ? "bg-amber-500 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                                              }`}
+                                            >
+                                              PM
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <p className="text-[10px] text-slate-400 font-medium">Duty begins 09:00 AM</p>
                                     </div>
 
-                                    <div>
-                                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        To (End Time):
-                                      </label>
-                                      <input
-                                        type="time"
-                                        value={customToTime}
-                                        onChange={(e) => setCustomToTime(e.target.value)}
-                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm font-semibold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all shadow-xs"
-                                      />
-                                      <p className="text-[10px] text-slate-400 mt-1 font-medium">Duty ends 05:00 PM</p>
+                                    {/* To Time Control */}
+                                    <div className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
+                                      <div className="flex items-center justify-between">
+                                        <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                                          <Clock size={13} className="text-emerald-500" />
+                                          <span>To (End Time):</span>
+                                        </label>
+                                        <span className="text-xs font-black text-emerald-700 font-mono bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                          {toParts.hour}:{toParts.minute} {toParts.period}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex items-center gap-1.5">
+                                        {/* Hour Dropdown */}
+                                        <div className="flex-1">
+                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Hour</label>
+                                          <select
+                                            value={toParts.hour}
+                                            onChange={(e) => handleUpdateToTime(e.target.value, toParts.minute, toParts.period)}
+                                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-black text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                          >
+                                            {["01","02","03","04","05","06","07","08","09","10","11","12"].map((h) => (
+                                              <option key={h} value={h}>{h}</option>
+                                            ))}
+                                          </select>
+                                        </div>
+
+                                        <span className="font-black text-slate-300 text-lg self-end pb-1.5">:</span>
+
+                                        {/* Minute Dropdown */}
+                                        <div className="flex-1">
+                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Min</label>
+                                          <select
+                                            value={toParts.minute}
+                                            onChange={(e) => handleUpdateToTime(toParts.hour, e.target.value, toParts.period)}
+                                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-black text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                          >
+                                            {["00","05","10","15","20","25","30","35","40","45","50","55"].map((m) => (
+                                              <option key={m} value={m}>{m}</option>
+                                            ))}
+                                          </select>
+                                        </div>
+
+                                        {/* AM / PM Segment */}
+                                        <div className="self-end">
+                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">AM / PM</label>
+                                          <div className="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleUpdateToTime(toParts.hour, toParts.minute, "AM")}
+                                              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                                toParts.period === "AM" ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                                              }`}
+                                            >
+                                              AM
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleUpdateToTime(toParts.hour, toParts.minute, "PM")}
+                                              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                                toParts.period === "PM" ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                                              }`}
+                                            >
+                                              PM
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <p className="text-[10px] text-slate-400 font-medium">Duty ends 05:00 PM · Auto 1-hour gap</p>
                                     </div>
                                   </div>
 
