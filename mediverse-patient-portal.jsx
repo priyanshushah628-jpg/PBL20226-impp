@@ -2289,6 +2289,123 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
     "04:00 PM - 05:00 PM"
   ];
 
+  // Custom 1-Hour Time Slot Management
+  const [customFromTime, setCustomFromTime] = useState("09:00");
+  const [customToTime, setCustomToTime] = useState("10:00");
+
+  const parseTimeToMinutes = (tStr) => {
+    if (!tStr) return null;
+    tStr = String(tStr).trim();
+    const match24 = tStr.match(/^(\d{1,2}):(\d{2})$/);
+    if (match24) {
+      return parseInt(match24[1], 10) * 60 + parseInt(match24[2], 10);
+    }
+    const match12 = tStr.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (match12) {
+      let h = parseInt(match12[1], 10);
+      const m = parseInt(match12[2], 10);
+      const mer = match12[3].toUpperCase();
+      if (mer === "PM" && h < 12) h += 12;
+      if (mer === "AM" && h === 12) h = 0;
+      return h * 60 + m;
+    }
+    return null;
+  };
+
+  const formatMinutesTo12h = (mins) => {
+    if (mins === null || mins === undefined || isNaN(mins)) return "";
+    let h = Math.floor(mins / 60) % 24;
+    const m = mins % 60;
+    const mer = h >= 12 ? "PM" : "AM";
+    if (h === 0) h = 12;
+    else if (h > 12) h -= 12;
+    const hh = String(h).padStart(2, "0");
+    const mm = String(m).padStart(2, "0");
+    return `${hh}:${mm} ${mer}`;
+  };
+
+  const minutesToTimeInput = (mins) => {
+    if (mins === null || mins === undefined || isNaN(mins)) return "09:00";
+    const h = Math.floor(mins / 60) % 24;
+    const m = mins % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  };
+
+  const validateCustomSlot = (fromStr, toStr, doc) => {
+    if (!fromStr || !toStr) {
+      return { isValid: false, reason: "Please select both From and To consultation times." };
+    }
+    const fromMins = parseTimeToMinutes(fromStr);
+    const toMins = parseTimeToMinutes(toStr);
+    if (fromMins === null || toMins === null) {
+      return { isValid: false, reason: "Invalid time format entered." };
+    }
+    if (toMins <= fromMins) {
+      return { isValid: false, reason: "End time (To) must be strictly after start time (From)." };
+    }
+    const duration = toMins - fromMins;
+    if (duration !== 60) {
+      return {
+        isValid: false,
+        duration,
+        reason: `Slot duration must be exactly 1 hour (currently ${duration} mins). e.g., 09:15 to 10:15.`
+      };
+    }
+
+    // Doctor duty window: 09:00 AM (540 mins) to 05:00 PM (1020 mins)
+    const dutyStartMins = 9 * 60;
+    const dutyEndMins = 17 * 60;
+    if (fromMins < dutyStartMins || toMins > dutyEndMins) {
+      return {
+        isValid: false,
+        reason: "Selected slot must be within doctor's duty hours (09:00 AM – 05:00 PM)."
+      };
+    }
+
+    // Doctor lunch break: 01:00 PM (780 mins) to 02:00 PM (840 mins)
+    const lunchStartMins = 13 * 60;
+    const lunchEndMins = 14 * 60;
+    if (fromMins < lunchEndMins && toMins > lunchStartMins) {
+      return {
+        isValid: false,
+        reason: "Doctor is unavailable during lunch break (01:00 PM – 02:00 PM). Please select a slot before 01:00 PM or after 02:00 PM."
+      };
+    }
+
+    const slotLabel = `${formatMinutesTo12h(fromMins)} - ${formatMinutesTo12h(toMins)}`;
+    return { isValid: true, slotLabel, fromMins, toMins };
+  };
+
+  const customSlotValidation = useMemo(() => {
+    return validateCustomSlot(customFromTime, customToTime, selectedDoctor);
+  }, [customFromTime, customToTime, selectedDoctor]);
+
+  // Keep selectedTime synchronized for clinic bookings
+  useEffect(() => {
+    if (isClinicFacility(selectedFacility) && selectedDoctor) {
+      if (customSlotValidation.isValid) {
+        setSelectedTime(customSlotValidation.slotLabel);
+      } else {
+        setSelectedTime("");
+      }
+    }
+  }, [customSlotValidation, selectedFacility, selectedDoctor]);
+
+  // Purge any demo/test items in upcoming appointments and medicine orders on mount
+  useEffect(() => {
+    const isDemo = (item) => {
+      if (!item) return false;
+      const s = `${item.id || ""} ${item.doctor || ""} ${item.facility || ""} ${item.items || ""}`.toLowerCase();
+      return s.includes("demo") || s.includes("test");
+    };
+    if (setUpcomingAppointments) {
+      setUpcomingAppointments(prev => (Array.isArray(prev) ? prev.filter(item => !isDemo(item)) : []));
+    }
+    if (setMedicineOrders) {
+      setMedicineOrders(prev => (Array.isArray(prev) ? prev.filter(item => !isDemo(item)) : []));
+    }
+  }, []);
+
   const getDoctorSlots = (doc, isClinic) => {
     if (!doc) return [];
     if (isClinic) {
@@ -3132,9 +3249,6 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                                   <Clock size={12} className="text-amber-600" />
                                   Lunch Break: {doctorLunchTime}
                                 </span>
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
-                                  Same-Day Booking
-                                </span>
                               </div>
                             )}
                           </div>
@@ -3145,10 +3259,13 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                             setSelectedDoctor(doctor);
                             if (isClinic) {
                               setSelectedDate(todayFormatted.formatted);
+                              setCustomFromTime("09:00");
+                              setCustomToTime("10:00");
+                              setSelectedTime("09:00 AM - 10:00 AM");
                             } else {
                               setSelectedDate("");
+                              setSelectedTime("");
                             }
-                            setSelectedTime("");
                           }}
                         >
                           {isSelectedDoc ? "Doctor Selected" : "Select Doctor"}
@@ -3157,31 +3274,8 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
 
                       {isSelectedDoc && (
                         <div className="mt-5 pt-5 border-t border-slate-100/80 space-y-4 mv-fade-up">
-                          {/* DATE SELECTION: Clinic is Same-Day Only */}
-                          {isClinic ? (
-                            <div className="p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                              <div className="flex items-center gap-3">
-                                <div className="h-10 w-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                                  <CalendarDays size={18} />
-                                </div>
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                    <p className="text-xs font-extrabold text-slate-800">Same-Day Clinic Consultation</p>
-                                    <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-amber-500 text-white shadow-2xs">
-                                      Today Only
-                                    </span>
-                                  </div>
-                                  <p className="text-xs text-slate-600 mt-0.5 font-medium">
-                                    Date: <strong>{todayFormatted.dayName}, {todayFormatted.formatted}</strong> · Clinic accepts appointments for today only
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="text-right sm:border-l sm:border-amber-200/60 sm:pl-4">
-                                <p className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Queue Allocation</p>
-                                <p className="text-xs font-extrabold text-emerald-700 mt-0.5">Auto-Assigned Live Token</p>
-                              </div>
-                            </div>
-                          ) : (
+                          {/* DATE SELECTION: Hospital shows multi-day picker; Clinic auto-scheduled */}
+                          {!isClinic && (
                             <div>
                               <p className="text-xs font-semibold text-slate-500 mb-2">Choose Date</p>
                               <div className="flex gap-2 overflow-x-auto pb-1.5 mv-scroll">
@@ -3209,52 +3303,137 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                           )}
 
                           {selectedDate && (
-                            <div className="mv-fade-up">
-                              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                                <p className="text-xs font-semibold text-slate-500">
-                                  {isClinic ? "Available 1-Hour Consultation Slots" : "Available Time Slots"}
+                            <div className="mv-fade-up space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-bold text-slate-700">
+                                  {isClinic ? "Select Consultation Time (Custom 1-Hour Slot)" : "Available Time Slots"}
                                 </p>
                                 {isClinic && (
-                                  <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
+                                  <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
                                     <Clock size={12} className="text-amber-500" />
-                                    1-Hour Consultation Gap · Lunch Break ({doctorLunchTime}) Excluded
+                                    Gap: Exactly 1 Hour · Lunch (01:00 PM – 02:00 PM) Excluded
                                   </span>
                                 )}
                               </div>
-                              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                                {doctorSlots.map((slot) => {
-                                  const isSlotSelected = selectedTime === slot;
-                                  return (
-                                    <button
-                                      key={slot}
-                                      type="button"
-                                      onClick={() => {
-                                        if (isClinic && !doctorSlots.includes(slot)) {
-                                          showToast("This slot is outside doctor's available hours", "error");
-                                          return;
-                                        }
-                                        setSelectedTime(slot);
-                                      }}
-                                      className={`py-2.5 px-3 text-xs font-bold rounded-xl border text-center transition-all cursor-pointer ${
-                                        isSlotSelected 
-                                          ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
-                                          : "bg-white border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/30"
-                                      }`}
-                                    >
-                                      {slot}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              {isClinic && (
-                                <p className="text-[11px] text-slate-400 mt-2 italic">
-                                  * Only slots within {doctor.name}'s duty window ({doctorWorkingHours}) are accepted.
-                                </p>
+
+                              {isClinic ? (
+                                <div className="p-4 bg-slate-50/80 border border-slate-200/90 rounded-2xl space-y-3.5">
+                                  {/* Custom From-To Inputs */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        From (Start Time):
+                                      </label>
+                                      <input
+                                        type="time"
+                                        value={customFromTime}
+                                        onChange={(e) => {
+                                          const newFrom = e.target.value;
+                                          setCustomFromTime(newFrom);
+                                          const m = parseTimeToMinutes(newFrom);
+                                          if (m !== null) {
+                                            setCustomToTime(minutesToTimeInput(m + 60));
+                                          }
+                                        }}
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm font-semibold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all shadow-xs"
+                                      />
+                                      <p className="text-[10px] text-slate-400 mt-1 font-medium">Duty begins 09:00 AM</p>
+                                    </div>
+
+                                    <div>
+                                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        To (End Time):
+                                      </label>
+                                      <input
+                                        type="time"
+                                        value={customToTime}
+                                        onChange={(e) => setCustomToTime(e.target.value)}
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm font-semibold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all shadow-xs"
+                                      />
+                                      <p className="text-[10px] text-slate-400 mt-1 font-medium">Duty ends 05:00 PM</p>
+                                    </div>
+                                  </div>
+
+                                  {/* Validation feedback */}
+                                  {customSlotValidation.isValid ? (
+                                    <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs text-emerald-800 font-semibold">
+                                      <span className="flex items-center gap-1.5">
+                                        <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                                        <span>Accepted 1-Hour Slot: <strong>{customSlotValidation.slotLabel}</strong></span>
+                                      </span>
+                                      <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">
+                                        Duration: 60 mins
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2 text-xs text-amber-800 font-semibold">
+                                      <AlertCircle size={15} className="text-amber-600 shrink-0" />
+                                      <span>{customSlotValidation.reason}</span>
+                                    </div>
+                                  )}
+
+                                  {/* Quick 1-Hour Presets */}
+                                  <div>
+                                    <p className="text-[11px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">
+                                      Quick Select 1-Hour Preset:
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {[
+                                        { label: "09:00 AM – 10:00 AM", from: "09:00", to: "10:00" },
+                                        { label: "10:00 AM – 11:00 AM", from: "10:00", to: "11:00" },
+                                        { label: "11:00 AM – 12:00 PM", from: "11:00", to: "12:00" },
+                                        { label: "12:00 PM – 01:00 PM", from: "12:00", to: "13:00" },
+                                        { label: "02:00 PM – 03:00 PM", from: "14:00", to: "15:00" },
+                                        { label: "03:00 PM – 04:00 PM", from: "15:00", to: "16:00" },
+                                        { label: "04:00 PM – 05:00 PM", from: "16:00", to: "17:00" }
+                                      ].map((preset) => {
+                                        const isSelectedPreset = customFromTime === preset.from && customToTime === preset.to;
+                                        return (
+                                          <button
+                                            key={preset.label}
+                                            type="button"
+                                            onClick={() => {
+                                              setCustomFromTime(preset.from);
+                                              setCustomToTime(preset.to);
+                                            }}
+                                            className={`py-1.5 px-2.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
+                                              isSelectedPreset
+                                                ? "bg-amber-500 border-amber-500 text-white shadow-2xs"
+                                                : "bg-white border-slate-200 text-slate-600 hover:border-amber-300 hover:bg-amber-50/30"
+                                            }`}
+                                          >
+                                            {preset.label}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                                  {doctorSlots.map((slot) => {
+                                    const isSlotSelected = selectedTime === slot;
+                                    return (
+                                      <button
+                                        key={slot}
+                                        type="button"
+                                        onClick={() => setSelectedTime(slot)}
+                                        className={`py-2.5 px-3 text-xs font-bold rounded-xl border text-center transition-all cursor-pointer ${
+                                          isSlotSelected 
+                                            ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
+                                            : "bg-white border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/30"
+                                        }`}
+                                      >
+                                        {slot}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               )}
                             </div>
                           )}
 
-                          {selectedDate && selectedTime && (
+                          {selectedDate && selectedTime && (!isClinic || customSlotValidation.isValid) && (
                             <div className="flex justify-end pt-3 mv-fade-up">
                               <PrimaryButton onClick={() => setBookingStep(3)}>
                                 Next: Confirm Details <ArrowRight size={15} />
@@ -3570,16 +3749,9 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                 <button
                   type="button"
                   onClick={proceedToUniversalCheckout}
-                  className="flex-1 py-3 px-4 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                  className="flex-1 py-3 px-6 rounded-xl text-sm font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                 >
-                  <Lock size={14} /> Universal Checkout Gateway →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBookingStep(4)}
-                  className="py-3 px-3 rounded-xl text-xs font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors cursor-pointer"
-                >
-                  Quick Pay
+                  Payment
                 </button>
               </div>
             </Card>
@@ -3590,15 +3762,6 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
         {bookingStep === 4 && (
           <div className="max-w-md mx-auto space-y-6 mv-fade-up">
             <Card className="p-6 bg-white relative overflow-hidden">
-              <button
-                type="button"
-                onClick={proceedToUniversalCheckout}
-                className="w-full mb-4 py-2.5 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <Sparkles size={14} className="text-amber-600" />
-                <span>Prefer UPI QR, Wallets or NetBanking? Open Universal Gateway →</span>
-              </button>
-
               <div className="flex justify-between items-center mb-5 pb-4 border-b border-slate-100">
                 <div>
                   <h3 className="mv-display font-bold text-slate-800 text-base">Secure Gateway Checkout</h3>
@@ -3957,6 +4120,18 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                     >
                       Track Delivery
                     </button>
+                    <button 
+                      type="button" 
+                      onClick={() => {
+                        if (setMedicineOrders) {
+                          setMedicineOrders(prev => prev.filter(item => item.id !== ord.id));
+                        }
+                        showToast(`Order #${ord.id} removed.`);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 hover:bg-red-50 text-xs font-bold text-red-600 cursor-pointer"
+                    >
+                      <Trash2 size={13} className="text-red-500" /> Remove
+                    </button>
                   </div>
                 </div>
               </Card>
@@ -4052,24 +4227,6 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                       )}
                     </div>
                   </div>
-
-                  {/* Remote waiting advisory */}
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-amber-200/40">
-                    <span className="flex items-center gap-1 text-amber-900 font-medium">
-                      🏠 Remote Queueing: You can wait comfortably at home. Your wait time updates dynamically.
-                    </span>
-                    <span className="text-[10px] text-slate-400">
-                      Grace window: 15 mins
-                    </span>
-                  </div>
-
-                  {/* Approaching Turn Alert Banner */}
-                  {Math.max(0, ((a.id % 5) + 1) - 1) <= 2 && (
-                    <div className="p-2 bg-amber-100/80 border border-amber-300/80 rounded-xl text-xs font-bold text-amber-900 flex items-center gap-2 animate-pulse">
-                      <AlertCircle size={15} className="text-amber-700 shrink-0" />
-                      <span>🔔 Your turn is approaching! Please reach the clinic reception for consultation.</span>
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between pt-3 border-t border-slate-100 gap-2">
@@ -4112,6 +4269,18 @@ function AppointmentsPage({ upcomingAppointments, setUpcomingAppointments, pastA
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-amber-600 cursor-pointer"
                     >
                       Reschedule
+                    </button>
+                    <button 
+                      type="button" 
+                      onClick={() => {
+                        if (setUpcomingAppointments) {
+                          setUpcomingAppointments(prev => prev.filter(item => item.id !== a.id));
+                        }
+                        showToast(`Appointment with ${a.doctor} has been cancelled.`);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 hover:bg-red-50 text-xs font-bold text-red-600 cursor-pointer"
+                    >
+                      <Trash2 size={13} className="text-red-500" /> Cancel
                     </button>
                   </div>
                 </div>
