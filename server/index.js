@@ -74,6 +74,7 @@ app.get('/api/health', (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 require('./models/User');
+require('./models/PendingRegistration');
 require('./models/AuditLog');
 require('./models/Surgery');
 require('./models/Department');

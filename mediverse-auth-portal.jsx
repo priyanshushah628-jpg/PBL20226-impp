@@ -142,6 +142,9 @@ async function apiCall(endpoint, payload) {
 
         return { user: userObj };
       }
+      if (endpoint === "/validate-email") {
+        return { valid: true, email: payload.email };
+      }
       if (endpoint === "/register") {
         return {
           userId: "demo-reg-" + Date.now(),
@@ -678,17 +681,32 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "" }) {
   const strengthLabel = ["", "Weak", "Fair", "Good", "Strong"][strength];
   const strengthColor = ["", "bg-rose-500", "bg-amber-500", "bg-blue-500", "bg-emerald-500"][strength];
 
-  const handleNext = (e) => {
+  const handleNext = async (e) => {
     e.preventDefault();
     setError("");
-    if (!email || !password || !confirmPw) { setError("Please fill all required fields."); return; }
+    const normalizedEmail = (email || "").trim().toLowerCase();
+    if (!normalizedEmail || !password || !confirmPw) { setError("Please fill all required fields."); return; }
+    
+    // 1. Check email format first
+    const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+    if (!emailRegex.test(normalizedEmail)) {
+      setError("Please enter a valid email address that you can access.");
+      return;
+    }
+
     if (strength < 2) { setError("Password too weak — use 8+ chars, a number, and uppercase letter."); return; }
     if (password !== confirmPw) { setError("Passwords do not match."); return; }
+    
     setLoading(true);
-    setTimeout(() => { 
-      setLoading(false); 
-      go("profile", { role, email, password }); 
-    }, 300);
+    try {
+      // 2. Validate email domain DNS/MX & database duplicate on backend
+      await apiCall("/validate-email", { email: normalizedEmail });
+      setLoading(false);
+      go("profile", { role, email: normalizedEmail, password });
+    } catch (err) {
+      setLoading(false);
+      setError(err.message || "Please enter a valid email address that you can access.");
+    }
   };
 
   return (
@@ -827,7 +845,7 @@ function PatientProfilePage({ credentials, go }) {
     setTimeout(async () => {
       const profile = { 
         role: "patient", 
-        email: credentials.email, 
+        email: (credentials.email || "").trim().toLowerCase(), 
         password: credentials.password, 
         confirmPassword: credentials.password, 
         name, 
@@ -1046,7 +1064,7 @@ function MedicalProfilePage({ credentials, go }) {
     setTimeout(async () => {
       const profile = { 
         role: "medical", 
-        email: credentials.email, 
+        email: (credentials.email || "").trim().toLowerCase(), 
         password: credentials.password, 
         confirmPassword: credentials.password, 
         name: ownerName, 
@@ -1127,7 +1145,7 @@ function HospitalProfilePage({ credentials, go }) {
     setTimeout(async () => {
       const profile = { 
         role: "hospital", 
-        email: credentials.email, 
+        email: (credentials.email || "").trim().toLowerCase(), 
         password: credentials.password, 
         confirmPassword: credentials.password, 
         name: hospitalName, 
@@ -1231,7 +1249,7 @@ function ClinicProfilePage({ credentials, go }) {
     setTimeout(async () => {
       const profile = { 
         role: "clinic", 
-        email: credentials.email, 
+        email: (credentials.email || "").trim().toLowerCase(), 
         password: credentials.password, 
         confirmPassword: credentials.password, 
         name: clinicName, 

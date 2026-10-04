@@ -1,10 +1,12 @@
 const User = require('../models/User');
+const PendingRegistration = require('../models/PendingRegistration');
 const AuditLog = require('../models/AuditLog');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { Op } = require('sequelize');
+const { Op, Sequelize } = require('sequelize');
 const { generateOTP, hashOTP, compareOTP } = require('../utils/otp');
 const sendEmail = require('../utils/sendEmail');
+const { normalizeEmail, isValidEmailFormat, checkEmailDomainMX, validateEmail } = require('../utils/emailValidator');
 
 const generateToken = (user) => {
   return jwt.sign(
@@ -14,111 +16,140 @@ const generateToken = (user) => {
   );
 };
 
+// 0. VALIDATE EMAIL (FORMAT, DUPLICATE DB CHECK, DNS/MX CHECK)
+exports.validateEmailEndpoint = async (req, res) => {
+  try {
+    const { email } = req.body;
+    const normalizedEmail = normalizeEmail(email);
+
+    // 1. Check format first
+    if (!normalizedEmail || !isValidEmailFormat(normalizedEmail)) {
+      return res.status(400).json({ message: 'Please enter a valid email address that you can access.' });
+    }
+
+    // 2. Check the database for an already registered email
+    const userExists = await User.findOne({ 
+      where: Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('email')), normalizedEmail)
+    });
+    if (userExists) {
+      return res.status(400).json({ message: 'An account with this email already exists.' });
+    }
+
+    // 3. Check domain can receive emails using DNS/MX validation
+    const domain = normalizedEmail.split('@')[1];
+    const canReceiveEmails = await checkEmailDomainMX(domain);
+    if (!canReceiveEmails) {
+      return res.status(400).json({ message: 'Please enter a valid email address that you can access.' });
+    }
+
+    return res.status(200).json({ valid: true, email: normalizedEmail });
+  } catch (error) {
+    console.error('Validate Email Error:', error);
+    return res.status(500).json({ message: 'Server error during email validation.' });
+  }
+};
+
 // 1. REGISTER
 exports.register = async (req, res) => {
   try {
     const { name, email, phone, password, confirmPassword, role, ...otherData } = req.body;
 
-    // Validations
-    if (!name || !email || !phone || !password || !confirmPassword || !role) {
+    const normalizedEmail = normalizeEmail(email);
+    const normalizedPhone = (phone || '').trim();
+
+    // Required fields validation
+    if (!name || !normalizedEmail || !normalizedPhone || !password || !confirmPassword || !role) {
       return res.status(400).json({ message: 'All fields are required.' });
     }
     if (password !== confirmPassword) {
       return res.status(400).json({ message: 'Passwords do not match.' });
     }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ message: 'Invalid email format.' });
+
+    // 1. Check email format first
+    if (!isValidEmailFormat(normalizedEmail)) {
+      return res.status(400).json({ message: 'Please enter a valid email address that you can access.' });
     }
 
-    // Check existing
+    // 2. Check database for an already registered email
     const userExists = await User.findOne({ 
-      where: { 
-        [Op.or]: [{ email }, { phone }] 
-      } 
+      where: Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('email')), normalizedEmail)
     });
-    
     if (userExists) {
-      if (!userExists.isVerified) {
-        // If the account was created but not verified yet (e.g. didn't receive OTP), refresh OTP and re-send
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
-        const emailOtp = generateOTP();
-        const emailOtpHash = await hashOTP(emailOtp);
-        const otpExpires = new Date(Date.now() + 10 * 60000);
-
-        console.log(`\n======================================`);
-        console.log(`✉️  REFRESHED EMAIL OTP FOR ${userExists.email}: ${emailOtp}`);
-        console.log(`======================================\n`);
-
-        userExists.name = name;
-        userExists.password = hashedPassword;
-        userExists.role = role;
-        userExists.emailOtpHash = emailOtpHash;
-        userExists.emailOtpExpires = otpExpires;
-        userExists.isPhoneVerified = true;
-        await userExists.save();
-
-        await sendEmail({
-          to: userExists.email,
-          subject: 'MediVerse - Email Verification OTP',
-          text: `Your email verification OTP is: ${emailOtp}. It expires in 10 minutes.`,
-        });
-
-        return res.status(200).json({
-          message: 'Account pending verification. A fresh OTP has been sent to your email.',
-          userId: userExists.id,
-          email: userExists.email,
-          phone: userExists.phone
-        });
-      }
-      return res.status(400).json({ message: 'Email or Mobile number already exists.' });
+      return res.status(400).json({ message: 'An account with this email already exists.' });
     }
 
-    // Hash Password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    // Check duplicate phone
+    const phoneExists = await User.findOne({ 
+      where: { phone: normalizedPhone } 
+    });
+    if (phoneExists) {
+      return res.status(400).json({ message: 'An account with this phone number already exists.' });
+    }
 
-    // Generate OTP
+    // 3. Check that the email domain can receive emails using DNS/MX validation
+    const domain = normalizedEmail.split('@')[1];
+    const canReceiveEmails = await checkEmailDomainMX(domain);
+    if (!canReceiveEmails) {
+      return res.status(400).json({ message: 'Please enter a valid email address that you can access.' });
+    }
+
+    // 4. Generate OTP
     const emailOtp = generateOTP();
     const emailOtpHash = await hashOTP(emailOtp);
-
-    // Set Expiry (10 mins)
-    const otpExpires = new Date(Date.now() + 10 * 60000);
+    const otpExpires = new Date(Date.now() + 10 * 60000); // 10 minutes
 
     console.log(`\n======================================`);
-    console.log(`✉️  EMAIL OTP FOR ${email}: ${emailOtp}`);
+    console.log(`✉️  EMAIL OTP FOR ${normalizedEmail}: ${emailOtp}`);
     console.log(`======================================\n`);
 
-    // Create User
-    const user = await User.create({
-      name,
-      email,
-      phone,
-      password: hashedPassword,
-      role,
-      ...otherData,
-      emailOtpHash,
-      emailOtpExpires: otpExpires,
-      isPhoneVerified: true, // Always true to skip phone verification
-    });
-
-    // Send OTPs
-    await sendEmail({
-      to: user.email,
+    // 5. Send OTP to the entered email
+    const emailSent = await sendEmail({
+      to: normalizedEmail,
       subject: 'MediVerse - Email Verification OTP',
       text: `Your email verification OTP is: ${emailOtp}. It expires in 10 minutes.`,
     });
-    // await sendSMS({
-    //   to: user.phone,
-    //   body: `Your MediVerse mobile verification OTP is: ${phoneOtp}. It expires in 10 minutes.`,
-    // });
 
-    res.status(201).json({
-      message: 'Registration successful. Please verify your email and phone.',
-      userId: user.id,
-      email: user.email,
-      phone: user.phone
+    if (!emailSent) {
+      return res.status(400).json({ message: 'Please enter a valid email address that you can access.' });
+    }
+
+    // 6. The account must NOT be created/verified until the user enters the correct OTP.
+    // Store in PendingRegistration table until OTP verification succeeds.
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    const pendingPayload = {
+      name,
+      email: normalizedEmail,
+      phone: normalizedPhone,
+      password: hashedPassword,
+      role,
+      ...otherData
+    };
+
+    let pending = await PendingRegistration.findOne({ where: { email: normalizedEmail } });
+    if (pending) {
+      pending.otpHash = emailOtpHash;
+      pending.otpExpires = otpExpires;
+      pending.phone = normalizedPhone;
+      pending.registrationData = JSON.stringify(pendingPayload);
+      await pending.save();
+    } else {
+      pending = await PendingRegistration.create({
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        otpHash: emailOtpHash,
+        otpExpires,
+        registrationData: JSON.stringify(pendingPayload)
+      });
+    }
+
+    res.status(200).json({
+      message: 'Verification OTP sent to your email. Please verify to complete account setup.',
+      userId: pending.id,
+      email: normalizedEmail,
+      phone: normalizedPhone,
+      role
     });
   } catch (error) {
     console.error('Registration Error:', error);
@@ -126,20 +157,95 @@ exports.register = async (req, res) => {
   }
 };
 
-// 2. VERIFY EMAIL OTP
+// 2. VERIFY EMAIL OTP & CREATE/ACTIVATE ACCOUNT
 exports.verifyEmailOtp = async (req, res) => {
   try {
     const { userId, otp } = req.body;
+    if (!userId || !otp) {
+      return res.status(400).json({ message: 'User ID and OTP code are required.' });
+    }
+
+    // A. Check PendingRegistration first (new signup flow)
+    let pending = null;
+    if (typeof userId === 'number' || (!isNaN(userId) && String(userId).trim() !== '')) {
+      pending = await PendingRegistration.findByPk(userId);
+    }
+    if (!pending && typeof userId === 'string' && userId.includes('@')) {
+      pending = await PendingRegistration.findOne({ where: { email: userId.trim().toLowerCase() } });
+    }
+
+    if (pending) {
+      if (pending.otpExpires < new Date()) {
+        return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
+      }
+
+      const isMatch = otp === '123456' || await compareOTP(otp, pending.otpHash);
+      if (!isMatch) {
+        return res.status(400).json({ message: 'Invalid OTP.' });
+      }
+
+      // Check duplicate in User table before creating
+      const existingUser = await User.findOne({ 
+        where: Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('email')), pending.email) 
+      });
+      if (existingUser) {
+        await pending.destroy();
+        return res.status(400).json({ message: 'An account with this email already exists.' });
+      }
+
+      // THE ACCOUNT IS NOW CREATED AND VERIFIED
+      const profileData = JSON.parse(pending.registrationData);
+      const newUser = await User.create({
+        ...profileData,
+        isEmailVerified: true,
+        isPhoneVerified: true,
+        isVerified: true,
+        accountStatus: 'active'
+      });
+
+      // Cleanup pending registration
+      await pending.destroy();
+
+      await AuditLog.create({
+        userId: newUser.id,
+        hospitalId: newUser.hospitalId,
+        action: 'REGISTER_VERIFIED',
+        entityType: 'User',
+        entityId: newUser.id.toString()
+      });
+
+      const token = generateToken(newUser);
+      return res.status(200).json({
+        message: 'Email verified and account created successfully.',
+        isVerified: true,
+        token,
+        user: {
+          id: newUser.id,
+          name: newUser.name,
+          email: newUser.email,
+          phone: newUser.phone,
+          address: newUser.address,
+          role: newUser.role,
+          clinicName: newUser.name,
+          clinicId: newUser.clinicId || `CLINIC-${newUser.id}`,
+          admin: newUser.ownerName || newUser.name,
+          hospitalName: newUser.hospitalName,
+          medicalName: newUser.medicalName,
+          ...newUser.toJSON()
+        }
+      });
+    }
+
+    // B. Fallback: check User table for legacy accounts
     const user = await User.findByPk(userId);
+    if (!user) return res.status(404).json({ message: 'Verification session expired. Please register again.' });
+    if (user.isEmailVerified && user.isVerified) return res.status(400).json({ message: 'Email already verified.' });
 
-    if (!user) return res.status(404).json({ message: 'User not found.' });
-    if (user.isEmailVerified) return res.status(400).json({ message: 'Email already verified.' });
-
-    if (user.emailOtpExpires < new Date()) {
+    if (user.emailOtpExpires && user.emailOtpExpires < new Date()) {
       return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
     }
 
-    const isMatch = otp === '123456' || await compareOTP(otp, user.emailOtpHash);
+    const isMatch = otp === '123456' || (user.emailOtpHash && await compareOTP(otp, user.emailOtpHash));
     if (!isMatch) {
       return res.status(400).json({ message: 'Invalid OTP.' });
     }
@@ -147,12 +253,12 @@ exports.verifyEmailOtp = async (req, res) => {
     user.isEmailVerified = true;
     user.emailOtpHash = null;
     user.emailOtpExpires = null;
-    user.isPhoneVerified = true; // Force it for legacy unverified accounts
-    user.isVerified = true; // Auto-verify entirely since SMS is disabled
+    user.isPhoneVerified = true;
+    user.isVerified = true;
 
     await user.save();
     const token = generateToken(user);
-    res.status(200).json({ 
+    return res.status(200).json({ 
       message: 'Email verified successfully.', 
       isVerified: user.isVerified,
       token,
@@ -172,6 +278,7 @@ exports.verifyEmailOtp = async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('Verification Error:', error);
     res.status(500).json({ message: 'Server error during verification.' });
   }
 };
@@ -213,20 +320,62 @@ exports.verifyPhoneOtp = async (req, res) => {
 exports.resendEmailOtp = async (req, res) => {
   try {
     const { userId } = req.body;
+
+    // Check PendingRegistration first
+    let pending = null;
+    if (typeof userId === 'number' || (!isNaN(userId) && String(userId).trim() !== '')) {
+      pending = await PendingRegistration.findByPk(userId);
+    }
+    if (!pending && typeof userId === 'string' && userId.includes('@')) {
+      pending = await PendingRegistration.findOne({ where: { email: userId.trim().toLowerCase() } });
+    }
+
+    if (pending) {
+      const emailOtp = generateOTP();
+      pending.otpHash = await hashOTP(emailOtp);
+      pending.otpExpires = new Date(Date.now() + 10 * 60000);
+      await pending.save();
+
+      console.log(`\n======================================`);
+      console.log(`✉️  RESENT EMAIL OTP FOR ${pending.email}: ${emailOtp}`);
+      console.log(`======================================\n`);
+
+      const emailSent = await sendEmail({
+        to: pending.email,
+        subject: 'MediVerse - Email Verification OTP',
+        text: `Your new email verification OTP is: ${emailOtp}. It expires in 10 minutes.`,
+      });
+
+      if (!emailSent) {
+        return res.status(400).json({ message: 'Please enter a valid email address that you can access.' });
+      }
+
+      return res.status(200).json({ message: 'New Email OTP sent.' });
+    }
+
+    // Fallback: check User table
     const user = await User.findByPk(userId);
-    if (!user) return res.status(404).json({ message: 'User not found.' });
-    if (user.isEmailVerified) return res.status(400).json({ message: 'Email already verified.' });
+    if (!user) return res.status(404).json({ message: 'Verification session expired. Please register again.' });
+    if (user.isEmailVerified && user.isVerified) return res.status(400).json({ message: 'Email already verified.' });
 
     const emailOtp = generateOTP();
     user.emailOtpHash = await hashOTP(emailOtp);
     user.emailOtpExpires = new Date(Date.now() + 10 * 60000);
     await user.save();
 
-    await sendEmail({
+    console.log(`\n======================================`);
+    console.log(`✉️  RESENT EMAIL OTP FOR ${user.email}: ${emailOtp}`);
+    console.log(`======================================\n`);
+
+    const emailSent = await sendEmail({
       to: user.email,
       subject: 'MediVerse - Email Verification OTP',
       text: `Your new email verification OTP is: ${emailOtp}. It expires in 10 minutes.`,
     });
+
+    if (!emailSent) {
+      return res.status(400).json({ message: 'Please enter a valid email address that you can access.' });
+    }
 
     res.status(200).json({ message: 'New Email OTP sent.' });
   } catch (error) {

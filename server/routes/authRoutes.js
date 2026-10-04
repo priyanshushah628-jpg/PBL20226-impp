@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  validateEmailEndpoint,
   register,
   verifyEmailOtp,
   verifyPhoneOtp,
@@ -12,6 +13,7 @@ const {
   getProfile
 } = require('../controllers/authController');
 
+router.post('/validate-email', validateEmailEndpoint);
 router.post('/register', register);
 router.post('/verify-email-otp', verifyEmailOtp);
 router.post('/verify-phone-otp', verifyPhoneOtp);
