@@ -39,6 +39,39 @@ exports.register = async (req, res) => {
     });
     
     if (userExists) {
+      if (!userExists.isVerified) {
+        // If the account was created but not verified yet (e.g. didn't receive OTP), refresh OTP and re-send
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+        const emailOtp = generateOTP();
+        const emailOtpHash = await hashOTP(emailOtp);
+        const otpExpires = new Date(Date.now() + 10 * 60000);
+
+        console.log(`\n======================================`);
+        console.log(`✉️  REFRESHED EMAIL OTP FOR ${userExists.email}: ${emailOtp}`);
+        console.log(`======================================\n`);
+
+        userExists.name = name;
+        userExists.password = hashedPassword;
+        userExists.role = role;
+        userExists.emailOtpHash = emailOtpHash;
+        userExists.emailOtpExpires = otpExpires;
+        userExists.isPhoneVerified = true;
+        await userExists.save();
+
+        await sendEmail({
+          to: userExists.email,
+          subject: 'MediVerse - Email Verification OTP',
+          text: `Your email verification OTP is: ${emailOtp}. It expires in 10 minutes.`,
+        });
+
+        return res.status(200).json({
+          message: 'Account pending verification. A fresh OTP has been sent to your email.',
+          userId: userExists.id,
+          email: userExists.email,
+          phone: userExists.phone
+        });
+      }
       return res.status(400).json({ message: 'Email or Mobile number already exists.' });
     }
 

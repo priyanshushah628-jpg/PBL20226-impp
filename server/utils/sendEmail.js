@@ -1,7 +1,15 @@
 const nodemailer = require('nodemailer');
+const path = require('path');
 
 const sendEmail = async ({ to, subject, text }) => {
   try {
+    if (!process.env.EMAIL_USER) {
+      try {
+        require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+        require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
+      } catch (e) {}
+    }
+
     const user = process.env.EMAIL_USER;
     const pass = process.env.EMAIL_PASS;
 
