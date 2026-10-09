@@ -94,16 +94,6 @@ export default function MediVerseLandingPage() {
       badgeColor: "bg-amber-100 text-amber-800",
       link: getPortalLink("clinic"),
       cta: "Manage Clinic Portal"
-    },
-    {
-      id: "doctor",
-      title: "Physician & Specialist Portal",
-      icon: Stethoscope,
-      accent: "from-cyan-500 to-blue-600",
-      accentBg: "bg-cyan-50 text-cyan-600 border-cyan-200",
-      badgeColor: "bg-cyan-100 text-cyan-800",
-      link: getPortalLink("doctor"),
-      cta: "Launch Doctor Portal"
     }
   ];
 
@@ -267,7 +257,7 @@ export default function MediVerseLandingPage() {
           </div>
 
           {/* Bento Grid Portals */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {portals.map((p) => {
               const Icon = p.icon;
               return (

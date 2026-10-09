@@ -175,7 +175,7 @@ async function apiCall(endpoint, payload) {
 }
 
 /* ─── Google Sign-In ─── */
-const GOOGLE_CLIENT_ID = "422542765771-imtn5vp738l1gjc1jvloc2iv22t14fmq.apps.googleusercontent.com";
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "422542765771-imtn5vp738l1gjc1jvloc2iv22t14fmq.apps.googleusercontent.com";
 
 function decodeJwt(token) {
   try {
