@@ -1,0 +1,15 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/patient", "destination": "/patient.html" },
+    { "source": "/doctor", "destination": "/doctor.html" },
+    { "source": "/hospital", "destination": "/hospital.html" },
+    { "source": "/clinic", "destination": "/clinic.html" },
+    { "source": "/medical", "destination": "/medical.html" },
+    { "source": "/auth", "destination": "/auth.html" },
+    { "source": "/bloodbank", "destination": "/bloodbank.html" },
+    { "source": "/payment", "destination": "/payment.html" }
+  ]
+}

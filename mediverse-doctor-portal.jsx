@@ -14,6 +14,7 @@ import {
   Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
 import MediVerseFooter from "./mediverse-footer.jsx";
+import { BACKEND_URL } from "./apiConfig";
 
 const session = { doctorId: "MV-DR-004512", email: "rohan.mehta@mediverse.ai" };
 
@@ -298,7 +299,7 @@ function TodayPage({ appointments, setAppointments, setSlots, showToast }) {
 
   const loadQueue = async () => {
     try {
-      const res = await fetch(`http://localhost:5000/api/clinic/queue?doctorId=${activeDoctorId}`);
+      const res = await fetch(`${BACKEND_URL}/api/clinic/queue?doctorId=${activeDoctorId}`);
       if (res.ok) {
         const data = await res.json();
         setQueueData(data);
@@ -315,7 +316,7 @@ function TodayPage({ appointments, setAppointments, setSlots, showToast }) {
     loadQueue();
     let socket;
     try {
-      socket = io("http://localhost:5000", { transports: ["websocket", "polling"] });
+      socket = io(BACKEND_URL, { transports: ["websocket", "polling"] });
       socket.on("connect", () => {
         console.log("Doctor portal socket connected");
       });
@@ -336,7 +337,7 @@ function TodayPage({ appointments, setAppointments, setSlots, showToast }) {
 
   const handleAction = async (action, queueId = null) => {
     try {
-      const res = await fetch("http://localhost:5000/api/clinic/queue/action", {
+      const res = await fetch(`${BACKEND_URL}/api/clinic/queue/action`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

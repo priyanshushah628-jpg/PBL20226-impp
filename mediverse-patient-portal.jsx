@@ -13,6 +13,7 @@ import { io } from "socket.io-client";
 import {
   BarChart, Bar, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip
 } from "recharts";
+import { BACKEND_URL } from "./apiConfig";
 
 /* ------------------------------------------------------------------ */
 /* DESIGN TOKENS                                                       */
@@ -1642,7 +1643,7 @@ function MedicineInfoAIPage() {
     try {
       // 1. Primary: Call backend medicine search endpoint
       // Backend handles Primary Indian Medicine API first, then falls back to OpenFDA
-      const res = await fetch(`http://localhost:5000/api/medicines/search?q=${encodeURIComponent(qClean)}`);
+      const res = await fetch(`${BACKEND_URL}/api/medicines/search?q=${encodeURIComponent(qClean)}`);
       const data = await res.json();
 
       if (res.ok && data.success && data.medicine) {
@@ -2211,7 +2212,7 @@ function AppointmentsPage({
   const [clinicPaymentQrDataUrl, setClinicPaymentQrDataUrl] = useState("");
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/clinic/settings")
+    fetch(`${BACKEND_URL}/api/clinic/settings`)
       .then(res => res.json())
       .then(data => {
         if (data && data.upiId) {
@@ -2782,7 +2783,7 @@ function AppointmentsPage({
 
     if (isClinic && selectedDoctor) {
       try {
-        const queueRes = await fetch("http://localhost:5000/api/clinic/appointments", {
+        const queueRes = await fetch(`${BACKEND_URL}/api/clinic/appointments`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -4329,7 +4330,7 @@ function AppointmentsPage({
                           type="button"
                           onClick={async () => {
                             try {
-                              await fetch("http://localhost:5000/api/clinic/queue/checkin", {
+                              await fetch(`${BACKEND_URL}/api/clinic/queue/checkin`, {
                                 method: "POST",
                                 headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({ appointmentId: a.id, mobile: a.phone || patient?.phone })
@@ -4719,7 +4720,7 @@ function SettingsPage({ patient, setPatient }) {
     } catch (err) {}
 
     try {
-      await fetch("http://localhost:5000/api/auth/profile", {
+      await fetch(`${BACKEND_URL}/api/auth/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -5193,7 +5194,7 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
     try {
       const docId = queueTicket?.doctorId;
       const clinicId = queueTicket?.clinicId || "CLINIC-1";
-      let url = "http://localhost:5000/api/clinic/queue";
+      let url = `${BACKEND_URL}/api/clinic/queue`;
       if (docId) {
         url += `?doctorId=${encodeURIComponent(docId)}&clinicId=${encodeURIComponent(clinicId)}`;
       } else {
@@ -5379,7 +5380,7 @@ function JoinPhysicalQueueModal({ isOpen, onClose, initialDoctorId, initialClini
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const res = await fetch("http://localhost:5000/api/clinic/queue/qr-join", {
+      const res = await fetch(`${BACKEND_URL}/api/clinic/queue/qr-join`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -5599,7 +5600,7 @@ export default function App() {
       try { q = JSON.parse(localStorage.getItem("mediverse_live_queue")); } catch(e) {}
       const targetPhone = q?.patientPhone || patient?.phone;
       if (!targetPhone) return;
-      const res = await fetch(`http://localhost:5000/api/clinic/queue/patient/${encodeURIComponent(targetPhone)}`);
+      const res = await fetch(`${BACKEND_URL}/api/clinic/queue/patient/${encodeURIComponent(targetPhone)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.hasActiveTicket && data.ticket) {
@@ -5640,7 +5641,7 @@ export default function App() {
     refreshQueueStatus();
     let socket;
     try {
-      socket = io("http://localhost:5000", { transports: ["websocket", "polling"] });
+      socket = io(BACKEND_URL, { transports: ["websocket", "polling"] });
       socket.on("connect", () => {
         console.log("Socket.IO connected to patient portal");
       });
@@ -5687,7 +5688,7 @@ export default function App() {
     }
     try {
       const qId = ticket?.id || ticket?.queueId;
-      await fetch("http://localhost:5000/api/clinic/queue/action", {
+      await fetch(`${BACKEND_URL}/api/clinic/queue/action`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -5758,7 +5759,7 @@ export default function App() {
 
     // If user has email, fetch latest profile from backend database to ensure freshness
     if (session.email) {
-      fetch(`http://localhost:5000/api/auth/profile?email=${encodeURIComponent(session.email)}`)
+      fetch(`${BACKEND_URL}/api/auth/profile?email=${encodeURIComponent(session.email)}`)
         .then(r => r.ok ? r.json() : null)
         .then(data => {
           if (data && data.user) {
@@ -5799,7 +5800,7 @@ export default function App() {
       try {
         let dbFacs = [];
         try {
-          const res = await fetch('http://localhost:5000/api/admin/facilities');
+          const res = await fetch(`${BACKEND_URL}/api/admin/facilities`);
           if (res.ok) {
             dbFacs = await res.json();
           }
@@ -5944,7 +5945,7 @@ export default function App() {
     }
 
     try {
-      await fetch("http://localhost:5000/api/auth/profile", {
+      await fetch(`${BACKEND_URL}/api/auth/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

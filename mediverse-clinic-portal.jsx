@@ -13,7 +13,9 @@ import {
   AreaChart, Area, BarChart, Bar, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip
 } from "recharts";
 
-const API_BASE = "http://localhost:5000/api/clinic";
+import { BACKEND_URL } from "./apiConfig";
+
+const API_BASE = `${BACKEND_URL}/api/clinic`;
 
 async function fetchApi(endpoint, options = {}) {
   try {
@@ -147,7 +149,7 @@ export default function MediverseClinicPortal() {
   useEffect(() => {
     let socket;
     try {
-      socket = io("http://localhost:5000", { transports: ["websocket", "polling"] });
+      socket = io(BACKEND_URL, { transports: ["websocket", "polling"] });
       socket.on("connect", () => {
         console.log("Socket.IO connected to clinic queue server");
       });
@@ -1032,7 +1034,7 @@ function QueueQRView({ doctors, clinicSettings, selectedDoctorId, onSelectDoctor
     setIsLoadingQr(true);
     try {
       const clinicId = clinicSettings?.clinicId || "CLINIC-1";
-      const res = await fetch(`http://localhost:5000/api/clinic/qr/doctor-queue/${docId}?clinicId=${clinicId}`);
+      const res = await fetch(`${API_BASE}/qr/doctor-queue/${docId}?clinicId=${clinicId}`);
       if (res.ok) {
         const data = await res.json();
         setQrDetails(data.qr);
@@ -1070,7 +1072,7 @@ function QueueQRView({ doctors, clinicSettings, selectedDoctorId, onSelectDoctor
     if (!qrDetails) return;
     setIsToggling(true);
     try {
-      const res = await fetch("http://localhost:5000/api/clinic/qr/doctor-queue/toggle", {
+      const res = await fetch(`${API_BASE}/qr/doctor-queue/toggle`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

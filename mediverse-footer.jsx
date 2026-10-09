@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Send, MapPin, Phone, Mail, ChevronRight, Activity, CheckCircle2 } from 'lucide-react';
+import { BACKEND_URL } from './apiConfig';
 
 export default function MediVerseFooter() {
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
@@ -43,7 +44,7 @@ export default function MediVerseFooter() {
 
     // 2. Also send via backend server for reliability
     try {
-      const serverRes = await fetch('http://localhost:5000/api/contact', {
+      const serverRes = await fetch(`${BACKEND_URL}/api/contact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)

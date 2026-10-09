@@ -36,8 +36,10 @@ const FONTS = `
 input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear { display: none; }
 `;
 
+import { BACKEND_URL } from "./apiConfig";
+
 /* ─── Backend API Integration ─── */
-const API_URL = "http://localhost:5000/api/auth";
+const API_URL = `${BACKEND_URL}/api/auth`;
 
 async function apiCall(endpoint, payload) {
   try {

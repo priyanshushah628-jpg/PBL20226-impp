@@ -7,13 +7,14 @@ import {
   Stethoscope, User, LogOut, Home, Filter, Eye, Edit, Sparkles, HeartPulse, Cross, CalendarDays, ListOrdered, Droplet, ArrowLeft, ArrowRight, AlertCircle
 } from "lucide-react";
 import MediVerseFooter from "./mediverse-footer.jsx";
+import { BACKEND_URL } from "./apiConfig";
 import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid,
 } from "recharts";
 
 async function apiCall(endpoint, payload = null) {
-  const url = 'http://localhost:5000/api' + endpoint;
+  const url = `${BACKEND_URL}/api` + endpoint;
   const options = {
     method: payload ? "POST" : "GET",
     headers: { "Content-Type": "application/json" }
@@ -1509,7 +1510,7 @@ function SurgeryModal({ isOpen, onClose, onSuccess }) {
     e.preventDefault();
     setError('');
     try {
-      const res = await fetch('http://localhost:5000/api/hospital/surgeries', {
+      const res = await fetch(`${BACKEND_URL}/api/hospital/surgeries`, {
         method: 'POST',
         headers: getHospitalAuthHeaders(),
         body: JSON.stringify(form)
@@ -1567,7 +1568,7 @@ function AddDepartmentModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await fetch('http://localhost:5000/api/hospital/departments', { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify({ name }) });
+      await fetch(`${BACKEND_URL}/api/hospital/departments`, { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify({ name }) });
       toast('Department added successfully!');
       if (onSuccess) onSuccess();
       onClose();
@@ -1585,7 +1586,7 @@ function NewInvoiceModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await fetch('http://localhost:5000/api/hospital/invoices', { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify(form) });
+      await fetch(`${BACKEND_URL}/api/hospital/invoices`, { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify(form) });
       toast('Invoice created successfully!');
       if (onSuccess) onSuccess();
       onClose();
@@ -1603,7 +1604,7 @@ function RequestBloodModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await fetch('http://localhost:5000/api/hospital/blood-requests', { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify(form) });
+      await fetch(`${BACKEND_URL}/api/hospital/blood-requests`, { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify(form) });
       toast('Blood request submitted!');
       if (onSuccess) onSuccess();
       onClose();
@@ -1629,9 +1630,9 @@ export default function App() {
   const fetchData = React.useCallback(async () => {
     try {
       const [depRes, otRes, billRes] = await Promise.all([
-        fetch('http://localhost:5000/api/hospital/departments', { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null),
-        fetch('http://localhost:5000/api/hospital/surgeries', { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null),
-        fetch('http://localhost:5000/api/hospital/invoices', { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null)
+        fetch(`${BACKEND_URL}/api/hospital/departments`, { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null),
+        fetch(`${BACKEND_URL}/api/hospital/surgeries`, { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null),
+        fetch(`${BACKEND_URL}/api/hospital/invoices`, { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null)
       ]);
       if (depRes && Array.isArray(depRes) && depRes.length > 0) setDepartmentsData(depRes); else setDepartmentsData(departments);
       if (otRes && Array.isArray(otRes) && otRes.length > 0) setOtScheduleData(otRes); else setOtScheduleData(otSchedule);
