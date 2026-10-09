@@ -32,3 +32,5 @@ server/.env
 server/*.sqlite
 .agents/
 scratch/
+.vercel
+.env*

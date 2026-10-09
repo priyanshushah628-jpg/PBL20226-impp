@@ -14,8 +14,7 @@ import {
   Truck,
   ChevronDown,
   Sparkles,
-  Ambulance,
-  Droplet,
+  Clock,
   MessageSquare
 } from "lucide-react";
 
@@ -45,14 +44,10 @@ export default function MediVerseLandingPage() {
     if (role === "hospital") return "/hospital.html";
     if (role === "clinic") return "/clinic.html";
     if (role === "doctor") return "/doctor.html";
-    if (role === "emergency") return "/emergency.html";
-    if (role === "bloodbank") return "/bloodbank.html";
     return "/patient.html";
   };
 
   const getPortalLink = (portalId) => {
-    if (portalId === "emergency") return "/emergency.html";
-    if (portalId === "bloodbank") return "/bloodbank.html";
     if (session) {
       return `/${portalId}.html`;
     }
@@ -101,16 +96,6 @@ export default function MediVerseLandingPage() {
       cta: "Manage Clinic Portal"
     },
     {
-      id: "emergency",
-      title: "Emergency & SOS Network",
-      icon: Ambulance,
-      accent: "from-red-500 to-rose-600",
-      accentBg: "bg-red-50 text-red-600 border-red-200",
-      badgeColor: "bg-red-100 text-red-800",
-      link: getPortalLink("emergency"),
-      cta: "Launch Emergency Ops"
-    },
-    {
       id: "doctor",
       title: "Physician & Specialist Portal",
       icon: Stethoscope,
@@ -119,16 +104,6 @@ export default function MediVerseLandingPage() {
       badgeColor: "bg-cyan-100 text-cyan-800",
       link: getPortalLink("doctor"),
       cta: "Launch Doctor Portal"
-    },
-    {
-      id: "bloodbank",
-      title: "Blood Bank & Donor Network",
-      icon: Droplet,
-      accent: "from-rose-500 to-red-600",
-      accentBg: "bg-rose-50 text-rose-600 border-rose-200",
-      badgeColor: "bg-rose-100 text-rose-800",
-      link: getPortalLink("bloodbank"),
-      cta: "View Blood Inventory"
     }
   ];
 
@@ -410,12 +385,12 @@ export default function MediVerseLandingPage() {
 
             {/* Feature 6 */}
             <div className="p-8 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-                <Ambulance className="h-6 w-6" />
+              <div className="h-12 w-12 rounded-2xl bg-cyan-100 text-cyan-600 flex items-center justify-center">
+                <Clock className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">Emergency SOS Command</h3>
+              <h3 className="text-lg font-bold text-slate-900">Clinic & Live OPD Queue</h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Rapid emergency triage with automated GPS coordinate transmission, doctor availability alerts, and live trauma response tracking.
+                Streamlined doctor appointment schedules, real-time patient queue token distribution, and estimated consultation wait times.
               </p>
             </div>
 

@@ -111,8 +111,6 @@ export default function MediVerseFooter() {
               'Hospital Admin',
               'Clinic Practice Hub',
               'Doctor Portal',
-              'Emergency Ops & SOS',
-              'Blood Bank Network',
             ].map((label) => (
               <li key={label} className="text-slate-400 text-xs font-medium flex items-center gap-1.5 select-none">
                 <ChevronRight size={13} className="text-slate-600 shrink-0" />
@@ -133,7 +131,7 @@ export default function MediVerseFooter() {
               'NIH RxTerms AI',
               'Live Bed Telemetry',
               'Diagnostic PDF Reports',
-              'Emergency Dispatch',
+              'Clinic OPD Queue Engine',
             ].map((label) => (
               <li key={label} className="text-slate-400 text-xs font-medium flex items-center gap-1.5 select-none">
                 <ChevronRight size={13} className="text-slate-600 shrink-0" />
