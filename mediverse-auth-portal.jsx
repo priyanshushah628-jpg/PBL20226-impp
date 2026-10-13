@@ -3,7 +3,7 @@ import MediVerseFooter from "./mediverse-footer.jsx";
 import {
   Mail, Lock, Eye, EyeOff, User, Phone, MapPin, Building2,
   ArrowRight, ArrowLeft, CheckCircle2, Sparkles, ShieldCheck,
-  Activity, HeartPulse, Ambulance, Droplets, AlertCircle,
+  Activity, HeartPulse, Heart, Ambulance, Droplets, AlertCircle,
   Plus, Trash2, X, Stethoscope, Home, KeyRound, Check, Pill
 } from "lucide-react";
 
@@ -41,6 +41,25 @@ import { BACKEND_URL } from "./apiConfig";
 /* ─── Backend API Integration ─── */
 const API_URL = `${BACKEND_URL}/api/auth`;
 
+function formatPersonName(name, email) {
+  if (name && typeof name === "string") {
+    const trimmed = name.trim();
+    if (trimmed && !trimmed.toLowerCase().includes("demo")) {
+      return trimmed;
+    }
+  }
+  if (!email) return "User";
+  const userPart = email.split("@")[0].toLowerCase();
+  if (userPart.includes("priyanshu")) {
+    return "Priyanshu";
+  }
+  const cleaned = userPart.replace(/[0-9]/g, "").replace(/[._-]/g, " ").trim();
+  if (cleaned) {
+    return cleaned.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+  }
+  return email.split("@")[0];
+}
+
 async function apiCall(endpoint, payload) {
   try {
     const res = await fetch(`${API_URL}${endpoint}`, {
@@ -75,10 +94,11 @@ async function apiCall(endpoint, payload) {
           : "patient";
 
 
+        const personName = formatPersonName(payload.name, payload.email);
         let userObj = {
-          id: "demo-user-1",
+          id: "user-" + Date.now(),
           email: payload.email,
-          name: payload.email.split("@")[0].replace(/[._]/g, " "),
+          name: personName,
           role: mockRole,
           accountStatus: "active",
           isVerified: true
@@ -87,7 +107,7 @@ async function apiCall(endpoint, payload) {
         if (mockRole === "patient") {
           userObj = {
             ...userObj,
-            name: payload.name || "Demo Patient",
+            name: personName,
             age: payload.age || "28",
             gender: payload.gender || "Male",
             bloodGroup: payload.bloodGroup || "O+",
@@ -1322,11 +1342,10 @@ const ROLE_META = {
 
 function SuccessPage({ user }) {
   const meta = ROLE_META[user.role] || ROLE_META.patient;
-  const Icon = meta.icon;
-  const displayName = user.name || user.ownerName || user.hospitalName || user.email.split("@")[0];
+  const displayName = formatPersonName(user.name, user.email);
 
   useEffect(() => {
-    localStorage.setItem("mediverse_session", JSON.stringify(user));
+    localStorage.setItem("mediverse_session", JSON.stringify({ ...user, name: displayName }));
     const timer = setTimeout(() => {
       window.location.href = meta.portal;
     }, 2200);
@@ -1334,43 +1353,33 @@ function SuccessPage({ user }) {
   }, []);
 
   return (
-    <div className="mv-root min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-6 text-white">
-      <div className="w-full max-w-md mv-fade-up bg-white text-slate-900 rounded-3xl shadow-2xl p-8 text-center relative overflow-hidden">
-        <div className="h-2 w-full bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-500 absolute top-0 left-0" />
-        
-        <div className="h-16 w-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 mt-2 shadow-inner">
-          <CheckCircle2 size={36} />
+    <AuthShell>
+      <div className="text-center py-2 space-y-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            Welcome to MediVerse!
+          </h1>
+          <p className="text-sm text-slate-600 mt-2 font-medium">
+            Hello, <span className="text-slate-900 font-extrabold">{displayName}</span>
+          </p>
         </div>
 
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-          Welcome to MediVerse!
-        </h1>
-        <p className="text-xs text-slate-500 mt-1 font-semibold">
-          Hello, <span className="text-slate-800 font-extrabold">{displayName}</span>
-        </p>
-
-        <div className="mt-6 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-left space-y-2">
-          <div className="flex justify-between text-xs">
-            <span className="text-slate-500 font-medium">Assigned Role</span>
-            <span className="font-extrabold text-blue-600 flex items-center gap-1">
-              <Icon size={13} /> {meta.label}
-            </span>
-          </div>
-          <div className="flex justify-between text-xs">
-            <span className="text-slate-500 font-medium">Account ID</span>
-            <span className="font-mono text-slate-700 font-bold">{user.email}</span>
-          </div>
+        <div className="bg-amber-50/40 border border-amber-200/80 rounded-2xl p-4 sm:p-5 flex items-center justify-between">
+          <span className="text-xs sm:text-sm font-semibold text-slate-600">Assigned Role</span>
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold shadow-2xs">
+            <Heart size={14} className="fill-rose-500 text-rose-500" /> {meta.label.replace(" Service", "").replace(" Store", "")}
+          </span>
         </div>
 
-        <div className="mt-6 flex items-center justify-center gap-2 p-3 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold">
-          <svg className="animate-spin h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24">
+        <div className="flex items-center justify-center gap-2.5 p-3.5 sm:p-4 bg-amber-50/50 border border-amber-200/70 rounded-2xl text-amber-900 text-xs sm:text-sm font-bold">
+          <svg className="animate-spin h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
           </svg>
-          Redirecting to {meta.label} Dashboard...
+          Redirecting to {meta.label.replace(" Service", "").replace(" Store", "")} Dashboard...
         </div>
       </div>
-    </div>
+    </AuthShell>
   );
 }
 
