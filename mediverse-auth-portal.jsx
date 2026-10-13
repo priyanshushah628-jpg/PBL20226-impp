@@ -658,7 +658,14 @@ const ROLES = [
 ];
 
 function RegisterPage({ go, prefillEmail = "", prefillName = "" }) {
-  const [role, setRole] = useState("patient");
+  const [role, setRole] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const r = params.get("role");
+      if (r && ROLES.some(x => x.id === r)) return r;
+    } catch (e) {}
+    return "patient";
+  });
   const [email, setEmail] = useState(prefillEmail);
   const [password, setPassword] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
@@ -1518,7 +1525,18 @@ function OtpVerificationPage({ context, go }) {
 
 /* ══════════════ ROOT ROUTER ══════════════ */
 export default function MediVerseAuth() {
-  const [page, setPage] = useState("login");
+  const getInitialPage = () => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const mode = (params.get("mode") || params.get("tab") || params.get("page") || "").toLowerCase();
+      if (mode === "register" || mode === "signup" || mode === "create" || mode === "sign-up") {
+        return "register";
+      }
+    } catch (e) {}
+    return "login";
+  };
+
+  const [page, setPage] = useState(getInitialPage);
   const [ctx, setCtx] = useState({});
 
   const go = (dest, data = {}) => {
