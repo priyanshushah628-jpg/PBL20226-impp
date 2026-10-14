@@ -1424,33 +1424,43 @@ function SuccessPage({ user }) {
   }, []);
 
   return (
-    <AuthShell>
-      <div className="text-center py-2 space-y-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Welcome to MediVerse!
-          </h1>
-          <p className="text-sm text-slate-600 mt-2 font-medium">
-            Hello, <span className="text-slate-900 font-extrabold">{displayName}</span>
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#faf8f5] flex flex-col items-center justify-center p-6 sm:p-12 mv-root relative">
+      <style>{FONTS}</style>
+      
+      {/* Brand Logo at Top */}
+      <div className="mb-6">
+        <Logo />
+      </div>
 
-        <div className="bg-amber-50/40 border border-amber-200/80 rounded-2xl p-4 sm:p-5 flex items-center justify-between">
-          <span className="text-xs sm:text-sm font-semibold text-slate-600">Assigned Role</span>
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold shadow-2xs">
-            <Heart size={14} className="fill-rose-500 text-rose-500" /> {meta.label.replace(" Service", "").replace(" Store", "")}
-          </span>
-        </div>
+      {/* Centered White Card */}
+      <div className="w-full max-w-[460px] bg-white p-8 sm:p-10 rounded-[28px] border border-stone-200/80 shadow-xl shadow-stone-200/50 mv-fade-up">
+        <div className="text-center space-y-6">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              Welcome to MediVerse!
+            </h1>
+            <p className="text-sm text-slate-600 mt-2 font-medium">
+              Hello, <span className="text-slate-900 font-extrabold">{displayName}</span>
+            </p>
+          </div>
 
-        <div className="flex items-center justify-center gap-2.5 p-3.5 sm:p-4 bg-amber-50/50 border border-amber-200/70 rounded-2xl text-amber-900 text-xs sm:text-sm font-bold">
-          <svg className="animate-spin h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-          </svg>
-          Redirecting to {meta.label.replace(" Service", "").replace(" Store", "")} Dashboard...
+          <div className="bg-[#fffdf2] border border-[#fde68a] rounded-2xl p-4 sm:p-5 flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-semibold text-slate-600">Assigned Role</span>
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold shadow-2xs">
+              <Heart size={14} className="fill-rose-500 text-rose-500" /> {meta.label.replace(" Service", "").replace(" Store", "")}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-center gap-2.5 p-3.5 sm:p-4 bg-[#fffdf2] border border-[#fde68a] rounded-2xl text-amber-900 text-xs sm:text-sm font-bold">
+            <svg className="animate-spin h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+            Redirecting to {meta.label.replace(" Service", "").replace(" Store", "")} Dashboard...
+          </div>
         </div>
       </div>
-    </AuthShell>
+    </div>
   );
 }
 
