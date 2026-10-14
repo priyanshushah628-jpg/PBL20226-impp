@@ -379,10 +379,13 @@ function GoogleBtn({ onPrompt, loading = false }) {
 
 function Divider() {
   return (
-    <div className="flex items-center gap-3 my-5">
-      <div className="flex-1 h-px bg-slate-200" />
-      <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">or continue with</span>
-      <div className="flex-1 h-px bg-slate-200" />
+    <div className="relative my-6 text-center">
+      <div className="absolute inset-0 flex items-center">
+        <div className="w-full border-t border-slate-200" />
+      </div>
+      <span className="relative bg-white px-3 text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+        OR CONTINUE WITH
+      </span>
     </div>
   );
 }
@@ -412,75 +415,68 @@ function ErrorBox({ msg }) {
 
 function AuthShell({ children, onBack }) {
   return (
-    <div className="min-h-screen bg-slate-50 flex mv-root">
+    <div className="min-h-screen bg-[#faf8f5] flex mv-root">
       <style>{FONTS}</style>
       
       {/* Left decorative panel (Enterprise Branding) */}
-      <div className="hidden lg:flex lg:w-1/2 bg-slate-950 relative overflow-hidden flex-col justify-between p-12 shrink-0 border-r border-slate-800">
-        {/* Glow ambient meshes */}
-        <div className="absolute top-0 right-0 w-[700px] h-[700px] bg-gradient-to-br from-blue-600/25 via-cyan-500/15 to-transparent rounded-full blur-[120px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-gradient-to-tr from-teal-500/20 to-blue-600/10 rounded-full blur-[100px] translate-y-1/3 -translate-x-1/4 pointer-events-none" />
+      <div className="hidden lg:flex lg:w-1/2 bg-[#0c0a08] relative overflow-hidden flex-col justify-between p-12 lg:p-16 shrink-0 border-r border-[#1a1815]">
         
-        {/* Top Header */}
+        {/* Top Header - Using our MediVerse Logo */}
         <div className="relative z-10 flex items-center justify-between">
           <Logo dark={true} />
         </div>
         
-        {/* Feature Highlights - Compact spacing & Simple Everyday Words */}
-        <div className="relative z-10 mt-8 mb-auto space-y-4 max-w-lg">
-          <h2 className="text-3xl sm:text-4xl font-black text-white leading-tight tracking-tight">
+        {/* Feature Highlights - Matching image */}
+        <div className="relative z-10 mt-12 mb-auto space-y-6 max-w-lg">
+          <h2 className="text-4xl sm:text-5xl font-black text-white leading-[1.18] tracking-tight">
             Intelligent Care, <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-amber-300">
+            <span className="text-[#f59e0b]">
               Connected & Unified.
             </span>
           </h2>
-          <p className="text-slate-400 text-sm leading-relaxed font-normal">
+          <p className="text-stone-400 text-sm sm:text-base leading-relaxed font-normal">
             Next-generation medical platform bridging patients, specialists, hospital networks, and licensed pharmacies with instant clinical speed.
           </p>
 
-          <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <div className="grid grid-cols-2 gap-3.5 pt-4">
             {[
-              { icon: ShieldCheck, label: "Safe & Secure Records" },
-              { icon: HeartPulse, label: "Live Hospital & ICU Beds" },
-              { icon: Stethoscope, label: "Consult Top Doctors" },
-              { icon: Pill, label: "Order Medicines Online" },
-            ].map((f, i) => (
-              <div key={i} className="flex items-center gap-2.5 p-3 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 shrink-0">
-                  <f.icon size={16} />
-                </div>
-                <span className="text-xs font-bold text-slate-300 leading-snug">{f.label}</span>
+              "Safe & Secure Records",
+              "Live Hospital & ICU Beds",
+              "Consult Top Doctors",
+              "Order Medicines Online",
+            ].map((label, i) => (
+              <div 
+                key={i} 
+                className="py-3 px-4 rounded-xl bg-[#141210] border border-[#24211d] text-xs font-semibold text-stone-300 text-center flex items-center justify-center transition-colors hover:border-[#38332c]"
+              >
+                {label}
               </div>
             ))}
           </div>
         </div>
 
         {/* Bottom Status */}
-        <div className="relative z-10 flex items-center justify-between text-xs text-slate-500 pt-6 border-t border-slate-900">
+        <div className="relative z-10 flex items-center justify-between text-xs text-stone-500 pt-6 border-t border-[#1a1815]">
           <span>© 2026 MediVerse AI Inc.</span>
-          <span className="text-slate-400 font-semibold">
+          <span className="text-stone-400 font-semibold">
             Unified Healthcare Platform
           </span>
         </div>
       </div>
 
       {/* Right Form Panel */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 overflow-y-auto mv-scroll mv-bg-canvas relative overflow-hidden">
-        {/* Ambient background glowing orbs */}
-        <div className="absolute top-0 right-0 w-[450px] h-[450px] bg-gradient-to-br from-cyan-400/15 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-gradient-to-tr from-teal-400/10 via-indigo-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
-
-        <div className="w-full max-w-[440px] mv-fade-up bg-white/95 backdrop-blur-xl p-7 sm:p-9 rounded-3xl border border-slate-200/90 shadow-2xl shadow-slate-300/50 relative z-10">
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 overflow-y-auto mv-scroll bg-[#faf8f5] relative">
+        <div className="w-full max-w-[460px] mv-fade-up bg-white p-8 sm:p-10 rounded-[28px] border border-stone-200/80 shadow-xl shadow-stone-200/40 relative z-10">
           
           <div className="lg:hidden mb-6 flex justify-between items-center">
             <Logo />
-            <a href="/" className="text-xs font-bold text-blue-600 hover:underline">Home</a>
+            <a href="/" className="text-xs font-bold text-amber-600 hover:underline">Home</a>
           </div>
 
           {onBack && (
             <button 
               onClick={onBack} 
-              className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 mb-5 cursor-pointer transition-colors font-bold"
+              className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-800 mb-5 cursor-pointer transition-colors font-bold"
             >
               <ArrowLeft size={14} /> Back
             </button>
@@ -488,7 +484,7 @@ function AuthShell({ children, onBack }) {
 
           {children}
 
-          </div>
+        </div>
       </div>
     </div>
   );
@@ -499,6 +495,7 @@ function LoginPage({ go }) {
   const [selectedRole, setSelectedRole] = useState("patient");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -584,7 +581,7 @@ function LoginPage({ go }) {
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">Welcome Back</h1>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 mb-6">
+      <div className="grid grid-cols-2 gap-3 mb-6">
         {[
           { role: "patient", name: "Patient" },
           { role: "medical", name: "Medical Centers" },
@@ -597,15 +594,13 @@ function LoginPage({ go }) {
               key={d.role}
               type="button"
               onClick={() => handleSelectRole(d.role)}
-              className={`flex items-center justify-center py-3 px-2 rounded-xl text-center transition-all cursor-pointer ${
+              className={`py-3 px-3 rounded-xl text-center transition-all cursor-pointer text-xs sm:text-sm ${
                 isSelected
-                  ? "bg-amber-50/90 border-2 border-amber-500 shadow-sm text-amber-950 font-black"
-                  : "bg-white border border-slate-200/90 hover:border-amber-400 hover:bg-amber-50/50 shadow-2xs text-slate-800 font-bold"
+                  ? "border-2 border-[#f59e0b] bg-white text-slate-900 font-bold shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 font-medium hover:border-slate-300"
               }`}
             >
-              <span className="text-xs sm:text-sm tracking-tight">
-                {d.name}
-              </span>
+              {d.name}
             </button>
           );
         })}
@@ -616,40 +611,74 @@ function LoginPage({ go }) {
         <input type="text" name="fake_usernamestub" style={{ display: "none" }} tabIndex={-1} autoComplete="off" />
         <input type="password" name="fake_passwordstub" style={{ display: "none" }} tabIndex={-1} autoComplete="new-password" />
 
-        <InputField 
-          icon={Mail} 
-          label="Email Address" 
-          type="email" 
-          name="user_email_address"
-          autoComplete="off"
-          placeholder="Enter email" 
-          value={email} 
-          onChange={e => setEmail(e.target.value)} 
-        />
-        <PasswordField 
-          label="Password" 
-          name="user_secret_password"
-          autoComplete="new-password"
-          value={password} 
-          onChange={e => setPassword(e.target.value)} 
-          placeholder="Enter password" 
-        />
-        
-        <div className="flex justify-end pt-0.5">
-          <button 
-            type="button" 
-            onClick={() => go("forgot")} 
-            className="text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
-          >
-            Forgot password?
-          </button>
+        <div>
+          <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase mb-1.5">
+            EMAIL ADDRESS <span className="text-[#ea580c]">*</span>
+          </label>
+          <input 
+            type="email" 
+            name="user_email_address"
+            autoComplete="off"
+            placeholder="admin@somaiya.edu" 
+            value={email} 
+            onChange={e => setEmail(e.target.value)} 
+            required
+            className="w-full px-4 py-3 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase">
+              PASSWORD <span className="text-[#ea580c]">*</span>
+            </label>
+            <button 
+              type="button" 
+              onClick={() => go("forgot")} 
+              className="text-xs font-semibold text-[#b45309] hover:underline cursor-pointer"
+            >
+              Forgot password?
+            </button>
+          </div>
+          <div className="relative">
+            <input 
+              type={showPassword ? "text" : "password"} 
+              name="user_secret_password"
+              autoComplete="new-password"
+              placeholder="••••••••" 
+              value={password} 
+              onChange={e => setPassword(e.target.value)} 
+              required
+              className="w-full px-4 py-3 pr-10 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+            />
+            <button 
+              type="button" 
+              onClick={() => setShowPassword(s => !s)} 
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
         </div>
 
         <ErrorBox msg={error} />
         
-        <PrimaryBtn type="submit" loading={loading}>
-          Sign In to Portal <ArrowRight size={16} />
-        </PrimaryBtn>
+        <button 
+          type="submit" 
+          disabled={loading}
+          className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#d97706] hover:to-[#c2410c] text-white text-sm font-bold shadow-md shadow-orange-500/20 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+        >
+          {loading ? (
+            <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+          ) : (
+            <>
+              Sign In to Portal <ArrowRight size={16} />
+            </>
+          )}
+        </button>
       </form>
 
       <Divider />
@@ -659,8 +688,9 @@ function LoginPage({ go }) {
       <div className="text-center text-xs text-slate-500 mt-6 font-medium">
         Don't have an account yet?{" "}
         <button 
+          type="button"
           onClick={() => go("register")} 
-          className="text-amber-600 font-extrabold hover:underline cursor-pointer"
+          className="text-[#ea580c] font-bold hover:underline cursor-pointer"
         >
           Create one free
         </button>
