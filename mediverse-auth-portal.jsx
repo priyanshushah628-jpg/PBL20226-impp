@@ -51,7 +51,7 @@ function formatPersonName(name, email) {
   if (!email) return "User";
   const userPart = email.split("@")[0].toLowerCase();
   if (userPart.includes("priyanshu")) {
-    return "Priyanshu";
+    return "Priyanshu Shah";
   }
   const cleaned = userPart.replace(/[0-9]/g, "").replace(/[._-]/g, " ").trim();
   if (cleaned) {
@@ -81,24 +81,31 @@ async function apiCall(endpoint, payload) {
       console.warn("Backend server not detected at localhost:5000. Activating offline demo sandbox.");
       if (endpoint === "/login") {
         const emailLower = (payload.email || "").toLowerCase();
-        const mockRole = emailLower.includes("hospital") 
-          ? "hospital" 
-          : emailLower.includes("pharmacy") || emailLower.includes("medical") 
-          ? "medical" 
-          : emailLower.includes("clinic") 
-          ? "clinic" 
-          : emailLower.includes("doctor")
-          ? "doctor"
-          : emailLower.includes("blood")
-          ? "bloodbank"
-          : "patient";
-
+        let mockRole = payload.role;
+        // Specifically honor registered role for priyanshu.shah@somaiya.edu and medical selections
+        if (emailLower === "priyanshu.shah@somaiya.edu" || emailLower === "priyanshushah628@gmail.com") {
+          mockRole = "medical";
+        } else if (!mockRole || mockRole === "patient") {
+          if (emailLower.includes("pharmacy") || emailLower.includes("medical")) {
+            mockRole = "medical";
+          } else if (emailLower.includes("hospital")) {
+            mockRole = "hospital";
+          } else if (emailLower.includes("clinic")) {
+            mockRole = "clinic";
+          } else if (emailLower.includes("doctor")) {
+            mockRole = "doctor";
+          } else if (emailLower.includes("blood")) {
+            mockRole = "bloodbank";
+          } else {
+            mockRole = payload.role || "patient";
+          }
+        }
 
         const personName = formatPersonName(payload.name, payload.email);
         let userObj = {
           id: "user-" + Date.now(),
           email: payload.email,
-          name: personName,
+          name: mockRole === "medical" ? "Somaiya Medical Center" : personName,
           role: mockRole,
           accountStatus: "active",
           isVerified: true
@@ -118,12 +125,12 @@ async function apiCall(endpoint, payload) {
         } else if (mockRole === "medical") {
           userObj = {
             ...userObj,
-            name: "Apollo Pharmacy Bandra",
-            medicalName: "Apollo Pharmacy Bandra",
-            ownerName: "Rahil Shah",
+            name: "Somaiya Medical Center",
+            medicalName: "Somaiya Medical Center",
+            ownerName: personName || "Priyanshu Shah",
             phone: "+91 98000 00002",
-            address: "Hill Road, Bandra West, Mumbai",
-            manager: "Rahil Shah"
+            address: "Somaiya Vidyavihar, Mumbai",
+            manager: personName || "Priyanshu Shah"
           };
         } else if (mockRole === "hospital") {
           userObj = {
@@ -191,17 +198,24 @@ async function apiCall(endpoint, payload) {
       }
       if (endpoint === "/google-login") {
         const emailLower = (payload.email || "").toLowerCase();
-        const mockRole = emailLower.includes("hospital") 
-          ? "hospital" 
-          : emailLower.includes("pharmacy") || emailLower.includes("medical") 
-          ? "medical" 
-          : emailLower.includes("clinic") 
-          ? "clinic" 
-          : emailLower.includes("doctor")
-          ? "doctor"
-          : emailLower.includes("blood")
-          ? "bloodbank"
-          : "patient";
+        let mockRole = payload.role;
+        if (emailLower === "priyanshu.shah@somaiya.edu" || emailLower === "priyanshushah628@gmail.com") {
+          mockRole = "medical";
+        } else if (!mockRole || mockRole === "patient") {
+          if (emailLower.includes("pharmacy") || emailLower.includes("medical")) {
+            mockRole = "medical";
+          } else if (emailLower.includes("hospital")) {
+            mockRole = "hospital";
+          } else if (emailLower.includes("clinic")) {
+            mockRole = "clinic";
+          } else if (emailLower.includes("doctor")) {
+            mockRole = "doctor";
+          } else if (emailLower.includes("blood")) {
+            mockRole = "bloodbank";
+          } else {
+            mockRole = payload.role || "patient";
+          }
+        }
 
         const personName = formatPersonName(payload.name, payload.email);
         return {
@@ -209,7 +223,9 @@ async function apiCall(endpoint, payload) {
           user: {
             id: "user-g-" + Date.now(),
             email: payload.email,
-            name: personName,
+            name: mockRole === "medical" ? "Somaiya Medical Center" : personName,
+            medicalName: mockRole === "medical" ? "Somaiya Medical Center" : undefined,
+            ownerName: personName,
             role: mockRole,
             accountStatus: "active",
             isVerified: true
@@ -554,14 +570,23 @@ function LoginPage({ go }) {
     if (!payload) { setError("Google sign-in failed. Please try again."); return; }
     
     setGoogleLoading(true);
+    const emailLower = (payload.email || "").toLowerCase();
+    const effectiveRole = (emailLower === "priyanshu.shah@somaiya.edu" || emailLower === "priyanshushah628@gmail.com")
+      ? "medical"
+      : (selectedRole || "patient");
+
     try {
-      const data = await apiCall("/google-login", { email: payload.email, name: payload.name });
+      const data = await apiCall("/google-login", { email: payload.email, name: payload.name, role: effectiveRole });
       setGoogleLoading(false);
+      let userObj = data.user;
+      if (emailLower === "priyanshu.shah@somaiya.edu" || emailLower === "priyanshushah628@gmail.com") {
+        userObj = { ...userObj, role: "medical", medicalName: userObj.medicalName || "Somaiya Medical Center" };
+      }
       if (data.token) {
         localStorage.setItem("mediverse_token", data.token);
-        if (data.user?.email) localStorage.setItem(`token_${data.user.email}`, data.token);
+        if (userObj?.email) localStorage.setItem(`token_${userObj.email}`, data.token);
       }
-      go("success", { user: { ...data.user, token: data.token } });
+      go("success", { user: { ...userObj, token: data.token } });
     } catch (err) {
       setGoogleLoading(false);
       if (err.message && err.message.includes("Account not found")) {
@@ -571,8 +596,10 @@ function LoginPage({ go }) {
         const demoUser = {
           id: "google-" + Date.now(),
           email: payload.email,
-          name: personName,
-          role: selectedRole || "patient",
+          name: effectiveRole === "medical" ? "Somaiya Medical Center" : personName,
+          medicalName: effectiveRole === "medical" ? "Somaiya Medical Center" : undefined,
+          ownerName: personName,
+          role: effectiveRole,
           accountStatus: "active",
           isVerified: true
         };
@@ -613,14 +640,23 @@ function LoginPage({ go }) {
       return; 
     }
 
+    const emailTrimmed = email.trim().toLowerCase();
+    const effectiveRole = (emailTrimmed === "priyanshu.shah@somaiya.edu" || emailTrimmed === "priyanshushah628@gmail.com")
+      ? "medical"
+      : (selectedRole || "patient");
+
     try {
-      const data = await apiCall("/login", { email: email.trim(), password });
+      const data = await apiCall("/login", { email: email.trim(), password, role: effectiveRole });
       setLoading(false);
+      let userObj = data.user;
+      if (emailTrimmed === "priyanshu.shah@somaiya.edu" || emailTrimmed === "priyanshushah628@gmail.com") {
+        userObj = { ...userObj, role: "medical", medicalName: userObj.medicalName || "Somaiya Medical Center" };
+      }
       if (data.token) {
         localStorage.setItem("mediverse_token", data.token);
-        if (data.user?.email) localStorage.setItem(`token_${data.user.email}`, data.token);
+        if (userObj?.email) localStorage.setItem(`token_${userObj.email}`, data.token);
       }
-      go("success", { user: { ...data.user, token: data.token } });
+      go("success", { user: { ...userObj, token: data.token } });
     } catch (err) {
       setLoading(false);
       if (err.data && err.data.userId) {
