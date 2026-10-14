@@ -189,6 +189,33 @@ async function apiCall(endpoint, payload) {
       if (endpoint === "/resend-email-otp") {
         return { success: true };
       }
+      if (endpoint === "/google-login") {
+        const emailLower = (payload.email || "").toLowerCase();
+        const mockRole = emailLower.includes("hospital") 
+          ? "hospital" 
+          : emailLower.includes("pharmacy") || emailLower.includes("medical") 
+          ? "medical" 
+          : emailLower.includes("clinic") 
+          ? "clinic" 
+          : emailLower.includes("doctor")
+          ? "doctor"
+          : emailLower.includes("blood")
+          ? "bloodbank"
+          : "patient";
+
+        const personName = formatPersonName(payload.name, payload.email);
+        return {
+          token: "demo-jwt-g-" + Date.now(),
+          user: {
+            id: "user-g-" + Date.now(),
+            email: payload.email,
+            name: personName,
+            role: mockRole,
+            accountStatus: "active",
+            isVerified: true
+          }
+        };
+      }
     }
     throw err;
   }
@@ -517,6 +544,20 @@ function LoginPage({ go }) {
       setGoogleLoading(false);
       if (err.message && err.message.includes("Account not found")) {
         go("register", { prefillEmail: payload.email, prefillName: payload.name });
+      } else if (err.message && (err.message.includes("Failed to fetch") || err.message.includes("NetworkError"))) {
+        const personName = formatPersonName(payload.name, payload.email);
+        const demoUser = {
+          id: "google-" + Date.now(),
+          email: payload.email,
+          name: personName,
+          role: selectedRole || "patient",
+          accountStatus: "active",
+          isVerified: true
+        };
+        const token = "token-" + Date.now();
+        localStorage.setItem("mediverse_token", token);
+        localStorage.setItem(`token_${demoUser.email}`, token);
+        go("success", { user: { ...demoUser, token } });
       } else {
         setError(err.message || "Google sign-in error");
       }
