@@ -10,7 +10,10 @@ const {
   login,
   googleLogin,
   updateProfile,
-  getProfile
+  getProfile,
+  forgotPassword,
+  verifyResetOtp,
+  resetPassword
 } = require('../controllers/authController');
 
 router.post('/validate-email', validateEmailEndpoint);
@@ -21,6 +24,9 @@ router.post('/resend-email-otp', resendEmailOtp);
 router.post('/resend-phone-otp', resendPhoneOtp);
 router.post('/login', login);
 router.post('/google-login', googleLogin);
+router.post('/forgot-password', forgotPassword);
+router.post('/verify-reset-otp', verifyResetOtp);
+router.post('/reset-password', resetPassword);
 router.get('/profile', getProfile);
 router.put('/profile', updateProfile);
 router.post('/profile', updateProfile);

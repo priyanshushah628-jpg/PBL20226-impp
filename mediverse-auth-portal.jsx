@@ -216,6 +216,28 @@ async function apiCall(endpoint, payload) {
           }
         };
       }
+      if (endpoint === "/forgot-password") {
+        console.log(`\n======================================`);
+        console.log(`✉️ [DEMO] PASSWORD RESET OTP FOR ${payload.email}: 123456`);
+        console.log(`======================================\n`);
+        return {
+          success: true,
+          message: "Password reset OTP sent to your registered email.",
+          email: payload.email
+        };
+      }
+      if (endpoint === "/verify-reset-otp") {
+        return {
+          success: true,
+          message: "OTP verified successfully."
+        };
+      }
+      if (endpoint === "/reset-password") {
+        return {
+          success: true,
+          message: "Password has been reset successfully. Old password has been permanently erased."
+        };
+      }
     }
     throw err;
   }
@@ -1466,47 +1488,315 @@ function SuccessPage({ user }) {
 
 /* ══════════════ 6. FORGOT PASSWORD ══════════════ */
 function ForgotPage({ go }) {
+  const [step, setStep] = useState(1); // 1: Email, 2: OTP & New Password, 3: Success
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown > 0) {
+      const timer = setTimeout(() => setCooldown(c => c - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [cooldown]);
+
+  const strength = (() => {
+    let s = 0;
+    if (newPassword.length >= 8) s++;
+    if (/[A-Z]/.test(newPassword)) s++;
+    if (/[0-9]/.test(newPassword)) s++;
+    if (/[^A-Za-z0-9]/.test(newPassword)) s++;
+    return s;
+  })();
+  const strengthLabel = ["", "Weak", "Fair", "Good", "Strong"][strength];
+  const strengthColor = ["", "bg-rose-500", "bg-amber-500", "bg-blue-500", "bg-emerald-500"][strength];
+
+  // STEP 1: Send OTP to registered email
+  const handleRequestOtp = async (e) => {
+    e.preventDefault();
+    setError("");
+    const normalizedEmail = (email || "").trim().toLowerCase();
+    if (!normalizedEmail) {
+      setError("Please enter your registered email address.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await apiCall("/forgot-password", { email: normalizedEmail });
+      setLoading(false);
+      setStep(2);
+      setCooldown(60);
+    } catch (err) {
+      setLoading(false);
+      setError(err.message || "Failed to send reset OTP. Please check your email address.");
+    }
+  };
+
+  // Resend OTP
+  const handleResendOtp = async () => {
+    if (cooldown > 0) return;
+    setError("");
+    setLoading(true);
+    try {
+      await apiCall("/forgot-password", { email: email.trim().toLowerCase() });
+      setLoading(false);
+      setCooldown(60);
+    } catch (err) {
+      setLoading(false);
+      setError(err.message || "Failed to resend OTP.");
+    }
+  };
+
+  // STEP 2: Verify OTP and save new password (erasing old password forever)
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setError("");
+    const normalizedEmail = (email || "").trim().toLowerCase();
+    const cleanOtp = (otp || "").trim();
+
+    if (!cleanOtp || cleanOtp.length !== 6) {
+      setError("Please enter the 6-digit OTP sent to your email.");
+      return;
+    }
+    if (!newPassword || newPassword.length < 8) {
+      setError("New password must be at least 8 characters long.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match. Please verify both fields.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await apiCall("/reset-password", {
+        email: normalizedEmail,
+        otp: cleanOtp,
+        newPassword,
+        confirmPassword
+      });
+      setLoading(false);
+      setStep(3);
+    } catch (err) {
+      setLoading(false);
+      setError(err.message || "Failed to reset password. Please verify the OTP code.");
+    }
+  };
 
   return (
-    <AuthShell onBack={() => go("login")}>
-      <div className="mb-6">
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Reset Password</h1>
-        <p className="text-xs text-slate-500 mt-1">We'll dispatch a secure recovery token to your inbox</p>
-      </div>
-
-      {sent ? (
-        <div className="text-center space-y-4 py-4">
-          <div className="h-14 w-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-            <CheckCircle2 size={30} />
+    <AuthShell onBack={() => step === 1 ? go("login") : setStep(1)}>
+      {step === 1 && (
+        <>
+          <div className="mb-6">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Forgot Password?</h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Enter your registered email and we'll dispatch a secure verification OTP.
+            </p>
           </div>
-          <h3 className="text-sm font-extrabold text-slate-800">Password Reset Dispatched!</h3>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Check your inbox at <b className="text-slate-700">{email}</b> and follow the instructions to set a new password.
-          </p>
+
+          <form onSubmit={handleRequestOtp} className="space-y-4" autoComplete="off">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase mb-1.5">
+                REGISTERED EMAIL ADDRESS <span className="text-[#ea580c]">*</span>
+              </label>
+              <input 
+                type="email" 
+                name="forgot_email"
+                autoComplete="off"
+                placeholder="you@example.com" 
+                value={email} 
+                onChange={e => setEmail(e.target.value)} 
+                required
+                className="w-full px-4 py-3 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+              />
+            </div>
+
+            <ErrorBox msg={error} />
+
+            <button 
+              type="submit" 
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#d97706] hover:to-[#c2410c] text-white text-sm font-bold shadow-md shadow-orange-500/20 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+            >
+              {loading ? (
+                <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+              ) : (
+                <>Send Verification OTP <ArrowRight size={16} /></>
+              )}
+            </button>
+
+            <div className="text-center pt-2">
+              <button 
+                type="button" 
+                onClick={() => go("login")} 
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+              >
+                Remember password? <span className="text-[#ea580c] font-bold">Sign In</span>
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+
+      {step === 2 && (
+        <>
+          <div className="mb-6">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Enter OTP & Set Password</h1>
+            <p className="text-xs text-slate-500 mt-1">
+              OTP sent to <b className="text-slate-800">{email}</b>. Old password will be permanently erased.
+            </p>
+          </div>
+
+          <form onSubmit={handleResetPassword} className="space-y-4" autoComplete="off">
+            {/* OTP Input */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase">
+                  ENTER 6-DIGIT OTP <span className="text-[#ea580c]">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={cooldown > 0 || loading}
+                  className="text-xs font-semibold text-[#b45309] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}
+                </button>
+              </div>
+              <input 
+                type="text" 
+                maxLength={6}
+                name="reset_otp"
+                placeholder="123456" 
+                value={otp} 
+                onChange={e => setOtp(e.target.value.replace(/[^0-9]/g, ''))} 
+                required
+                className="w-full px-4 py-3 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-center font-mono font-black text-lg tracking-[0.4em] placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+              />
+            </div>
+
+            {/* New Password Input */}
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase mb-1.5">
+                NEW PASSWORD <span className="text-[#ea580c]">*</span>
+              </label>
+              <div className="relative">
+                <input 
+                  type={showPassword ? "text" : "password"} 
+                  name="new_password"
+                  placeholder="Min. 8 characters" 
+                  value={newPassword} 
+                  onChange={e => setNewPassword(e.target.value)} 
+                  required
+                  className="w-full px-4 py-3 pr-10 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+                />
+                <button 
+                  type="button" 
+                  onClick={() => setShowPassword(s => !s)} 
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              {newPassword.length > 0 && (
+                <div className="mt-2 space-y-1">
+                  <div className="flex gap-1.5">
+                    {[1, 2, 3, 4].map(i => (
+                      <div 
+                        key={i} 
+                        className={`h-1.5 flex-1 rounded-full transition-all ${i <= strength ? strengthColor : "bg-slate-200"}`} 
+                      />
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-slate-400 font-medium">
+                    Password Strength: <span className="font-bold text-slate-700">{strengthLabel}</span>
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Confirm New Password Input */}
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase mb-1.5">
+                CONFIRM NEW PASSWORD <span className="text-[#ea580c]">*</span>
+              </label>
+              <div className="relative">
+                <input 
+                  type={showConfirmPassword ? "text" : "password"} 
+                  name="confirm_password"
+                  placeholder="Re-enter new password" 
+                  value={confirmPassword} 
+                  onChange={e => setConfirmPassword(e.target.value)} 
+                  required
+                  className="w-full px-4 py-3 pr-10 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+                />
+                <button 
+                  type="button" 
+                  onClick={() => setShowConfirmPassword(s => !s)} 
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                >
+                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl flex items-start gap-2.5">
+              <ShieldCheck size={16} className="text-amber-600 shrink-0 mt-0.5" />
+              <p className="text-[11px] text-amber-900 leading-relaxed font-medium">
+                Upon saving, your old password will be <b>erased forever</b> and replaced with your new secure password in our database.
+              </p>
+            </div>
+
+            <ErrorBox msg={error} />
+
+            <button 
+              type="submit" 
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#d97706] hover:to-[#c2410c] text-white text-sm font-bold shadow-md shadow-orange-500/20 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+            >
+              {loading ? (
+                <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+              ) : (
+                <>Save New Password <Check size={16} /></>
+              )}
+            </button>
+          </form>
+        </>
+      )}
+
+      {step === 3 && (
+        <div className="text-center space-y-5 py-4">
+          <div className="h-16 w-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
+            <CheckCircle2 size={36} />
+          </div>
+          <div>
+            <h2 className="text-xl font-black text-slate-900">Password Reset Successfully!</h2>
+            <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+              Your old password has been permanently erased from our dataset. Your new password has been securely saved.
+            </p>
+          </div>
           <button 
+            type="button"
             onClick={() => go("login")} 
-            className="text-xs text-blue-600 font-extrabold hover:underline cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#d97706] hover:to-[#c2410c] text-white text-sm font-bold shadow-md shadow-orange-500/20 active:scale-[0.99] transition-all cursor-pointer"
           >
-            ← Back to Sign In
+            Sign In with New Password <ArrowRight size={16} />
           </button>
         </div>
-      ) : (
-        <form onSubmit={e => { e.preventDefault(); setLoading(true); setTimeout(() => { setLoading(false); setSent(true); }, 700); }} className="space-y-4">
-          <InputField 
-            icon={Mail} 
-            label="Registered Email Address" 
-            type="email" 
-            placeholder="you@example.com" 
-            value={email} 
-            onChange={e => setEmail(e.target.value)} 
-          />
-          <PrimaryBtn type="submit" loading={loading}>
-            Send Recovery Link <ArrowRight size={16} />
-          </PrimaryBtn>
-        </form>
       )}
     </AuthShell>
   );
