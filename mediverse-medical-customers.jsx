@@ -83,7 +83,7 @@ export default function MedicalCustomers({ currentStore }) {
               <input 
                 type="text"
                 placeholder="Search by name or number..."
-                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200 transition-all"
+                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -100,7 +100,7 @@ export default function MedicalCustomers({ currentStore }) {
                   <th className="px-5 py-3 border-b border-slate-100">
                     <input 
                       type="checkbox" 
-                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                      className="rounded border-slate-300 text-amber-500 focus:ring-amber-400 w-4 h-4 cursor-pointer"
                       checked={selectedCustomers.length > 0 && selectedCustomers.length === filteredCustomers.length}
                       onChange={selectAll}
                     />
@@ -115,11 +115,11 @@ export default function MedicalCustomers({ currentStore }) {
                   <tr><td colSpan="4" className="p-10 text-center text-sm font-semibold text-slate-400">No customers found. Make a sale to save a customer!</td></tr>
                 ) : (
                   filteredCustomers.map((cust, i) => (
-                    <tr key={i} className={`transition-colors border-b border-slate-50 ${selectedCustomers.includes(cust.phone) ? "bg-blue-50/40" : "hover:bg-slate-50/50"}`}>
+                    <tr key={i} className={`transition-colors border-b border-slate-50 ${selectedCustomers.includes(cust.phone) ? "bg-amber-50/50" : "hover:bg-slate-50/50"}`}>
                       <td className="px-5 py-4 w-10">
                         <input 
                           type="checkbox" 
-                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                          className="rounded border-slate-300 text-amber-500 focus:ring-amber-400 w-4 h-4 cursor-pointer"
                           checked={selectedCustomers.includes(cust.phone)}
                           onChange={() => toggleSelectCustomer(cust.phone)}
                         />

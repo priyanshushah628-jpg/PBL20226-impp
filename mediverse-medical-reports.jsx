@@ -51,7 +51,7 @@ export default function MedicalReports({ currentStore }) {
               key={filter}
               onClick={() => setDateFilter(filter)}
               className={`px-4 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer ${
-                dateFilter === filter ? "bg-blue-50 text-blue-600" : "text-slate-500 hover:bg-slate-50"
+                dateFilter === filter ? "bg-amber-100 text-amber-950 border border-amber-300 font-bold" : "text-slate-500 hover:bg-slate-50"
               }`}
             >
               {filter === "all" ? "All Time" : `This ${filter}`}
@@ -90,7 +90,7 @@ export default function MedicalReports({ currentStore }) {
           <button 
             onClick={() => setReportType("sales")}
             className={`flex-1 py-4 text-sm font-bold transition-colors border-b-2 cursor-pointer ${
-              reportType === "sales" ? "border-blue-500 text-blue-600 bg-blue-50/30" : "border-transparent text-slate-500 hover:bg-slate-50"
+              reportType === "sales" ? "border-amber-500 text-amber-900 bg-amber-50/50" : "border-transparent text-slate-500 hover:bg-slate-50"
             }`}
           >
             Sales Report
@@ -98,7 +98,7 @@ export default function MedicalReports({ currentStore }) {
           <button 
             onClick={() => setReportType("purchases")}
             className={`flex-1 py-4 text-sm font-bold transition-colors border-b-2 cursor-pointer ${
-              reportType === "purchases" ? "border-blue-500 text-blue-600 bg-blue-50/30" : "border-transparent text-slate-500 hover:bg-slate-50"
+              reportType === "purchases" ? "border-amber-500 text-amber-900 bg-amber-50/50" : "border-transparent text-slate-500 hover:bg-slate-50"
             }`}
           >
             Purchases Report
@@ -126,7 +126,7 @@ export default function MedicalReports({ currentStore }) {
                       <td className="px-5 py-3 text-xs font-semibold text-slate-500">
                         {new Date(sale.date).toLocaleDateString()} {new Date(sale.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                       </td>
-                      <td className="px-5 py-3 text-xs font-bold text-blue-600">{sale.id}</td>
+                      <td className="px-5 py-3 text-xs font-bold text-amber-800">{sale.id}</td>
                       <td className="px-5 py-3 text-xs font-semibold text-slate-700">{sale.customerName || sale.patient || "Walk-in Customer"}</td>
                       <td className="px-5 py-3 text-xs font-semibold text-slate-600">
                         {Array.isArray(sale.items) 

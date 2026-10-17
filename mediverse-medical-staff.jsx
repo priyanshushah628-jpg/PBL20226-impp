@@ -142,7 +142,7 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
       {/* 2. Dashboard Statistics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex items-start gap-4">
-          <div className="h-10 w-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center shrink-0">
             <ClipboardList size={20} />
           </div>
           <div>
@@ -189,14 +189,14 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
           <input 
             type="text" 
             placeholder="Search employees by name or phone..." 
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-100 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-100 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
         <div className="relative w-full sm:w-48 shrink-0">
           <select 
-            className="w-full pl-4 pr-10 py-2 bg-slate-50 border border-slate-100 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer appearance-none"
+            className="w-full pl-4 pr-10 py-2 bg-slate-50 border border-slate-100 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all cursor-pointer appearance-none"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
           >
@@ -313,7 +313,7 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                   <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Full Name *</label>
                   <div className="relative">
                     <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input required type="text" placeholder="e.g. Rahul Sharma" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm" value={name} onChange={e=>setName(e.target.value)} />
+                    <input required type="text" placeholder="e.g. Rahul Sharma" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm" value={name} onChange={e=>setName(e.target.value)} />
                   </div>
                 </div>
 
@@ -322,14 +322,14 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                     <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Phone Number</label>
                     <div className="relative">
                       <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input type="tel" placeholder="10-digit number" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm" value={phone} onChange={e=>setPhone(e.target.value)} />
+                      <input type="tel" placeholder="10-digit number" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm" value={phone} onChange={e=>setPhone(e.target.value)} />
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Position</label>
                     <div className="relative">
                       <Briefcase size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <select className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm cursor-pointer appearance-none" value={position} onChange={e=>setPosition(e.target.value)}>
+                      <select className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm cursor-pointer appearance-none" value={position} onChange={e=>setPosition(e.target.value)}>
                         <option>Pharmacist</option>
                         <option>Cashier</option>
                         <option>Manager</option>
@@ -345,14 +345,14 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                     <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Monthly Salary (₹) *</label>
                     <div className="relative">
                       <DollarSign size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input required type="number" min="0" placeholder="e.g. 25000" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm" value={salary} onChange={e=>setSalary(e.target.value)} />
+                      <input required type="number" min="0" placeholder="e.g. 25000" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm" value={salary} onChange={e=>setSalary(e.target.value)} />
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Joining Date *</label>
                     <div className="relative">
                       <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input required type="date" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm" value={joiningDate} onChange={e=>setJoiningDate(e.target.value)} />
+                      <input required type="date" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm" value={joiningDate} onChange={e=>setJoiningDate(e.target.value)} />
                     </div>
                   </div>
                 </div>
@@ -362,7 +362,7 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                 <button type="button" onClick={() => setShowAddModal(false)} className="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer">
                   Cancel
                 </button>
-                <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl font-bold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer">
+                <button type="submit" className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 px-6 py-2.5 rounded-xl font-black text-sm transition-all shadow-lg shadow-amber-500/20 flex items-center gap-2 cursor-pointer">
                   Save Employee
                 </button>
               </div>
@@ -406,21 +406,21 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                     <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Amount Paying (₹) *</label>
                     <div className="relative">
                       <DollarSign size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input required type="number" min="1" placeholder="e.g. 5000" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm" value={payAmount} onChange={e=>setPayAmount(e.target.value)} />
+                      <input required type="number" min="1" placeholder="e.g. 5000" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm" value={payAmount} onChange={e=>setPayAmount(e.target.value)} />
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Payment Date *</label>
                     <div className="relative">
                       <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input required type="date" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm" value={payDate} onChange={e=>setPayDate(e.target.value)} />
+                      <input required type="date" className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm" value={payDate} onChange={e=>setPayDate(e.target.value)} />
                     </div>
                   </div>
                 </div>
                 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Notes (Optional)</label>
-                  <textarea placeholder="E.g. November 2026 Salary" className="w-full p-3.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm h-20 resize-none" value={payNotes} onChange={e=>setPayNotes(e.target.value)}></textarea>
+                  <textarea placeholder="E.g. November 2026 Salary" className="w-full p-3.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm h-20 resize-none" value={payNotes} onChange={e=>setPayNotes(e.target.value)}></textarea>
                 </div>
               </div>
 
@@ -433,7 +433,7 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                 <button type="button" onClick={() => setShowPayModal(false)} className="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer">
                   Cancel
                 </button>
-                <button type="submit" className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-2.5 rounded-xl font-bold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer">
+                <button type="submit" className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 px-6 py-2.5 rounded-xl font-black text-sm transition-all shadow-lg shadow-amber-500/20 flex items-center gap-2 cursor-pointer">
                   Confirm Payment
                 </button>
               </div>

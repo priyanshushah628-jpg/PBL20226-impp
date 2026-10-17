@@ -19,14 +19,36 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
   const [searchError, setSearchError] = useState("");
   
   const inputRef = useRef(null);
+  const dropdownRef = useRef(null);
+  const suppressSuggestionsRef = useRef(false);
 
   // Auto-focus barcode input
   useEffect(() => {
     if (inputRef.current) inputRef.current.focus();
   }, []);
 
+  // Close suggestions when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (
+        dropdownRef.current && 
+        !dropdownRef.current.contains(e.target) && 
+        inputRef.current && 
+        !inputRef.current.contains(e.target)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
   // openFDA Autocomplete Debounce
   useEffect(() => {
+    if (suppressSuggestionsRef.current) {
+      suppressSuggestionsRef.current = false;
+      return;
+    }
     const query = barcodeInput.trim();
     const isBarcode = /^\d+$/.test(query);
 
@@ -43,7 +65,7 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
       setSearchError("");
       
       // 1. Search local inventory first (case-insensitive partial match)
-      const localMatches = (currentStore.inventory || [])
+      const localMatches = (currentStore?.inventory || [])
         .filter(m => m.name.toLowerCase().includes(query.toLowerCase()) || (m.genericName && m.genericName.toLowerCase().includes(query.toLowerCase())))
         .slice(0, 5)
         .map(m => ({
@@ -52,7 +74,8 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
           form: m.dosageForm || m.type || "Stocked Item",
           manufacturer: m.manufacturer || "",
           isLocal: true,
-          qty: m.qty
+          qty: m.qty,
+          price: m.price
         }));
 
       if (searchCache[query]) {
@@ -85,13 +108,13 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
         // If openFDA fails, at least show local matches if any
         setSuggestions(localMatches);
         if (localMatches.length === 0) {
-          setSearchError("No medicines found. You can still search your database.");
+          setSearchError("No medicines found in database.");
         }
-        setShowSuggestions(true);
+        setShowSuggestions(localMatches.length > 0);
       } finally {
         setIsSearching(false);
       }
-    }, 400);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, [barcodeInput]);
@@ -122,20 +145,22 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
   const handleScanOrSearch = (e) => {
     e.preventDefault();
     setError("");
+    setShowSuggestions(false);
+    setSuggestions([]);
     const query = barcodeInput.trim();
     if (!query) return;
 
     const isBarcode = /^\d+$/.test(query);
 
     // Find in inventory (exact match first)
-    let med = currentStore.inventory.find(m => 
+    let med = (currentStore?.inventory || []).find(m => 
       m.name.toLowerCase() === query.toLowerCase() || 
       (m.barcode && m.barcode === query)
     );
 
     // If no exact match, try partial match (case-insensitive)
     if (!med && !isBarcode) {
-      med = currentStore.inventory.find(m => 
+      med = (currentStore?.inventory || []).find(m => 
         m.name.toLowerCase().includes(query.toLowerCase()) || 
         (m.genericName && m.genericName.toLowerCase().includes(query.toLowerCase()))
       );
@@ -159,20 +184,22 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
       e.preventDefault();
       setActiveSuggestionIndex(prev => (prev > 0 ? prev - 1 : prev));
     } else if (e.key === "Enter") {
-      if (activeSuggestionIndex >= 0) {
+      if (activeSuggestionIndex >= 0 && suggestions[activeSuggestionIndex]) {
         e.preventDefault();
-        setBarcodeInput(suggestions[activeSuggestionIndex].name);
-        setShowSuggestions(false);
+        selectSuggestion(suggestions[activeSuggestionIndex]);
       }
     } else if (e.key === "Escape") {
       setShowSuggestions(false);
+      setSuggestions([]);
     }
   };
 
   const selectSuggestion = (suggestion) => {
+    suppressSuggestionsRef.current = true;
     setBarcodeInput(suggestion.name);
     setShowSuggestions(false);
-    if (inputRef.current) inputRef.current.focus();
+    setSuggestions([]);
+    setError("");
   };
 
   const removeFromCart = (name) => {
@@ -214,10 +241,10 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
       const store = prev[selectedStoreId];
       
       // Decrease inventory
-      const updatedInventory = store.inventory.map(med => {
-        const cartItem = cart.find(c => c.name === med.name);
+      const updatedInventory = (store.inventory || []).map(med => {
+        const cartItem = cart.find(c => (c.id && med.id) ? c.id === med.id : c.name === med.name);
         if (cartItem) {
-          return { ...med, qty: med.qty - cartItem.cartQty };
+          return { ...med, qty: Math.max(0, med.qty - cartItem.cartQty) };
         }
         return med;
       });
@@ -244,7 +271,7 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
         id: "TXN-" + Date.now(),
         date: newSale.date,
         patient: customerName || "Walk-in Customer",
-        type: "Cash/POS", // Or add payment method to state later if needed
+        type: "Cash/POS",
         amount: total,
         status: "Settled"
       };
@@ -272,12 +299,12 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
   return (
     <div className="space-y-6 mv-fade-up">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold text-slate-800 mv-display tracking-tight">POS & Billing</h1>
+        <h1 className="text-2xl font-black text-slate-800 mv-display tracking-tight">POS & Quick Billing</h1>
       </div>
 
       {successMsg && (
-        <div className="bg-green-50 text-green-700 p-4 rounded-xl border border-green-200 flex items-center gap-3">
-          <CheckCircle2 size={20} />
+        <div className="bg-emerald-50 text-emerald-800 p-4 rounded-xl border border-emerald-200 flex items-center gap-3">
+          <CheckCircle2 size={20} className="text-emerald-600" />
           <p className="font-bold text-sm">{successMsg}</p>
         </div>
       )}
@@ -286,10 +313,10 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
         
         {/* Left Column - Scanner & Cart */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <h2 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-4 flex items-center gap-2">
-              <Barcode size={18} className="text-blue-500" />
-              Scan or Search Product
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+            <h2 className="text-xs font-black text-slate-800 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <Barcode size={18} className="text-amber-500" />
+              Scan Barcode or Search Medicine
             </h2>
             <form onSubmit={handleScanOrSearch} className="flex gap-3">
               <div className="relative flex-1">
@@ -297,21 +324,28 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
                 <input 
                   ref={inputRef}
                   type="text"
-                  placeholder="Scan barcode or type medicine name..."
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 transition-all"
+                  placeholder="Scan barcode or type medicine name (e.g. Dolo 650)..."
+                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all text-slate-800"
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  onFocus={() => { if (barcodeInput.trim().length >= 2 && !/^\d+$/.test(barcodeInput.trim())) setShowSuggestions(true); }}
+                  onFocus={() => { 
+                    if (!suppressSuggestionsRef.current && barcodeInput.trim().length >= 2 && !/^\d+$/.test(barcodeInput.trim())) {
+                      setShowSuggestions(true); 
+                    }
+                  }}
                 />
                 
                 {/* Autocomplete Dropdown */}
                 {showSuggestions && (
-                  <div className="absolute z-50 left-0 right-0 top-full mt-2 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden max-h-64 overflow-y-auto">
+                  <div 
+                    ref={dropdownRef}
+                    className="absolute z-50 left-0 right-0 top-full mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden max-h-64 overflow-y-auto"
+                  >
                     {isSearching ? (
                       <div className="p-4 text-center flex items-center justify-center gap-2 text-slate-500">
-                        <Loader2 size={16} className="animate-spin" />
-                        <span className="text-xs font-semibold">Searching openFDA...</span>
+                        <Loader2 size={16} className="animate-spin text-amber-500" />
+                        <span className="text-xs font-semibold">Searching medicine catalog...</span>
                       </div>
                     ) : searchError ? (
                       <div className="p-4 text-center text-xs font-semibold text-slate-500">
@@ -323,14 +357,16 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
                           <li 
                             key={idx} 
                             onClick={() => selectSuggestion(sug)}
-                            className={`px-4 py-3 cursor-pointer border-b border-slate-50 last:border-0 transition-colors ${idx === activeSuggestionIndex ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
+                            className={`px-4 py-3 cursor-pointer border-b border-slate-50 last:border-0 transition-colors ${idx === activeSuggestionIndex ? 'bg-amber-50 text-amber-950 font-bold' : 'hover:bg-slate-50'}`}
                           >
                             <div className="flex items-center justify-between">
                               <p className="text-sm font-bold text-slate-800">{sug.name}</p>
-                              {sug.isLocal && (
-                                <span className="bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase px-2 py-0.5 rounded-full">
+                              {sug.isLocal ? (
+                                <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full">
                                   In Stock: {sug.qty}
                                 </span>
+                              ) : (
+                                <span className="text-[10px] text-slate-400 font-bold uppercase">Online Catalog</span>
                               )}
                             </div>
                             <p className="text-[10px] font-semibold text-slate-500 flex gap-2 mt-0.5">
@@ -345,24 +381,27 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
                   </div>
                 )}
               </div>
-              <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl font-bold text-sm transition-colors cursor-pointer whitespace-nowrap">
+              <button 
+                type="submit" 
+                className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 px-5 py-3 rounded-xl font-black text-sm transition-all cursor-pointer whitespace-nowrap shadow-md shadow-amber-500/20"
+              >
                 Add to Bill
               </button>
             </form>
             {error && (
-              <p className="text-red-500 text-xs font-bold mt-2 flex items-center gap-1">
-                <AlertTriangle size={12} /> {error}
+              <p className="text-rose-600 text-xs font-bold mt-2 flex items-center gap-1.5">
+                <AlertTriangle size={13} /> {error}
               </p>
             )}
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <Receipt size={18} className="text-indigo-500" />
+              <h2 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                <Receipt size={18} className="text-amber-500" />
                 Current Bill Items
               </h2>
-              <span className="bg-blue-50 text-blue-700 text-xs font-black px-3 py-1 rounded-full">{cart.length} items</span>
+              <span className="bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold px-3 py-1 rounded-full">{cart.length} items</span>
             </div>
             
             {cart.length === 0 ? (
@@ -462,7 +501,7 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
               </div>
               <div className="pt-3 border-t border-slate-100 flex justify-between items-center">
                 <span className="font-black text-slate-800 uppercase tracking-wider text-sm">Total</span>
-                <span className="font-black text-blue-600 text-xl">₹{total}</span>
+                <span className="font-black text-amber-600 text-xl">₹{total}</span>
               </div>
             </div>
 
@@ -470,9 +509,9 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
               type="button"
               onClick={confirmBill}
               disabled={cart.length === 0}
-              className={`w-full py-3.5 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2
+              className={`w-full py-3.5 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-2
                 ${cart.length > 0 
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-lg shadow-blue-500/20 hover:shadow-blue-500/40 transform hover:-translate-y-0.5' 
+                  ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 cursor-pointer shadow-lg shadow-amber-500/25 hover:shadow-amber-500/40 transform hover:-translate-y-0.5' 
                   : 'bg-slate-100 text-slate-400 cursor-not-allowed'}`}
             >
               <CheckCircle2 size={18} />

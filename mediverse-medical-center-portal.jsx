@@ -4,7 +4,7 @@ import {
   Search, Bell, ChevronDown, ChevronRight, ChevronLeft, Menu, X, Plus,
   Download, AlertTriangle, User, LogOut, Home, Filter, Trash2, Edit2,
   CheckCircle2, ShoppingBag, Truck, MapPin, Receipt, Wallet, CreditCard, Tag, Activity,
-  Barcode, Users, MessageCircle, Banknote, ClipboardList
+  Barcode, Users, MessageCircle, Banknote, ClipboardList, Landmark, Store, ShieldCheck
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip,
@@ -16,7 +16,6 @@ import MedicalReports from "./mediverse-medical-reports";
 import MedicalFinancials from "./mediverse-medical-financials";
 import MedicalStaff from "./mediverse-medical-staff";
 import MedicalCustomers from "./mediverse-medical-customers";
-import MediVerseFooter from "./mediverse-footer.jsx";
 
 const FONTS = `
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap');
@@ -37,12 +36,12 @@ const FONTS = `
   padding-right: 2.25rem !important;
 }
 .mv-select:hover {
-  border-color: #3b82f6;
+  border-color: #f59e0b;
   background-color: #f8fafc;
 }
 .mv-select:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px #dbeafe;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
 }
 `;
 
@@ -66,24 +65,24 @@ function ToastContainer() {
   
   if (!toast) return null;
   return (
-    <div className={`fixed bottom-4 right-4 px-4 py-3 rounded-xl shadow-xl text-white font-medium text-sm flex items-center gap-2 z-[9999] animate-fade-up ${toast.type === 'error' ? 'bg-red-500' : 'bg-slate-800'}`}>
+    <div className={`fixed bottom-4 right-4 px-4 py-3 rounded-xl shadow-xl text-white font-medium text-sm flex items-center gap-2 z-[9999] animate-fade-up ${toast.type === 'error' ? 'bg-red-500' : 'bg-slate-900 border border-slate-700'}`}>
       {toast.message}
     </div>
   );
 }
 // --- END TOAST SYSTEM ---
 
-function Badge({ children, tone = "blue" }) {
+function Badge({ children, tone = "amber" }) {
   const tones = {
-    blue: "bg-blue-50 text-blue-700 border-blue-100",
+    blue: "bg-amber-50 text-amber-800 border-amber-200",
     emerald: "bg-emerald-50 text-emerald-700 border-emerald-100",
-    amber: "bg-amber-50 text-amber-700 border-amber-100",
+    amber: "bg-amber-50 text-amber-800 border-amber-200",
     red: "bg-red-50 text-red-700 border-red-100",
-    cyan: "bg-cyan-50 text-cyan-700 border-cyan-100",
+    cyan: "bg-amber-50 text-amber-800 border-amber-200",
     slate: "bg-slate-50 text-slate-700 border-slate-100",
   };
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border transition-colors ${tones[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border transition-colors ${tones[tone] || tones.amber}`}>
       {children}
     </span>
   );
@@ -102,7 +101,7 @@ function SectionCard({ title, icon: Icon, children, action, className = "" }) {
     <Card className={`p-6 border-slate-200/60 shadow-sm hover:shadow-md transition-shadow ${className}`}>
       <div className="flex justify-between items-center mb-6 flex-wrap gap-2">
         <div className="flex items-center gap-3">
-          {Icon && <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><Icon size={18} /></div>}
+          {Icon && <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><Icon size={18} /></div>}
           <h3 className="font-bold text-slate-800 text-lg">{title}</h3>
         </div>
         {action && <div>{action}</div>}
@@ -124,20 +123,20 @@ function PageHeader({ title, action, subtitle }) {
   );
 }
 
-function StatCard({ icon: Icon, label, value, sub, tone = "blue" }) {
+function StatCard({ icon: Icon, label, value, sub, tone = "amber" }) {
   const tones = {
-    blue: { bg: "bg-blue-500", light: "bg-blue-50", text: "text-blue-600", shadow: "shadow-blue-500/20" },
+    blue: { bg: "bg-amber-500", light: "bg-amber-50", text: "text-amber-700", shadow: "shadow-amber-500/20" },
     emerald: { bg: "bg-emerald-500", light: "bg-emerald-50", text: "text-emerald-600", shadow: "shadow-emerald-500/20" },
-    amber: { bg: "bg-amber-500", light: "bg-amber-50", text: "text-amber-600", shadow: "shadow-amber-500/20" },
+    amber: { bg: "bg-amber-500", light: "bg-amber-50", text: "text-amber-700", shadow: "shadow-amber-500/20" },
     red: { bg: "bg-rose-500", light: "bg-rose-50", text: "text-rose-600", shadow: "shadow-rose-500/20" },
   };
-  const activeTone = tones[tone] || tones.blue;
+  const activeTone = tones[tone] || tones.amber;
   return (
     <Card className="relative overflow-hidden bg-white hover:shadow-lg transition-shadow group border-slate-100 p-5">
       <div className={`absolute top-0 right-0 w-32 h-32 ${activeTone.light} rounded-full blur-[50px] -translate-y-1/2 translate-x-1/3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none`} />
       <div className="relative z-10">
         <div className="flex items-center gap-4 mb-4">
-          <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 shadow-lg ${activeTone.bg} ${activeTone.shadow} text-white group-hover:scale-110 transition-transform`}>
+          <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 shadow-lg ${activeTone.bg} ${activeTone.shadow} text-slate-950 font-black group-hover:scale-110 transition-transform`}>
             <Icon size={20} />
           </div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p>
@@ -155,7 +154,7 @@ function PrimaryButton({ children, icon: Icon, className = "", ...props }) {
   return (
     <button
       {...props}
-      className={`inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm hover:shadow shadow-blue-200/50 cursor-pointer ${className}`}
+      className={`inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 rounded-xl text-xs font-black transition-all shadow-md shadow-amber-500/20 cursor-pointer ${className}`}
     >
       {Icon && <Icon size={14} />}
       {children}
@@ -259,13 +258,13 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
 
   return (
     <div className="relative">
-      <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-blue-200 focus-within:border-blue-400 transition-all">
+      <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
         <Pill size={14} className="absolute left-3 text-slate-400" />
         <input
           required
           type="text"
           placeholder={placeholder}
-          className="w-full text-xs pl-9 pr-8 py-2.5 bg-transparent border-0 outline-none text-slate-700 focus:ring-0"
+          className="w-full text-xs pl-9 pr-8 py-2.5 bg-transparent border-0 outline-none text-slate-700 focus:ring-0 font-medium"
           value={value}
           onChange={(e) => {
             onChange(e.target.value);
@@ -276,7 +275,7 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
         />
         {loadingSuggest && (
           <div className="absolute right-3 flex items-center justify-center">
-            <svg className="animate-spin h-3.5 w-3.5 text-blue-500" fill="none" viewBox="0 0 24 24">
+            <svg className="animate-spin h-3.5 w-3.5 text-amber-500" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
@@ -297,7 +296,7 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
                   onSelectSuggestion(item);
                   setShowSuggest(false);
                 }}
-                className="w-full text-left px-3.5 py-2 text-xs text-slate-600 hover:bg-blue-50/60 transition-colors font-medium cursor-pointer"
+                className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-amber-50/70 transition-colors font-medium cursor-pointer"
               >
                 {item}
               </button>
@@ -344,11 +343,11 @@ export default function MedicalCenterPortal() {
       session = {
         id: "demo-medical",
         role: "medical",
-        name: "Apollo Pharmacy Bandra",
-        medicalName: "Apollo Pharmacy Bandra",
-        ownerName: "Rahil Shah",
-        manager: "Rahil Shah",
-        email: "medical@mediverse.com",
+        name: "Priyanshu Pharmacy & Medical Store",
+        medicalName: "Priyanshu Pharmacy & Medical Store",
+        ownerName: "Priyanshu Shah",
+        manager: "Priyanshu Shah",
+        email: "priyanshu.shah@somaiya.edu",
         phone: "+91 98000 00002",
         address: "Hill Road, Bandra West, Mumbai"
       };
@@ -357,17 +356,19 @@ export default function MedicalCenterPortal() {
     // Auto-create this user's store if not already in the DB
     const storeKey = "store_" + (session.id || "demo-medical");
     const defaultMeds = [
-      { id: 1, name: "Paracetamol 500mg", qty: 250, price: 30, category: "Analgesic" },
-      { id: 2, name: "Amoxicillin 250mg", qty: 120, price: 85, category: "Antibiotic" },
-      { id: 3, name: "Cetirizine 10mg", qty: 45, price: 25, category: "Antihistamine" },
-      { id: 4, name: "Dolo 650", qty: 320, price: 40, category: "Fever & Pain" },
-      { id: 5, name: "Azithromycin 500mg", qty: 35, price: 140, category: "Antibiotic" },
-      { id: 6, name: "Pantoprazole 40mg", qty: 180, price: 75, category: "Antacid" }
+      { id: "MED-1", name: "Paracetamol 500mg", qty: 250, price: 30, originalPrice: 30, mfgDate: "2024-01-15", expDate: "2026-12-30", category: "Analgesic" },
+      { id: "MED-2", name: "Amoxicillin 250mg", qty: 120, price: 85, originalPrice: 85, mfgDate: "2024-02-10", expDate: "2026-11-20", category: "Antibiotic" },
+      { id: "MED-3", name: "Cetirizine 10mg", qty: 45, price: 25, originalPrice: 25, mfgDate: "2024-03-05", expDate: "2027-01-15", category: "Antihistamine" },
+      { id: "MED-4", name: "Dolo 650", qty: 320, price: 40, originalPrice: 40, mfgDate: "2024-04-12", expDate: "2027-09-12", category: "Fever & Pain" },
+      { id: "MED-5", name: "Azithromycin 500mg", qty: 35, price: 140, originalPrice: 140, mfgDate: "2024-05-18", expDate: "2026-10-30", category: "Antibiotic" },
+      { id: "MED-6", name: "Pantoprazole 40mg", qty: 180, price: 75, originalPrice: 75, mfgDate: "2024-06-22", expDate: "2027-04-25", category: "Antacid" }
     ];
+
+    const defaultOwner = session.ownerName || session.name || "Priyanshu Shah";
 
     setStoresData(prev => {
       if (prev[storeKey]) {
-        // Ensure existing stores have the new modules and inventory
+        // Ensure existing stores have the new modules, inventory, and correct manager
         const existing = prev[storeKey];
         if (!existing.sales) existing.sales = [];
         if (!existing.purchases) existing.purchases = [];
@@ -376,16 +377,43 @@ export default function MedicalCenterPortal() {
         if (!existing.customers) existing.customers = [];
         if (!existing.communications) existing.communications = [];
         if (!existing.inventory || existing.inventory.length === 0) existing.inventory = defaultMeds;
+        if (!existing.manager || existing.manager === "Rahil Shah" || existing.manager === "Store Manager") {
+          existing.manager = defaultOwner;
+        }
+        if (!existing.bankDetails) {
+          existing.bankDetails = {
+            accountHolderName: defaultOwner,
+            accountNumber: "50100492817293",
+            bankName: "HDFC Bank",
+            ifscCode: "HDFC0001234",
+            branchName: "Bandra West, Mumbai",
+            accountType: "Current",
+            upiId: "priyanshu@okhdfcbank",
+            razorpayKeyId: "rzp_live_mediverse_942"
+          };
+        }
         setSelectedStoreId(storeKey);
         return { ...prev, [storeKey]: existing };
       }
-      const storeName = session.medicalName || (session.ownerName ? session.ownerName + "'s Pharmacy" : (session.name || "Apollo Pharmacy Bandra"));
+      const storeName = session.medicalName || (session.ownerName ? session.ownerName + "'s Pharmacy" : (session.name || "Priyanshu Pharmacy & Medical Store"));
       const newStore = {
         id: storeKey,
         name: storeName,
         address: session.address || "Hill Road, Bandra West, Mumbai",
-        manager: session.ownerName || session.manager || (session.name ? session.name.split(" ")[0] : "Rahil Shah"),
+        manager: defaultOwner,
         phone: session.phone || "+91 98000 00002",
+        licenseNo: "MH-TZ4-284920",
+        gstNo: "27AABCU9603R1ZX",
+        bankDetails: {
+          accountHolderName: defaultOwner,
+          accountNumber: "50100492817293",
+          bankName: "HDFC Bank",
+          ifscCode: "HDFC0001234",
+          branchName: "Bandra West, Mumbai",
+          accountType: "Current",
+          upiId: "priyanshu@okhdfcbank",
+          razorpayKeyId: "rzp_live_mediverse_942"
+        },
         inventory: defaultMeds,
         orders: [],
         transactions: [
@@ -397,7 +425,7 @@ export default function MedicalCenterPortal() {
         purchases: [],
         expenses: [],
         employees: [
-          { id: "EMP-1", name: "Rahil Shah", role: "Chief Pharmacist", phone: "+91 98000 00002" }
+          { id: "EMP-1", name: defaultOwner, role: "Chief Pharmacist", phone: session.phone || "+91 98000 00002" }
         ],
         customers: [
           { id: "CUST-1", name: "Ananya Sharma", phone: "+91 98000 00001", visits: 3 }
@@ -422,7 +450,30 @@ export default function MedicalCenterPortal() {
   const [medName, setMedName] = useState("");
   const [medPrice, setMedPrice] = useState("");
   const [medQty, setMedQty] = useState("");
+  const [medMfgDate, setMedMfgDate] = useState("");
+  const [medExpDate, setMedExpDate] = useState("");
   const [inventorySearch, setInventorySearch] = useState("");
+
+  // Account & Bank Details Modal state (Priyanshu Shah / Razorpay settlement)
+  const [showAccountBankModal, setShowAccountBankModal] = useState(false);
+  const [bankDetails, setBankDetails] = useState({
+    ownerName: "Priyanshu Shah",
+    storeName: "Priyanshu Pharmacy & Medical Store",
+    email: "priyanshu.shah@somaiya.edu",
+    phone: "+91 98000 00002",
+    address: "Hill Road, Bandra West, Mumbai",
+    licenseNo: "MH-TZ4-284920",
+    gstNo: "27AABCU9603R1ZX",
+    accountHolderName: "Priyanshu Shah",
+    accountNumber: "50100492817293",
+    confirmAccountNumber: "50100492817293",
+    bankName: "HDFC Bank",
+    ifscCode: "HDFC0001234",
+    branchName: "Bandra West, Mumbai",
+    accountType: "Current",
+    upiId: "priyanshu@okhdfcbank",
+    razorpayKeyId: "rzp_live_mediverse_942"
+  });
 
   // Settings edit bindings
   const [editStoreName, setEditStoreName] = useState("");
@@ -434,15 +485,99 @@ export default function MedicalCenterPortal() {
     return storesData[selectedStoreId];
   }, [storesData, selectedStoreId]);
 
-  // Sync state values on location change
+  // Sync state values on location change and load scoped bank details
   useEffect(() => {
+    let session = null;
+    try { session = JSON.parse(localStorage.getItem("mediverse_session")); } catch {}
+    const emailKey = session?.email || "priyanshu.shah@somaiya.edu";
+    let savedBank = null;
+    try { savedBank = JSON.parse(localStorage.getItem("mediverse_bank_details_" + emailKey)); } catch {}
+
     if (currentStore) {
       setEditStoreName(currentStore.name || "");
       setEditStoreAddress(currentStore.address || "");
       setEditStorePhone(currentStore.phone || "");
       setEditStoreManager(currentStore.manager || "");
+
+      const owner = currentStore.manager || session?.ownerName || session?.name || "Priyanshu Shah";
+      if (savedBank) {
+        setBankDetails(savedBank);
+      } else {
+        setBankDetails({
+          ownerName: owner,
+          storeName: currentStore.name || "Priyanshu Pharmacy & Medical Store",
+          email: session?.email || "priyanshu.shah@somaiya.edu",
+          phone: currentStore.phone || "+91 98000 00002",
+          address: currentStore.address || "Hill Road, Bandra West, Mumbai",
+          licenseNo: currentStore.licenseNo || "MH-TZ4-284920",
+          gstNo: currentStore.gstNo || "27AABCU9603R1ZX",
+          accountHolderName: currentStore.bankDetails?.accountHolderName || owner,
+          accountNumber: currentStore.bankDetails?.accountNumber || "50100492817293",
+          confirmAccountNumber: currentStore.bankDetails?.accountNumber || "50100492817293",
+          bankName: currentStore.bankDetails?.bankName || "HDFC Bank",
+          ifscCode: currentStore.bankDetails?.ifscCode || "HDFC0001234",
+          branchName: currentStore.bankDetails?.branchName || "Bandra West, Mumbai",
+          accountType: currentStore.bankDetails?.accountType || "Current",
+          upiId: currentStore.bankDetails?.upiId || "priyanshu@okhdfcbank",
+          razorpayKeyId: currentStore.bankDetails?.razorpayKeyId || "rzp_live_mediverse_942"
+        });
+      }
     }
   }, [selectedStoreId, currentStore]);
+
+  const handleSaveBankDetails = (e) => {
+    e.preventDefault();
+    if (bankDetails.accountNumber && bankDetails.confirmAccountNumber && bankDetails.accountNumber !== bankDetails.confirmAccountNumber) {
+      showToast("Bank account numbers do not match!", "error");
+      return;
+    }
+
+    setStoresData(prev => {
+      const store = prev[selectedStoreId];
+      if (!store) return prev;
+      const updatedStore = {
+        ...store,
+        name: bankDetails.storeName || store.name,
+        manager: bankDetails.ownerName || store.manager,
+        phone: bankDetails.phone || store.phone,
+        address: bankDetails.address || store.address,
+        licenseNo: bankDetails.licenseNo || store.licenseNo,
+        gstNo: bankDetails.gstNo || store.gstNo,
+        bankDetails: {
+          accountHolderName: bankDetails.accountHolderName,
+          bankName: bankDetails.bankName,
+          accountNumber: bankDetails.accountNumber,
+          ifscCode: bankDetails.ifscCode,
+          branchName: bankDetails.branchName,
+          accountType: bankDetails.accountType,
+          upiId: bankDetails.upiId,
+          razorpayKeyId: bankDetails.razorpayKeyId
+        }
+      };
+
+      const updatedAll = {
+        ...prev,
+        [selectedStoreId]: updatedStore
+      };
+
+      try {
+        localStorage.setItem("mediverse_pharmacies_inventories", JSON.stringify(updatedAll));
+        let session = JSON.parse(localStorage.getItem("mediverse_session")) || {};
+        session.name = bankDetails.ownerName;
+        session.ownerName = bankDetails.ownerName;
+        session.medicalName = bankDetails.storeName;
+        session.phone = bankDetails.phone;
+        session.address = bankDetails.address;
+        localStorage.setItem("mediverse_session", JSON.stringify(session));
+        localStorage.setItem("mediverse_bank_details_" + (session.email || "priyanshu.shah@somaiya.edu"), JSON.stringify(bankDetails));
+      } catch (err) {}
+
+      return updatedAll;
+    });
+
+    setShowAccountBankModal(false);
+    showToast("Bank and Store details saved successfully!");
+  };
 
   // Transaction filter/sort bindings
   const [txSearchAmount, setTxSearchAmount] = useState("");
@@ -526,12 +661,14 @@ export default function MedicalCenterPortal() {
     setHoldingPercent(0);
   };
 
+  const getItemKey = (item) => item?.id || (item?.name + '_' + (item?.expDate || 'noexp'));
+
   const handleRowClick = (item) => {
     if (window._isLongPressActive) {
       window._isLongPressActive = false;
       return;
     }
-    handleToggleSelectMed(item.name);
+    handleToggleSelectMed(item);
   };
 
   const handleSaveDiscount = (e) => {
@@ -544,10 +681,13 @@ export default function MedicalCenterPortal() {
       return;
     }
 
+    const targetKey = getItemKey(discountModalMed);
+
     setStoresData(prev => {
       const store = prev[selectedStoreId];
-      const updatedInv = store.inventory.map(item => {
-        if (item.name === discountModalMed.name) {
+      if (!store) return prev;
+      const updatedInv = (store.inventory || []).map(item => {
+        if (getItemKey(item) === targetKey) {
           const basePrice = item.originalPrice || item.price;
           const discountedPrice = discountVal > 0 
             ? Math.round(basePrice * (1 - discountVal / 100))
@@ -584,23 +724,25 @@ export default function MedicalCenterPortal() {
   const [showBulkDiscountModal, setShowBulkDiscountModal] = useState(false);
   const [bulkDiscountInput, setBulkDiscountInput] = useState("");
 
-  const handleToggleSelectMed = (medName) => {
+  const handleToggleSelectMed = (item) => {
+    const key = typeof item === 'string' ? item : getItemKey(item);
     setSelectedMeds(prev => {
-      if (prev.includes(medName)) {
-        return prev.filter(name => name !== medName);
+      if (prev.includes(key)) {
+        return prev.filter(k => k !== key);
       } else {
-        return [...prev, medName];
+        return [...prev, key];
       }
     });
   };
 
   const handleBulkDeleteMeds = () => {
     if (selectedMeds.length === 0) return;
-    if (!window.confirm(`Are you sure you want to delete the ${selectedMeds.length} selected medicine(s)?`)) return;
+    if (!window.confirm(`Are you sure you want to delete the ${selectedMeds.length} selected item(s)?`)) return;
 
     setStoresData(prev => {
       const store = prev[selectedStoreId];
-      const updatedInv = store.inventory.filter(item => !selectedMeds.includes(item.name));
+      if (!store) return prev;
+      const updatedInv = (store.inventory || []).filter(item => !selectedMeds.includes(getItemKey(item)));
       return {
         ...prev,
         [selectedStoreId]: {
@@ -623,8 +765,9 @@ export default function MedicalCenterPortal() {
 
     setStoresData(prev => {
       const store = prev[selectedStoreId];
-      const updatedInv = store.inventory.map(item => {
-        if (selectedMeds.includes(item.name)) {
+      if (!store) return prev;
+      const updatedInv = (store.inventory || []).map(item => {
+        if (selectedMeds.includes(getItemKey(item))) {
           const basePrice = item.originalPrice || item.price;
           const discountedPrice = discountVal > 0 
             ? Math.round(basePrice * (1 - discountVal / 100))
@@ -663,10 +806,13 @@ export default function MedicalCenterPortal() {
       return;
     }
 
+    const targetKey = getItemKey(editPriceModalMed);
+
     setStoresData(prev => {
       const store = prev[selectedStoreId];
-      const updatedInv = store.inventory.map(item => {
-        if (item.name === editPriceModalMed.name) {
+      if (!store) return prev;
+      const updatedInv = (store.inventory || []).map(item => {
+        if (getItemKey(item) === targetKey) {
           const discountPct = item.discount || 0;
           const discountedPrice = discountPct > 0 
             ? Math.round(priceVal * (1 - discountPct / 100))
@@ -983,30 +1129,55 @@ export default function MedicalCenterPortal() {
 
   const handleAddMedicine = (e) => {
     e.preventDefault();
-    if (!medName.trim() || !medPrice || !medQty) return;
+    if (!medName.trim() || !medPrice || !medQty) {
+      showToast("Please provide medicine name, price, and stock quantity.", "error");
+      return;
+    }
 
     const priceNum = parseFloat(medPrice);
-    const qtyNum = parseInt(medQty);
-    if (isNaN(priceNum) || isNaN(qtyNum)) return;
+    const qtyNum = parseInt(medQty, 10);
+    if (isNaN(priceNum) || isNaN(qtyNum) || priceNum <= 0 || qtyNum <= 0) {
+      showToast("Please enter valid price and quantity values.", "error");
+      return;
+    }
+
+    const trimmedName = medName.trim();
+    const cleanMfg = medMfgDate ? medMfgDate.trim() : "";
+    const cleanExp = medExpDate ? medExpDate.trim() : "";
 
     setStoresData(prev => {
       const store = prev[selectedStoreId];
-      const existIdx = store.inventory.findIndex(item => item.name.toLowerCase() === medName.toLowerCase());
+      if (!store) return prev;
+
+      // CRITICAL INVENTORY REQUIREMENT:
+      // If medicine name is the same (e.g. "Dolo 650") but expiry dates are DIFFERENT
+      // (e.g. 12/9/2027 vs 15/10/2027), DO NOT MERGE! They must show as distinct batches!
+      const existIdx = (store.inventory || []).findIndex(item => 
+        item.name.toLowerCase() === trimmedName.toLowerCase() && 
+        (cleanExp ? item.expDate === cleanExp : !item.expDate)
+      );
       
-      let updatedInv = [...store.inventory];
+      let updatedInv = [...(store.inventory || [])];
       if (existIdx >= 0) {
-        // Update price and add quantity to existing stock
+        // Same drug AND same expiry date -> merge quantity into existing batch
         updatedInv[existIdx] = {
           ...updatedInv[existIdx],
           price: priceNum,
-          qty: updatedInv[existIdx].qty + qtyNum
+          qty: updatedInv[existIdx].qty + qtyNum,
+          mfgDate: cleanMfg || updatedInv[existIdx].mfgDate || "",
+          expDate: cleanExp || updatedInv[existIdx].expDate || ""
         };
       } else {
-        // Add new drug
+        // Different expiry date or new medicine -> Create separate batch entry!
         updatedInv.unshift({
-          name: medName.trim(),
+          id: "MED-" + Date.now() + "-" + Math.random().toString(36).substr(2, 4),
+          name: trimmedName,
           price: priceNum,
-          qty: qtyNum
+          originalPrice: priceNum,
+          qty: qtyNum,
+          mfgDate: cleanMfg,
+          expDate: cleanExp,
+          discount: 0
         });
       }
 
@@ -1022,15 +1193,27 @@ export default function MedicalCenterPortal() {
     setMedName("");
     setMedPrice("");
     setMedQty("");
-    showToast(`Successfully stocked ${medName} (Qty: ${qtyNum}) at ₹${priceNum}`);
+    setMedMfgDate("");
+    setMedExpDate("");
+    showToast(`Stocked ${trimmedName} (Qty: ${qtyNum}) ${cleanExp ? `· Exp: ${cleanExp}` : ''}`);
   };
 
-  const handleDeleteMedicine = (medName) => {
-    if (!window.confirm(`Are you sure you want to remove ${medName} from stock?`)) return;
+  const handleDeleteMedicine = (itemToDelete) => {
+    const displayName = typeof itemToDelete === 'string' ? itemToDelete : itemToDelete.name;
+    const targetKey = typeof itemToDelete === 'string' ? itemToDelete : getItemKey(itemToDelete);
+    const targetExp = typeof itemToDelete === 'object' ? itemToDelete.expDate : null;
+
+    if (!window.confirm(`Are you sure you want to remove ${displayName} ${targetExp ? `(Exp: ${targetExp})` : ''} from stock?`)) return;
 
     setStoresData(prev => {
       const store = prev[selectedStoreId];
-      const updatedInv = store.inventory.filter(item => item.name !== medName);
+      if (!store) return prev;
+      const updatedInv = (store.inventory || []).filter(item => {
+        if (typeof itemToDelete === 'object') {
+          return getItemKey(item) !== targetKey;
+        }
+        return item.name !== itemToDelete;
+      });
       return {
         ...prev,
         [selectedStoreId]: {
@@ -1039,6 +1222,7 @@ export default function MedicalCenterPortal() {
         }
       };
     });
+    showToast(`Removed ${displayName} from stock.`);
   };
 
   const handleUpdateOrderStatus = (orderId, newStatus) => {
@@ -1118,7 +1302,7 @@ export default function MedicalCenterPortal() {
       <div className="mv-root min-h-screen bg-slate-50 flex items-center justify-center font-['Inter']">
         <style>{FONTS}</style>
         <div className="flex flex-col items-center animate-pulse">
-          <Activity size={32} className="text-blue-600 mb-4" />
+          <Activity size={32} className="text-amber-500 mb-4 animate-spin" />
           <p className="text-slate-500 font-medium text-sm">Initializing Pharmacy Profile...</p>
         </div>
       </div>
@@ -1128,8 +1312,8 @@ export default function MedicalCenterPortal() {
   return (
     <div className="mv-root min-h-screen mv-bg-canvas flex flex-col lg:flex-row relative overflow-x-hidden">
       {/* Decorative ambient glowing orbs */}
-      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-amber-400/10 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-cyan-400/8 via-teal-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-amber-400/10 via-amber-300/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-amber-400/8 via-amber-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <style>{FONTS}</style>
       
       {/* Mobile Drawer Overlay Backdrop */}
@@ -1209,7 +1393,7 @@ export default function MedicalCenterPortal() {
           <button 
             onClick={() => { setActiveTab("billing"); setMobileMenuOpen(false); }} 
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
-              activeTab === "billing" ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-extrabold shadow-md shadow-blue-500/25" : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-600"
+              activeTab === "billing" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-extrabold shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
             <Barcode size={17} className={activeTab === "billing" ? "text-white" : "text-slate-400"} /> POS / Billing
@@ -1301,13 +1485,17 @@ export default function MedicalCenterPortal() {
 
         {/* Manager User & Sign Out */}
         <div className="p-4 border-t border-slate-200/80 shrink-0 space-y-2 bg-slate-50/80">
-          <div className="flex items-center gap-2.5 px-1 py-1">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 flex items-center justify-center text-xs font-black uppercase shadow-xs">
-              {currentStore?.manager ? currentStore.manager.split(" ").slice(-1)[0][0] : "PM"}
+          <div 
+            onClick={() => setShowAccountBankModal(true)}
+            className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-amber-100/50 cursor-pointer transition-colors"
+            title="Click to view & edit Bank and Store Details"
+          >
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 flex items-center justify-center text-xs font-black uppercase shadow-xs shrink-0">
+              {currentStore?.manager ? currentStore.manager.split(" ").slice(-1)[0][0] : "PS"}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-slate-800 truncate">{currentStore?.manager || "Store Manager"}</p>
-              <p className="text-[10px] text-slate-400 truncate">{currentStore?.phone}</p>
+              <p className="text-xs font-black text-slate-800 truncate">{currentStore?.manager || "Priyanshu Shah"}</p>
+              <p className="text-[10px] text-amber-800 font-bold truncate">Bank & Razorpay Details →</p>
             </div>
           </div>
           <button
@@ -1340,9 +1528,6 @@ export default function MedicalCenterPortal() {
             <div className="min-w-0">
               <div className="flex items-center gap-2 truncate">
                 <h2 className="text-base font-black text-slate-900 tracking-tight truncate">{currentStore?.name}</h2>
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Verified Pharmacy
-                </span>
               </div>
               <p className="text-xs font-semibold text-slate-500 mt-0.5 truncate flex items-center gap-1.5">
                 <MapPin size={12} className="text-slate-400 shrink-0" />
@@ -1352,59 +1537,50 @@ export default function MedicalCenterPortal() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0 relative">
-            {/* Quick Emergency launcher */}
-            <a 
-              href="/emergency.html" 
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition-all"
-            >
-              <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
-              SOS 108
-            </a>
-
-            {/* Notifications Button */}
+            {/* Notifications Button (clean, zero fake dots) */}
             <button 
               type="button"
               onClick={() => setShowNotifications(!showNotifications)}
               className={`h-10 w-10 flex items-center justify-center rounded-xl border transition-colors cursor-pointer relative ${
-                showNotifications ? 'bg-amber-50 text-amber-600 border-amber-300' : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/90'
+                showNotifications ? 'bg-amber-50 text-amber-700 border-amber-300' : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/90'
               }`}
             >
               <Bell size={18} />
-              <span className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-amber-500 animate-pulse border-2 border-white"></span>
             </button>
             
-            {/* Notifications Dropdown */}
+            {/* Notifications Dropdown (Clean, zero fake notification data) */}
             {showNotifications && (
               <div className="absolute top-14 right-14 w-80 bg-white border border-slate-200 shadow-xl rounded-2xl overflow-hidden z-50 animate-fade-in">
                 <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
                   <h3 className="font-bold text-slate-800 text-sm">Notifications</h3>
-                  <Badge tone="amber">1 New</Badge>
+                  <Badge tone="slate">{pendingOrdersCount > 0 ? `${pendingOrdersCount} New` : "0 New"}</Badge>
                 </div>
-                <div className="max-h-64 overflow-y-auto">
-                  <div className="p-4 border-b border-slate-50 hover:bg-slate-50/50 transition-colors flex gap-3">
-                    <div className="h-8 w-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                      <ShoppingBag size={14} />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-slate-800">New Online Order</p>
-                      <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">Received order for Paracetamol 500mg from Patient Portal.</p>
-                      <p className="text-[10px] font-bold text-slate-400 mt-1">Just now</p>
-                    </div>
-                  </div>
+                <div className="p-8 text-center">
+                  <Bell size={24} className="text-slate-300 mx-auto mb-2" />
+                  <p className="text-xs font-bold text-slate-700">No new notifications</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">All customer orders and inventory alerts are settled.</p>
                 </div>
                 <div className="p-2 bg-slate-50 border-t border-slate-100 text-center">
-                  <button onClick={() => setShowNotifications(false)} className="text-xs font-bold text-blue-600 hover:text-blue-700 p-1 cursor-pointer">Mark all as read</button>
+                  <button onClick={() => setShowNotifications(false)} className="text-xs font-bold text-amber-700 hover:text-amber-800 p-1 cursor-pointer">Close</button>
                 </div>
               </div>
             )}
 
-            {/* Manager Avatar Pill */}
-            <div className="h-10 px-3 bg-slate-50 border border-slate-200/90 rounded-xl flex items-center gap-2 cursor-pointer hover:bg-slate-100 transition-colors">
-              <div className="h-6 w-6 rounded-lg bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 flex items-center justify-center text-[10px] font-black uppercase">
-                {currentStore?.manager ? currentStore.manager.split(" ").slice(-1)[0][0] : "PM"}
+            {/* Priyanshu Shah Account & Bank Details Button */}
+            <button
+              type="button"
+              onClick={() => setShowAccountBankModal(true)}
+              title="Click to view & edit Bank and Store Details"
+              className="h-10 px-3 bg-amber-50 hover:bg-amber-100/90 border border-amber-200/90 rounded-xl flex items-center gap-2 cursor-pointer transition-colors shadow-xs"
+            >
+              <div className="h-6 w-6 rounded-lg bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 flex items-center justify-center text-[10px] font-black uppercase shadow-xs">
+                {currentStore?.manager ? currentStore.manager.split(" ").slice(-1)[0][0] : "PS"}
               </div>
-              <span className="text-xs font-bold text-slate-700 hidden sm:block pr-1">{currentStore?.manager || "Manager"}</span>
-            </div>
+              <span className="text-xs font-black text-amber-950 hidden sm:block pr-1">
+                {currentStore?.manager || "Priyanshu Shah"}
+              </span>
+              <CreditCard size={13} className="text-amber-700 hidden sm:block ml-0.5" />
+            </button>
           </div>
         </header>
 
@@ -1421,8 +1597,8 @@ export default function MedicalCenterPortal() {
                     <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                       {currentStore?.name}
                     </h1>
-                    <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl font-medium">
-                      Managed by <span className="text-slate-200 font-bold">{currentStore?.manager}</span> · Real-time stock automation, customer prescription dispatch, and digital ledgers.
+                    <p className="text-xs sm:text-sm text-amber-200/90 mt-1 font-semibold">
+                      {currentStore?.manager || "Priyanshu Shah"} · Medical Center Dashboard
                     </p>
                   </div>
 
@@ -1447,29 +1623,39 @@ export default function MedicalCenterPortal() {
 
               {/* Stats Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard icon={Wallet} label="Total Store Revenue" value={`₹${totalSales.toLocaleString()}`} sub="From all bills & orders" tone="blue" />
-                <StatCard icon={FileBarChart} label="Gross Profit" value={`₹${grossProfit.toLocaleString()}`} sub="Revenue minus purchase costs" tone={grossProfit >= 0 ? "emerald" : "rose"} />
-                <StatCard icon={Users} label="Total Customers" value={totalCustomers} sub="Registered in CRM" tone="emerald" />
-                <StatCard icon={AlertTriangle} label="Low Stock Items" value={lowStockCount} sub="Medicines < 100 units" tone={lowStockCount > 0 ? "amber" : "emerald"} />
+                <StatCard icon={Wallet} label="Total Store Revenue" value={`₹${totalSales.toLocaleString()}`} sub="Settled" tone="amber" />
+                <StatCard icon={FileBarChart} label="Gross Profit" value={`₹${grossProfit.toLocaleString()}`} sub="Sales minus purchase cost" tone={grossProfit >= 0 ? "emerald" : "rose"} />
+                <StatCard icon={Users} label="Total Customers" value={totalCustomers} sub="Registered" tone="emerald" />
+                <StatCard icon={AlertTriangle} label="Low Stock Items" value={lowStockCount} sub="Items < 100 units" tone={lowStockCount > 0 ? "amber" : "emerald"} />
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Revenue Chart */}
+                {/* Revenue Chart - Fixed Y-Axis "00" Clipping Bug and Styled in Warm Amber */}
                 <SectionCard title="Revenue Trends (INR)" icon={FileBarChart} className="lg:col-span-2">
                   <div className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={monthlyRevenueData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <AreaChart data={monthlyRevenueData} margin={{ top: 10, right: 15, left: 10, bottom: 0 }}>
                         <defs>
                           <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.25}/>
-                            <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.01}/>
+                            <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.35}/>
+                            <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02}/>
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                         <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} width={45} />
-                        <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: 12 }} />
-                        <Area type="monotone" dataKey="revenue" stroke="#3B82F6" strokeWidth={3} fillOpacity={1} fill="url(#revenueGrad)" />
+                        <YAxis 
+                          stroke="#94a3b8" 
+                          fontSize={11} 
+                          tickLine={false} 
+                          axisLine={false} 
+                          width={55}
+                          tickFormatter={(val) => val >= 1000 ? `₹${(val / 1000).toFixed(0)}k` : `₹${val}`}
+                        />
+                        <Tooltip 
+                          formatter={(val) => [`₹${Number(val).toLocaleString()}`, "Revenue"]}
+                          contentStyle={{ borderRadius: 12, border: "none", boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: 12 }} 
+                        />
+                        <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={3} fillOpacity={1} fill="url(#revenueGrad)" />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
@@ -1511,12 +1697,12 @@ export default function MedicalCenterPortal() {
             <div className="space-y-6 mv-fade-up">
               <PageHeader title="Pharmacy Inventory Management" />
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 {/* Stocking Card */}
-                <SectionCard title="Stock New Medicine" icon={Plus}>
-                  <form onSubmit={handleAddMedicine} className="space-y-4">
+                <SectionCard title="Stock New Medicine" icon={Plus} className="self-start">
+                  <form onSubmit={handleAddMedicine} className="space-y-3.5">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-500 mb-1.5">Search Medicine Name (RxTerms API)</label>
+                      <label className="block text-xs font-semibold text-slate-500 mb-1.5">Medicine Name (RxTerms API)</label>
                       <RxTermsAutocompleteInput 
                         value={medName}
                         onChange={setMedName}
@@ -1525,35 +1711,61 @@ export default function MedicalCenterPortal() {
                       />
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-500 mb-1.5">Unit Selling Price (₹)</label>
+                        <label className="block text-xs font-semibold text-slate-500 mb-1">Selling Price (₹)</label>
                         <input 
                           required
                           type="number"
                           min="1"
                           placeholder="Price in INR"
-                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700 bg-white font-semibold"
+                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 bg-white font-semibold transition-all"
                           value={medPrice}
                           onChange={(e) => setMedPrice(e.target.value)}
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-500 mb-1.5">Stock Quantity</label>
+                        <label className="block text-xs font-semibold text-slate-500 mb-1">Stock Quantity</label>
                         <input 
                           required
                           type="number"
                           min="1"
-                          placeholder="E.g. 100 doses"
-                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700 bg-white font-semibold"
+                          placeholder="e.g. 100 doses"
+                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 bg-white font-semibold transition-all"
                           value={medQty}
                           onChange={(e) => setMedQty(e.target.value)}
                         />
                       </div>
                     </div>
 
-                    <div className="pt-2">
-                      <PrimaryButton type="submit" className="w-full justify-center">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-500 mb-1">Mfg Date</label>
+                        <input 
+                          type="text"
+                          placeholder="DD/MM/YYYY"
+                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 bg-white font-semibold transition-all"
+                          value={medMfgDate}
+                          onChange={(e) => setMedMfgDate(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-500 mb-1">
+                          Expiry Date <span className="text-amber-600 font-bold">*</span>
+                        </label>
+                        <input 
+                          required
+                          type="text"
+                          placeholder="DD/MM/YYYY (e.g. 15/10/2027)"
+                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 bg-white font-semibold transition-all"
+                          value={medExpDate}
+                          onChange={(e) => setMedExpDate(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-1">
+                      <PrimaryButton type="submit" className="w-full justify-center py-2.5">
                         Add to Store Inventory
                       </PrimaryButton>
                     </div>
@@ -1564,38 +1776,38 @@ export default function MedicalCenterPortal() {
                 <SectionCard title="Active Inventory Catalog" icon={Boxes} className="lg:col-span-2">
                   {/* Multi-Selection Action Bar */}
                   {selectedMeds.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 text-slate-900 rounded-2xl px-4 py-3 mb-4 animate-fade-in shadow-sm">
+                    <div className="flex flex-wrap items-center gap-2 bg-amber-50/80 border border-amber-200 text-slate-900 rounded-2xl px-4 py-3 mb-4 animate-fade-in shadow-sm">
                       <div className="flex items-center gap-2 mr-auto">
-                        <div className="h-6 w-6 rounded-lg bg-blue-500 flex items-center justify-center text-white shrink-0">
+                        <div className="h-6 w-6 rounded-lg bg-amber-500 flex items-center justify-center text-slate-950 font-bold shrink-0">
                           <CheckCircle2 size={13} />
                         </div>
-                        <span className="text-sm font-black text-slate-900">{selectedMeds.length} selected</span>
+                        <span className="text-sm font-black text-amber-950">{selectedMeds.length} selected</span>
                       </div>
                       <button 
                         type="button"
                         onClick={() => { setBulkDiscountInput(""); setShowBulkDiscountModal(true); }}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5 rounded-xl transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-1.5 rounded-xl transition-all cursor-pointer shadow-sm shadow-amber-500/20"
                       >
                         <Tag size={12} /> Set Discount
                       </button>
                       <button 
                         type="button"
                         onClick={handleBulkDeleteMeds}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-red-50 hover:bg-red-100 text-red-600 border border-red-100 px-3 py-1.5 rounded-xl transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-xl transition-all cursor-pointer"
                       >
                         <Trash2 size={12} /> Delete
                       </button>
                       <button 
                         type="button"
                         onClick={() => setSelectedMeds([])}
-                        className="text-xs font-bold text-slate-400 hover:text-slate-700 px-2 cursor-pointer transition-colors"
+                        className="text-xs font-bold text-amber-800 hover:text-amber-950 px-2 cursor-pointer transition-colors"
                       >
                         ✕ Clear
                       </button>
                     </div>
                   )}
 
-                  <div className="flex items-center relative bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-sm mb-4">
+                  <div className="flex items-center relative bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-sm mb-4 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
                     <Search size={15} className="text-slate-400 mr-2" />
                     <input 
                       placeholder="Search active catalog..."
@@ -1603,11 +1815,6 @@ export default function MedicalCenterPortal() {
                       value={inventorySearch}
                       onChange={(e) => setInventorySearch(e.target.value)}
                     />
-                  </div>
-
-                  <div className="text-[10px] text-slate-400 font-bold mb-3 flex items-center gap-1.5 bg-slate-50 px-3 py-2 rounded-lg border border-slate-100">
-                    <span className="h-2 w-2 rounded-full bg-blue-500 animate-ping shrink-0" />
-                    Tip: Click rows to select (check/uncheck). Press & hold for 2s to configure custom discount!
                   </div>
 
                   {filteredInventory.length === 0 ? (
@@ -1624,20 +1831,21 @@ export default function MedicalCenterPortal() {
                               checked={filteredInventory.length > 0 && selectedMeds.length === filteredInventory.length}
                               onChange={(e) => {
                                 if (e.target.checked) {
-                                  setSelectedMeds(filteredInventory.map(item => item.name));
+                                  setSelectedMeds(filteredInventory.map(item => getItemKey(item)));
                                 } else {
                                   setSelectedMeds([]);
                                 }
                               }}
                               onClick={(e) => e.stopPropagation()}
-                              className="rounded text-blue-600 focus:ring-blue-500 h-3.5 w-3.5 cursor-pointer"
+                              className="rounded text-amber-500 focus:ring-amber-400 h-3.5 w-3.5 cursor-pointer"
                             />,
-                            "Medicine Name", "Unit Price", "Stock Count", "Stock Status", "Actions"
+                            "Medicine Name", "Mfg Date", "Expiry Date", "Unit Price", "Stock Count", "Stock Status", "Actions"
                           ]}
                           rows={filteredInventory}
                           renderRow={(item, idx) => {
+                            const itemKey = getItemKey(item);
                             const isHolding = holdingMedName === item.name;
-                            const isSelected = selectedMeds.includes(item.name);
+                            const isSelected = selectedMeds.includes(itemKey);
                             return (
                               <tr 
                                 key={idx} 
@@ -1654,32 +1862,44 @@ export default function MedicalCenterPortal() {
                                 }}
                                 onTouchStart={() => handleRowStartHold(item)}
                                 onTouchEnd={() => handleRowEndHold(item)}
-                                className={`relative border-b border-slate-50 last:border-0 hover:bg-slate-50/60 transition-colors select-none cursor-pointer ${
-                                  isSelected ? "bg-blue-50/30 hover:bg-blue-50/50" : ""
-                                } ${isHolding ? "bg-blue-50/20 font-bold" : ""}`}
+                                className={`relative border-b border-slate-50 last:border-0 hover:bg-amber-50/30 transition-colors select-none cursor-pointer ${
+                                  isSelected ? "bg-amber-50/50 hover:bg-amber-50/70" : ""
+                                } ${isHolding ? "bg-amber-100/50 font-bold" : ""}`}
                               >
                                 <td className="py-3 px-3 w-10 text-center">
                                   <input 
                                     type="checkbox" 
                                     checked={isSelected}
-                                    onChange={() => handleToggleSelectMed(item.name)}
+                                    onChange={() => handleToggleSelectMed(item)}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="rounded text-blue-600 focus:ring-blue-500 h-3.5 w-3.5 cursor-pointer"
+                                    className="rounded text-amber-500 focus:ring-amber-400 h-3.5 w-3.5 cursor-pointer"
                                   />
                                 </td>
                                 <td className="py-3 px-3 font-semibold text-slate-700 relative">
                                   {/* Hold Progress Bar Overlay */}
                                   {isHolding && (
                                     <div 
-                                      className="absolute top-0 left-0 h-full bg-blue-500/10 transition-all duration-75 pointer-events-none"
+                                      className="absolute top-0 left-0 h-full bg-amber-500/10 transition-all duration-75 pointer-events-none"
                                       style={{ width: `${holdingPercent}%` }}
                                     />
                                   )}
                                   <div>{item.name}</div>
                                   {item.discount > 0 && (
-                                    <span className="inline-flex text-[9px] font-extrabold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded mt-1 animate-pulse border border-blue-100">
+                                    <span className="inline-flex text-[9px] font-extrabold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded mt-1 border border-amber-300">
                                       {item.discount}% OFF
                                     </span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-3 text-xs text-slate-500 font-medium">
+                                  {item.mfgDate || "—"}
+                                </td>
+                                <td className="py-3 px-3 text-xs font-semibold">
+                                  {item.expDate ? (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                                      {item.expDate}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-400">—</span>
                                   )}
                                 </td>
                                 <td className="py-3 px-3">
@@ -1712,7 +1932,7 @@ export default function MedicalCenterPortal() {
                                         setEditPriceInput(String(item.originalPrice || item.price));
                                         setEditQtyInput(String(item.qty));
                                       }}
-                                      className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                                      className="p-1.5 text-slate-400 hover:text-amber-700 rounded-lg hover:bg-amber-50 transition-colors cursor-pointer"
                                       title="Edit Price & Stock"
                                     >
                                       <Edit2 size={13} />
@@ -1721,7 +1941,7 @@ export default function MedicalCenterPortal() {
                                       type="button" 
                                       onClick={(e) => {
                                         e.stopPropagation(); // prevent triggering row hold
-                                        handleDeleteMedicine(item.name);
+                                        handleDeleteMedicine(item);
                                       }}
                                       className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
                                       title="Delete Item"
@@ -1739,8 +1959,9 @@ export default function MedicalCenterPortal() {
                       {/* Mobile Cards View */}
                       <div className="grid grid-cols-1 gap-3 md:hidden">
                         {filteredInventory.map((item, idx) => {
+                          const itemKey = getItemKey(item);
                           const isHolding = holdingMedName === item.name;
-                          const isSelected = selectedMeds.includes(item.name);
+                          const isSelected = selectedMeds.includes(itemKey);
                           return (
                             <Card 
                               key={idx}
@@ -1750,7 +1971,7 @@ export default function MedicalCenterPortal() {
                               onTouchStart={() => handleRowStartHold(item)}
                               onTouchEnd={() => handleRowEndHold(item)}
                               className={`p-4 border relative select-none cursor-pointer transition-all ${
-                                isSelected ? "border-blue-500/40 bg-blue-50/10 shadow-sm" : "border-slate-100 bg-white"
+                                isSelected ? "border-amber-400 bg-amber-50/20 shadow-sm" : "border-slate-100 bg-white"
                               }`}
                             >
                               {/* Checkbox indicator */}
@@ -1758,9 +1979,9 @@ export default function MedicalCenterPortal() {
                                 <input 
                                   type="checkbox" 
                                   checked={isSelected}
-                                  onChange={() => handleToggleSelectMed(item.name)}
+                                  onChange={() => handleToggleSelectMed(item)}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 cursor-pointer"
+                                  className="rounded text-amber-500 focus:ring-amber-400 h-4 w-4 cursor-pointer"
                                 />
                               </div>
                               
@@ -1769,7 +1990,7 @@ export default function MedicalCenterPortal() {
                                   <div className="min-w-0">
                                     <h4 className="text-xs font-bold text-slate-800 capitalize truncate">{item.name}</h4>
                                     {item.discount > 0 && (
-                                      <span className="inline-flex text-[9px] font-extrabold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded mt-1 border border-blue-100">
+                                      <span className="inline-flex text-[9px] font-extrabold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded mt-1 border border-amber-300">
                                         {item.discount}% OFF
                                       </span>
                                     )}
@@ -1782,6 +2003,17 @@ export default function MedicalCenterPortal() {
                                     ) : (
                                       <Badge tone="red">Out of Stock</Badge>
                                     )}
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-50 text-xs">
+                                  <div>
+                                    <span className="text-[10px] text-slate-400 font-medium block">Mfg Date</span>
+                                    <span className="font-semibold text-slate-600">{item.mfgDate || "—"}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-slate-400 font-medium block">Expiry Date</span>
+                                    <span className="font-bold text-amber-900">{item.expDate || "—"}</span>
                                   </div>
                                 </div>
 
@@ -1810,7 +2042,7 @@ export default function MedicalCenterPortal() {
                                         setEditPriceInput(String(item.originalPrice || item.price));
                                         setEditQtyInput(String(item.qty));
                                       }}
-                                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer border border-slate-100 bg-slate-50/50"
+                                      className="p-2 text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer border border-amber-200 bg-amber-50/50"
                                       title="Edit Price & Stock"
                                     >
                                       <Edit2 size={12} />
@@ -1819,7 +2051,7 @@ export default function MedicalCenterPortal() {
                                       type="button" 
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        handleDeleteMedicine(item.name);
+                                        handleDeleteMedicine(item);
                                       }}
                                       className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer border border-slate-100 bg-slate-50/50"
                                       title="Delete Item"
@@ -1864,7 +2096,7 @@ export default function MedicalCenterPortal() {
                             <td className="py-3.5 px-3">
                               <Badge tone={
                                 ord.status === "Delivered" ? "emerald" :
-                                ord.status === "Out for Delivery" ? "blue" : "amber"
+                                ord.status === "Out for Delivery" ? "amber" : "amber"
                               }>
                                 {ord.status}
                               </Badge>
@@ -1874,7 +2106,7 @@ export default function MedicalCenterPortal() {
                                 {ord.status === "Pending" && (
                                   <button 
                                     onClick={() => handleUpdateOrderStatus(ord.id, "Out for Delivery")}
-                                    className="px-2 py-1 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-[10px] font-bold cursor-pointer transition-colors"
+                                    className="px-2 py-1 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer transition-colors"
                                   >
                                     Dispatch Courier
                                   </button>
@@ -1902,8 +2134,8 @@ export default function MedicalCenterPortal() {
                     {/* Mobile Card List View */}
                     <div className="grid grid-cols-1 gap-3 md:hidden">
                       {currentStore.orders.map((ord, idx) => {
-                        const statusTone = ord.status === "Delivered" ? "emerald" : ord.status === "Out for Delivery" ? "blue" : "amber";
-                        const statusColor = ord.status === "Delivered" ? "bg-emerald-500" : ord.status === "Out for Delivery" ? "bg-blue-500" : "bg-amber-500";
+                        const statusTone = ord.status === "Delivered" ? "emerald" : ord.status === "Out for Delivery" ? "amber" : "amber";
+                        const statusColor = ord.status === "Delivered" ? "bg-emerald-500" : ord.status === "Out for Delivery" ? "bg-amber-500" : "bg-amber-500";
                         return (
                           <div key={idx} className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                             {/* Card Header */}
@@ -1941,7 +2173,7 @@ export default function MedicalCenterPortal() {
                                 {ord.status === "Pending" && (
                                   <button
                                     onClick={() => handleUpdateOrderStatus(ord.id, "Out for Delivery")}
-                                    className="px-3.5 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-sm shadow-blue-200"
+                                    className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 hover:from-amber-600 hover:to-amber-700 rounded-xl text-xs font-black cursor-pointer transition-colors shadow-sm shadow-amber-500/20"
                                   >
                                     Dispatch →
                                   </button>
@@ -1976,7 +2208,7 @@ export default function MedicalCenterPortal() {
               <div className="max-w-xl">
                 <Card className="p-6 bg-white space-y-4">
                   <h3 className="mv-display font-extrabold text-slate-800 text-sm pb-2 border-b border-slate-50 flex items-center gap-1.5">
-                    <Settings size={16} className="text-blue-500" /> Edit Store Profile Details
+                    <Settings size={16} className="text-amber-500" /> Edit Store Profile Details
                   </h3>
                   <form onSubmit={handleUpdateStoreDetails} className="space-y-4">
                     <div>
@@ -1984,7 +2216,7 @@ export default function MedicalCenterPortal() {
                       <input 
                         required
                         type="text"
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700 font-semibold"
+                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 font-semibold"
                         value={editStoreName}
                         onChange={(e) => setEditStoreName(e.target.value)}
                       />
@@ -1994,7 +2226,7 @@ export default function MedicalCenterPortal() {
                       <input 
                         required
                         type="text"
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700 font-semibold"
+                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 font-semibold"
                         value={editStoreManager}
                         onChange={(e) => setEditStoreManager(e.target.value)}
                       />
@@ -2004,7 +2236,7 @@ export default function MedicalCenterPortal() {
                       <input 
                         required
                         type="text"
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700 font-semibold"
+                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 font-semibold"
                         value={editStorePhone}
                         onChange={(e) => setEditStorePhone(e.target.value)}
                       />
@@ -2014,7 +2246,7 @@ export default function MedicalCenterPortal() {
                       <textarea 
                         required
                         rows="3"
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700 font-semibold resize-none"
+                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 font-semibold resize-none"
                         value={editStoreAddress}
                         onChange={(e) => setEditStoreAddress(e.target.value)}
                       />
@@ -2093,7 +2325,7 @@ export default function MedicalCenterPortal() {
                       <span className="text-xs font-semibold text-slate-500">From:</span>
                       <input 
                         type="date"
-                        className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-100 bg-white text-slate-700 font-semibold"
+                        className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 bg-white text-slate-700 font-semibold"
                         value={txStartDate}
                         onChange={(e) => setTxStartDate(e.target.value)}
                       />
@@ -2102,7 +2334,7 @@ export default function MedicalCenterPortal() {
                       <span className="text-xs font-semibold text-slate-500">To:</span>
                       <input 
                         type="date"
-                        className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-100 bg-white text-slate-700 font-semibold"
+                        className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 bg-white text-slate-700 font-semibold"
                         value={txEndDate}
                         onChange={(e) => setTxEndDate(e.target.value)}
                       />
@@ -2113,7 +2345,7 @@ export default function MedicalCenterPortal() {
                         <button 
                           type="button" 
                           onClick={handleDownloadReport}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-lg transition-all shadow-sm hover:shadow cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 px-3 py-1.5 rounded-lg transition-all shadow-sm hover:shadow cursor-pointer font-black shadow-amber-500/20"
                         >
                           <Download size={13} /> Download PDF Report
                         </button>
@@ -2161,7 +2393,7 @@ export default function MedicalCenterPortal() {
                               <button 
                                 type="button"
                                 onClick={() => handleDownloadSingleReceipt(tx)}
-                                className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100/80 px-2 py-1.5 rounded-lg transition-all cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100/80 px-2 py-1.5 rounded-lg transition-all cursor-pointer border border-amber-200"
                               >
                                 <Download size={11} /> Download PDF
                               </button>
@@ -2206,7 +2438,7 @@ export default function MedicalCenterPortal() {
                             <button 
                               type="button"
                               onClick={() => handleDownloadSingleReceipt(tx)}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100/80 px-3 py-2 rounded-xl transition-all cursor-pointer border border-blue-100"
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100/80 px-3 py-2 rounded-xl transition-all cursor-pointer border border-amber-200"
                             >
                               <Download size={13} /> Receipt PDF
                             </button>
@@ -2239,13 +2471,12 @@ export default function MedicalCenterPortal() {
             <MedicalCustomers currentStore={currentStore} />
           )}
         </main>
-        <MediVerseFooter />
       </div>
 
       {/* Discount Modal Overlay */}
       {discountModalMed && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
-          <Card className="w-full max-w-sm p-6 bg-white space-y-4 shadow-2xl relative">
+          <Card className="w-full max-w-sm p-6 bg-white space-y-4 shadow-2xl relative border border-amber-200">
             <button 
               type="button"
               onClick={() => setDiscountModalMed(null)}
@@ -2256,7 +2487,7 @@ export default function MedicalCenterPortal() {
             
             <div className="text-center pb-2 border-b border-slate-50">
               <h3 className="mv-display font-extrabold text-slate-800 text-base">Configure Discount</h3>
-              <p className="text-[11px] text-slate-400 mt-1 capitalize font-medium">{discountModalMed.name}</p>
+              <p className="text-[11px] text-amber-700 mt-1 capitalize font-medium">{discountModalMed.name}</p>
             </div>
 
             <form onSubmit={handleSaveDiscount} className="space-y-4">
@@ -2264,7 +2495,7 @@ export default function MedicalCenterPortal() {
                 <label className="block text-xs font-semibold text-slate-500 mb-1.5 animate-pulse">
                   Base Price: <span className="text-slate-800 font-bold">₹{discountModalMed.originalPrice || discountModalMed.price}</span>
                 </label>
-                <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-blue-200 focus-within:border-blue-400 transition-all">
+                <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
                   <input 
                     required
                     type="number"
@@ -2278,7 +2509,7 @@ export default function MedicalCenterPortal() {
                   <span className="absolute right-3.5 text-xs font-bold text-slate-400">% OFF</span>
                 </div>
                 {discountPercentInput && !isNaN(parseFloat(discountPercentInput)) && (
-                  <p className="text-[10px] text-blue-600 font-bold mt-1.5">
+                  <p className="text-[10px] text-amber-800 font-bold mt-1.5">
                     New Selling Price: ₹{Math.round((discountModalMed.originalPrice || discountModalMed.price) * (1 - parseFloat(discountPercentInput) / 100))}
                   </p>
                 )}
@@ -2289,10 +2520,12 @@ export default function MedicalCenterPortal() {
                   type="button" 
                   className="flex-1 justify-center border-red-100 hover:border-red-200 text-red-600 hover:bg-red-50/50"
                   onClick={() => {
+                    const targetKey = getItemKey(discountModalMed);
                     setStoresData(prev => {
                       const store = prev[selectedStoreId];
+                      if (!store) return prev;
                       const updatedInv = store.inventory.map(item => {
-                        if (item.name === discountModalMed.name) {
+                        if (getItemKey(item) === targetKey) {
                           return {
                             ...item,
                             price: item.originalPrice || item.price,
@@ -2317,10 +2550,11 @@ export default function MedicalCenterPortal() {
           </Card>
         </div>
       )}
+
       {/* Price & Stock Edit Modal Overlay */}
       {editPriceModalMed && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
-          <Card className="w-full max-w-sm p-6 bg-white space-y-4 shadow-2xl relative">
+          <Card className="w-full max-w-sm p-6 bg-white space-y-4 shadow-2xl relative border border-amber-200">
             <button 
               type="button"
               onClick={() => setEditPriceModalMed(null)}
@@ -2331,7 +2565,7 @@ export default function MedicalCenterPortal() {
             
             <div className="text-center pb-2 border-b border-slate-50">
               <h3 className="mv-display font-extrabold text-slate-800 text-base">Update Unit Price & Stock</h3>
-              <p className="text-[11px] text-slate-400 mt-1 capitalize font-medium">{editPriceModalMed.name}</p>
+              <p className="text-[11px] text-amber-700 mt-1 capitalize font-medium">{editPriceModalMed.name}</p>
             </div>
 
             <form onSubmit={handleSavePriceEdit} className="space-y-4">
@@ -2342,7 +2576,7 @@ export default function MedicalCenterPortal() {
                   type="number"
                   min="1"
                   placeholder="Price in INR"
-                  className="w-full text-xs border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700 bg-white font-semibold"
+                  className="w-full text-xs border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 bg-white font-semibold transition-all"
                   value={editPriceInput}
                   onChange={(e) => setEditPriceInput(e.target.value)}
                 />
@@ -2355,7 +2589,7 @@ export default function MedicalCenterPortal() {
                   type="number"
                   min="0"
                   placeholder="Available quantity"
-                  className="w-full text-xs border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-blue-200 text-slate-700 bg-white font-semibold"
+                  className="w-full text-xs border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700 bg-white font-semibold transition-all"
                   value={editQtyInput}
                   onChange={(e) => setEditQtyInput(e.target.value)}
                 />
@@ -2381,7 +2615,7 @@ export default function MedicalCenterPortal() {
       {/* Bulk Discount Modal Overlay */}
       {showBulkDiscountModal && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
-          <Card className="w-full max-w-sm p-6 bg-white space-y-4 shadow-2xl relative">
+          <Card className="w-full max-w-sm p-6 bg-white space-y-4 shadow-2xl relative border border-amber-200">
             <button 
               type="button"
               onClick={() => setShowBulkDiscountModal(false)}
@@ -2392,13 +2626,13 @@ export default function MedicalCenterPortal() {
             
             <div className="text-center pb-2 border-b border-slate-50">
               <h3 className="mv-display font-extrabold text-slate-800 text-base">Apply Bulk Discount</h3>
-              <p className="text-[11px] text-slate-400 mt-1 font-medium">Applying discount to {selectedMeds.length} items</p>
+              <p className="text-[11px] text-amber-700 mt-1 font-medium">Applying discount to {selectedMeds.length} items</p>
             </div>
 
             <form onSubmit={handleApplyBulkDiscount} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1.5">Discount Percentage (% OFF)</label>
-                <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-blue-200 focus-within:border-blue-400 transition-all">
+                <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
                   <input 
                     required
                     type="number"
@@ -2433,16 +2667,16 @@ export default function MedicalCenterPortal() {
       {/* Add New Store Modal */}
       {showAddStoreModal && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-amber-200">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-amber-100 bg-amber-50/50">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="h-10 w-10 rounded-2xl bg-amber-500 text-slate-950 font-bold flex items-center justify-center shadow-md shadow-amber-500/20">
                   <Building2 size={20} />
                 </div>
                 <div>
                   <h2 className="mv-display font-extrabold text-slate-900 text-base leading-tight">Register New Store</h2>
-                  <p className="text-[11px] text-slate-400 font-medium mt-0.5">Add a new medical shop to your network</p>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">Add a new medical shop to your network</p>
                 </div>
               </div>
               <button
@@ -2459,14 +2693,14 @@ export default function MedicalCenterPortal() {
               {/* Store Name */}
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">
-                  Store / Shop Name <span className="text-red-500">*</span>
+                  Store / Shop Name <span className="text-amber-600">*</span>
                 </label>
-                <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-blue-200 focus-within:border-blue-400 transition-all">
+                <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
                   <Building2 size={14} className="text-slate-400 mr-2 shrink-0" />
                   <input
                     required
                     type="text"
-                    placeholder="e.g. Apollo Pharmacy, Koramangala"
+                    placeholder="e.g. Priyanshu Medical Store, Bandra"
                     className="w-full text-xs py-2.5 bg-transparent border-0 outline-none text-slate-700 font-semibold placeholder:font-normal placeholder:text-slate-400"
                     value={newStoreName}
                     onChange={(e) => setNewStoreName(e.target.value)}
@@ -2477,9 +2711,9 @@ export default function MedicalCenterPortal() {
               {/* Address */}
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">
-                  Store Address <span className="text-red-500">*</span>
+                  Store Address <span className="text-amber-600">*</span>
                 </label>
-                <div className="flex items-start bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-blue-200 focus-within:border-blue-400 transition-all">
+                <div className="flex items-start bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
                   <MapPin size={14} className="text-slate-400 mr-2 shrink-0 mt-2.5" />
                   <textarea
                     required
@@ -2495,14 +2729,14 @@ export default function MedicalCenterPortal() {
               {/* Manager Name */}
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">
-                  Shop Manager Name <span className="text-red-500">*</span>
+                  Shop Manager Name <span className="text-amber-600">*</span>
                 </label>
-                <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-blue-200 focus-within:border-blue-400 transition-all">
+                <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
                   <User size={14} className="text-slate-400 mr-2 shrink-0" />
                   <input
                     required
                     type="text"
-                    placeholder="e.g. Ramesh Kumar"
+                    placeholder="e.g. Priyanshu Shah"
                     className="w-full text-xs py-2.5 bg-transparent border-0 outline-none text-slate-700 font-semibold placeholder:font-normal placeholder:text-slate-400"
                     value={newStoreManager}
                     onChange={(e) => setNewStoreManager(e.target.value)}
@@ -2513,9 +2747,9 @@ export default function MedicalCenterPortal() {
               {/* Phone Number */}
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">
-                  Contact Number <span className="text-red-500">*</span>
+                  Contact Number <span className="text-amber-600">*</span>
                 </label>
-                <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-blue-200 focus-within:border-blue-400 transition-all">
+                <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
                   <span className="text-slate-400 text-xs mr-1 font-bold shrink-0">+91</span>
                   <input
                     required
@@ -2540,9 +2774,299 @@ export default function MedicalCenterPortal() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-200 transition-all cursor-pointer flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 text-xs font-black shadow-md shadow-amber-500/20 transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Plus size={13} /> Register Store
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Account & Bank Details Modal (Priyanshu Shah / Razorpay Payment Gateway Settlement) */}
+      {showAccountBankModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in overflow-y-auto">
+          <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden my-8 border border-amber-200">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-5 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-2xl bg-slate-950/15 flex items-center justify-center text-slate-950 font-black">
+                  <Landmark size={20} />
+                </div>
+                <div>
+                  <h2 className="mv-display font-extrabold text-slate-950 text-lg leading-tight">Account & Settlement Details</h2>
+                  <p className="text-xs text-slate-900 font-medium">Store credentials & Razorpay bank payout details · Priyanshu Shah</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAccountBankModal(false)}
+                className="h-8 w-8 rounded-xl bg-slate-950/10 hover:bg-slate-950/20 text-slate-950 flex items-center justify-center transition-all cursor-pointer border-0"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Modal Form */}
+            <form onSubmit={handleSaveBankDetails} className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+              {/* Section 1: Store & Owner Information */}
+              <div>
+                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-amber-100">
+                  <Store size={16} className="text-amber-600" />
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">Pharmacy & License Profile</h3>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Pharmacy / Store Name <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.storeName}
+                      onChange={(e) => setBankDetails({ ...bankDetails, storeName: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Owner / Manager Name <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.ownerName}
+                      onChange={(e) => setBankDetails({ ...bankDetails, ownerName: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Official Email <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="email"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.email}
+                      onChange={(e) => setBankDetails({ ...bankDetails, email: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Phone Number <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="tel"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.phone}
+                      onChange={(e) => setBankDetails({ ...bankDetails, phone: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Store Physical Address <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.address}
+                      onChange={(e) => setBankDetails({ ...bankDetails, address: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Drug License Number (DL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. MH-TZ4-284920"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.licenseNo}
+                      onChange={(e) => setBankDetails({ ...bankDetails, licenseNo: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      GSTIN Number
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 27AABCU9603R1ZX"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.gstNo}
+                      onChange={(e) => setBankDetails({ ...bankDetails, gstNo: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Bank Account Details for Payouts */}
+              <div>
+                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-amber-100">
+                  <CreditCard size={16} className="text-amber-600" />
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">Bank Account Details (Razorpay Payouts)</h3>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Account Holder Name <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.accountHolderName}
+                      onChange={(e) => setBankDetails({ ...bankDetails, accountHolderName: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Bank Name <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      placeholder="e.g. HDFC Bank, ICICI Bank, SBI"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.bankName}
+                      onChange={(e) => setBankDetails({ ...bankDetails, bankName: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Account Number <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="password"
+                      placeholder="Enter Bank Account Number"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.accountNumber}
+                      onChange={(e) => setBankDetails({ ...bankDetails, accountNumber: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Confirm Account Number <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      placeholder="Re-enter Bank Account Number"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.confirmAccountNumber}
+                      onChange={(e) => setBankDetails({ ...bankDetails, confirmAccountNumber: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      IFSC Code <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      placeholder="e.g. HDFC0001234"
+                      className="w-full text-xs uppercase border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.ifscCode}
+                      onChange={(e) => setBankDetails({ ...bankDetails, ifscCode: e.target.value.toUpperCase() })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Branch Name <span className="text-amber-600">*</span>
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      placeholder="e.g. Bandra West, Mumbai"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.branchName}
+                      onChange={(e) => setBankDetails({ ...bankDetails, branchName: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Account Type <span className="text-amber-600">*</span>
+                    </label>
+                    <select
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all bg-white"
+                      value={bankDetails.accountType}
+                      onChange={(e) => setBankDetails({ ...bankDetails, accountType: e.target.value })}
+                    >
+                      <option value="Current">Current Account (Recommended for Business)</option>
+                      <option value="Savings">Savings Account</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      UPI VPA ID (Instant Settlement)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. priyanshu@okhdfcbank"
+                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                      value={bankDetails.upiId}
+                      onChange={(e) => setBankDetails({ ...bankDetails, upiId: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 3: Razorpay Gateway Configuration */}
+              <div>
+                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-amber-100">
+                  <ShieldCheck size={16} className="text-amber-600" />
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">Razorpay Payment Gateway Setup</h3>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    Razorpay Key ID / Connected Account ID
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="rzp_live_..."
+                    className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-800 font-semibold transition-all"
+                    value={bankDetails.razorpayKeyId}
+                    onChange={(e) => setBankDetails({ ...bankDetails, razorpayKeyId: e.target.value })}
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Direct API key used to process card, UPI, and netbanking payments directly into your registered bank account.</p>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAccountBankModal(false)}
+                  className="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 text-xs font-black shadow-lg shadow-amber-500/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <CheckCircle2 size={15} /> Save Bank & Store Details
                 </button>
               </div>
             </form>

@@ -84,7 +84,7 @@ export default function MedicalFinancials({ currentStore, setStoresData, selecte
       {/* Financial KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-center">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5"><ArrowUpRight size={14} className="text-blue-500" /> Total Sales Revenue</p>
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5"><ArrowUpRight size={14} className="text-amber-500" /> Total Sales Revenue</p>
           <h3 className="text-xl font-black text-slate-800">₹{totalSalesAmount.toLocaleString()}</h3>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-center">
@@ -131,27 +131,27 @@ export default function MedicalFinancials({ currentStore, setStoresData, selecte
             <form onSubmit={handleAddExpense} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-500 mb-1.5">Expense Name / Title *</label>
-                <input required type="text" placeholder="e.g. November Rent" className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200 transition-all" value={expenseName} onChange={(e) => setExpenseName(e.target.value)} />
+                <input required type="text" placeholder="e.g. November Rent" className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all" value={expenseName} onChange={(e) => setExpenseName(e.target.value)} />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-500 mb-1.5">Amount (₹) *</label>
-                <input required type="number" min="0" placeholder="0.00" className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200 transition-all" value={expenseAmount} onChange={(e) => setExpenseAmount(e.target.value)} />
+                <input required type="number" min="0" placeholder="0.00" className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all" value={expenseAmount} onChange={(e) => setExpenseAmount(e.target.value)} />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-500 mb-1.5">Category *</label>
-                <select className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200 transition-all cursor-pointer bg-white" value={expenseCategory} onChange={(e) => setExpenseCategory(e.target.value)}>
+                <select className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all cursor-pointer bg-white" value={expenseCategory} onChange={(e) => setExpenseCategory(e.target.value)}>
                   {EXPENSE_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-500 mb-1.5">Date *</label>
-                <input required type="date" className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200 transition-all" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} />
+                <input required type="date" className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-500 mb-1.5">Notes (Optional)</label>
-                <textarea placeholder="Additional details..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200 transition-all resize-none h-20" value={expenseNotes} onChange={(e) => setExpenseNotes(e.target.value)}></textarea>
+                <textarea placeholder="Additional details..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all resize-none h-20" value={expenseNotes} onChange={(e) => setExpenseNotes(e.target.value)}></textarea>
               </div>
-              <button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl font-bold text-sm transition-colors cursor-pointer">
+              <button type="submit" className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 py-3 rounded-xl font-black text-sm transition-all cursor-pointer shadow-lg shadow-amber-500/20">
                 Save Expense Record
               </button>
             </form>
