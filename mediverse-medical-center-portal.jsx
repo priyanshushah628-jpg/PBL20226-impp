@@ -19,8 +19,9 @@ import MedicalCustomers from "./mediverse-medical-customers";
 
 const FONTS = `
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap');
-.mv-root { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
+.mv-root { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; overflow-x: clip; }
 .mv-display { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
+.mv-sidebar-matching { background: #ffffff !important; border-right: 1px solid #e5e7eb; height: 100vh; min-height: 100vh; min-height: 100dvh; }
 .mv-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
 .mv-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 @keyframes mv-pulse-line { 0% { stroke-dashoffset: 240; } 100% { stroke-dashoffset: 0; } }
@@ -1310,7 +1311,7 @@ export default function MedicalCenterPortal() {
   }
 
   return (
-    <div className="mv-root min-h-screen mv-bg-canvas flex flex-col lg:flex-row relative overflow-x-hidden">
+    <div className="mv-root min-h-screen mv-bg-canvas flex flex-col lg:flex-row relative overflow-x-clip">
       {/* Decorative ambient glowing orbs */}
       <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-amber-400/10 via-amber-300/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-amber-400/8 via-amber-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
@@ -1325,11 +1326,11 @@ export default function MedicalCenterPortal() {
       )}
       
       {/* Sidebar Panel */}
-      <aside className={`fixed lg:sticky top-0 left-0 h-screen mv-sidebar-matching text-slate-800 flex flex-col z-50 shrink-0 transition-transform duration-300 w-72 shadow-sm
+      <aside className={`fixed lg:sticky top-0 left-0 inset-y-0 h-screen min-h-screen h-[100dvh] bg-white border-r border-slate-200/80 mv-sidebar-matching text-slate-800 flex flex-col z-50 shrink-0 transition-transform duration-300 w-72 shadow-sm overflow-hidden
         ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
         
         {/* Brand Header */}
-        <div className="h-18 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0">
+        <div className="h-18 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0 bg-white">
           <div 
             onClick={() => { setActiveTab("dashboard"); setMobileMenuOpen(false); }}
             className="flex items-center gap-3 cursor-pointer hover:opacity-90 active:scale-95 transition-all select-none"
@@ -1378,7 +1379,7 @@ export default function MedicalCenterPortal() {
         </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto mv-scroll">
+        <nav className="flex-1 min-h-0 p-3 space-y-1 overflow-y-auto mv-scroll">
           <button 
             onClick={() => { setActiveTab("dashboard"); setMobileMenuOpen(false); }} 
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
@@ -1484,7 +1485,7 @@ export default function MedicalCenterPortal() {
         </nav>
 
         {/* Manager User & Sign Out */}
-        <div className="p-4 border-t border-slate-200/80 shrink-0 space-y-2 bg-slate-50/80">
+        <div className="p-4 border-t border-slate-200/80 shrink-0 space-y-2 bg-white mt-auto">
           <div 
             onClick={() => setShowAccountBankModal(true)}
             className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-amber-100/50 cursor-pointer transition-colors"

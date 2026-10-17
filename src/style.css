@@ -78,9 +78,15 @@
 
 /* ─── Harmonized MedCore Light Sidebar ─── */
 .mv-sidebar-matching {
-  background: #ffffff;
+  background: #ffffff !important;
   border-right: 1px solid #e5e7eb;
   box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.03);
+  height: 100vh;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.mv-root {
+  overflow-x: clip !important;
 }
 
 /* ─── MedCore Crisp White Cards ─── */

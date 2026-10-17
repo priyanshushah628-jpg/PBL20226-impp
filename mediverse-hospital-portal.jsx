@@ -1656,7 +1656,7 @@ export default function App() {
   const Page = PAGES[active] || DashboardPage;
   return (
     <ToastProvider>
-    <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-hidden">
+    <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-clip">
       {/* Decorative ambient glowing orbs */}
       <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-cyan-400/12 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
       <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-teal-400/8 via-indigo-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
