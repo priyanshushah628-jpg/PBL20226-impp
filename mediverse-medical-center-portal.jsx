@@ -4,7 +4,7 @@ import {
   Search, Bell, ChevronDown, ChevronRight, ChevronLeft, Menu, X, Plus,
   Download, AlertTriangle, User, LogOut, Home, Filter, Trash2, Edit2,
   CheckCircle2, ShoppingBag, Truck, MapPin, Receipt, Wallet, CreditCard, Tag, Activity,
-  Barcode, Users, MessageCircle, Banknote, ClipboardList, Landmark, Store, ShieldCheck
+  Barcode, Users, MessageCircle, Banknote, ClipboardList, Landmark, Store, ShieldCheck, Mail
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip,
@@ -1431,12 +1431,12 @@ export default function MedicalCenterPortal() {
             <Users size={17} className={activeTab === "customers" ? "text-white" : "text-slate-400"} /> Customers
           </button>
           <button 
-            onClick={() => { setActiveTab("whatsapp"); setMobileMenuOpen(false); }} 
+            onClick={() => { setActiveTab("mail"); setMobileMenuOpen(false); }} 
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
-              activeTab === "whatsapp" ? "bg-[#25D366] text-white font-extrabold shadow-md shadow-green-500/25" : "text-slate-600 hover:bg-green-50/70 hover:text-[#25D366]"
+              activeTab === "mail" || activeTab === "whatsapp" ? "bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black shadow-md shadow-amber-500/25" : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-700"
             }`}
           >
-            <MessageCircle size={17} className={activeTab === "whatsapp" ? "text-white" : "text-slate-400"} /> WhatsApp Blast
+            <Mail size={17} className={activeTab === "mail" || activeTab === "whatsapp" ? "text-slate-950" : "text-slate-400"} /> Mail Blast (EmailJS)
           </button>
           <button 
             onClick={() => { setActiveTab("staff"); setMobileMenuOpen(false); }} 
@@ -2464,11 +2464,8 @@ export default function MedicalCenterPortal() {
           {activeTab === "staff" && (
             <MedicalStaff currentStore={currentStore} setStoresData={setStoresData} selectedStoreId={selectedStoreId} />
           )}
-          {activeTab === "customers" && (
-            <MedicalCustomers currentStore={currentStore} />
-          )}
-          {activeTab === "whatsapp" && (
-            <MedicalCustomers currentStore={currentStore} />
+          {(activeTab === "customers" || activeTab === "mail" || activeTab === "whatsapp") && (
+            <MedicalCustomers currentStore={currentStore} initialFocus={activeTab} />
           )}
         </main>
       </div>
