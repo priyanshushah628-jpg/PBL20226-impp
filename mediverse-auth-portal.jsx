@@ -53,20 +53,10 @@ export const ROLE_NAMES = {
 
 export function getKnownAccounts() {
   const defaults = {
-    "priyanshu.shah@somaiya.edu": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center", password: "Password@123" },
-    "priyanshushah628@gmail.com": { role: "patient", name: "Priyanshu Shah", password: "Password@123" },
-    "patient@mediverse.com": { role: "patient", name: "Demo Patient", password: "Password@123" },
-    "medical@mediverse.com": { role: "medical", name: "Apollo Pharmacy Bandra", medicalName: "Apollo Pharmacy Bandra", password: "Password@123" },
-    "hospital@mediverse.com": { role: "hospital", name: "Lilavati Hospital & Research Centre", hospitalName: "Lilavati Hospital & Research Centre", password: "Password@123" },
-    "clinic@mediverse.com": { role: "clinic", name: "CarePlus Clinic", clinicName: "CarePlus Clinic", password: "Password@123" },
-    "doctor@mediverse.com": { role: "doctor", name: "Dr. Rohan Mehta", password: "Password@123" },
-    "bloodbank@mediverse.com": { role: "bloodbank", name: "Red Cross Central Blood Bank", password: "Password@123" },
-    "emergency@mediverse.com": { role: "emergency", name: "Mumbai Emergency Operations", password: "Password@123" },
-    "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", password: "Password@123" },
-    "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", password: "Password@123" },
-    "anjali.deshmukh@careplus.in": { role: "doctor", name: "Dr. Anjali Deshmukh", password: "Password@123" },
-    "sneha.patil@careplus.in": { role: "doctor", name: "Dr. Sneha Patil", password: "Password@123" },
-    "vikram.kulkarni@careplus.in": { role: "doctor", name: "Dr. Vikram Kulkarni", password: "Password@123" }
+    "priyanshu.shah@somaiya.edu": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center", password: "Admin@1234" },
+    "priyanshushah628@gmail.com": { role: "patient", name: "Priyanshu Shah", password: "Admin@1234" },
+    "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", password: "Admin@1234" },
+    "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", password: "Admin@1234" }
   };
   try {
     const saved = JSON.parse(localStorage.getItem("mediverse_registered_accounts") || "{}");
@@ -152,10 +142,10 @@ async function apiCall(endpoint, payload) {
           throw err;
         }
 
-        // Password verification (supports Password@123, Demo@123, or custom registered password)
+        // Strict password verification against the account's registered password
         const enteredPw = payload.password || "";
         const expectedPw = existingAcc.password;
-        const pwMatch = !enteredPw || enteredPw === "Password@123" || enteredPw === "Demo@123" || (expectedPw && enteredPw === expectedPw);
+        const pwMatch = expectedPw ? (enteredPw === expectedPw) : (enteredPw.length >= 6);
         if (!pwMatch) {
           const err = new Error("Incorrect password. Please try again or reset your password.");
           err.data = { wrongPassword: true };

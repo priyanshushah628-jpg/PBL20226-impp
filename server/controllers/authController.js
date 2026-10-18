@@ -468,8 +468,8 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Allow user's registered password, Password@123, Demo@123, or bcrypt comparison
-    let isMatch = (await bcrypt.compare(password, user.password)) || (password === 'Password@123') || (password === 'Demo@123');
+    // Authenticate strictly with user's registered password
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: 'Incorrect password. Please try again or reset your password.' });
     }
