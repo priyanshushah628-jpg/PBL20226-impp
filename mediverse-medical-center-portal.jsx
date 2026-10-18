@@ -352,7 +352,6 @@ export default function MedicalCenterPortal() {
         phone: "+91 98000 00002",
         address: "Hill Road, Bandra West, Mumbai"
       };
-      try { localStorage.setItem("mediverse_session", JSON.stringify(session)); } catch {}
     }
     // Auto-create this user's store if not already in the DB
     const storeKey = "store_" + (session.id || "demo-medical");

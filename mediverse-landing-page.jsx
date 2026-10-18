@@ -149,19 +149,43 @@ export default function MediVerseLandingPage() {
 
           {/* User Session / Action Buttons */}
           <div className="hidden md:flex items-center gap-3.5">
-            <a
-              href="/auth.html?mode=signup"
-              className="px-4 py-2 rounded-xl text-slate-700 hover:text-slate-900 hover:bg-slate-100 font-bold text-sm transition-colors"
-            >
-              Sign Up
-            </a>
-            <a
-              href="/auth.html?mode=login"
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-sm shadow-sm shadow-amber-500/25 hover:shadow-md hover:shadow-amber-500/30 transition-all flex items-center gap-2 group cursor-pointer"
-            >
-              Login
-              <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
-            </a>
+            {session ? (
+              <div className="flex items-center gap-2.5">
+                <a
+                  href={getDashboardUrl(session.role)}
+                  className="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 font-bold text-xs flex items-center gap-2 transition-all shadow-xs"
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="max-w-[140px] truncate">{session.name || "My Portal"}</span>
+                  <span className="text-[10px] bg-amber-200/70 text-amber-800 px-1.5 py-0.5 rounded font-mono uppercase font-bold">{session.role}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
+                </a>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Sign Out"
+                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <>
+                <a
+                  href="/auth.html?mode=signup"
+                  className="px-4 py-2 rounded-xl text-slate-700 hover:text-slate-900 hover:bg-slate-100 font-bold text-sm transition-colors"
+                >
+                  Sign Up
+                </a>
+                <a
+                  href="/auth.html?mode=login"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-sm shadow-sm shadow-amber-500/25 hover:shadow-md hover:shadow-amber-500/30 transition-all flex items-center gap-2 group cursor-pointer"
+                >
+                  Login
+                  <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+                </a>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -180,18 +204,39 @@ export default function MediVerseLandingPage() {
             <a href="#features" onClick={() => setMobileMenuOpen(false)} className="block font-semibold text-slate-700 py-1.5">Capabilities</a>
             <a href="#faqs" onClick={() => setMobileMenuOpen(false)} className="block font-semibold text-slate-700 py-1.5">FAQ</a>
             <div className="pt-4 border-t border-slate-100 flex flex-col gap-2.5">
-              <a
-                href="/auth.html?mode=signup"
-                className="w-full py-2.5 rounded-xl border border-slate-200 text-center font-bold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                Sign Up / Create Account
-              </a>
-              <a
-                href="/auth.html?mode=login"
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-center font-bold text-white shadow-sm"
-              >
-                Login
-              </a>
+              {session ? (
+                <>
+                  <a
+                    href={getDashboardUrl(session.role)}
+                    className="w-full py-3 rounded-xl bg-amber-50 border border-amber-200 text-center font-bold text-amber-900 text-sm flex items-center justify-center gap-2"
+                  >
+                    <span>Open {session.role.toUpperCase()} Dashboard</span>
+                    <ArrowRight className="h-4 w-4 text-amber-600" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
+                    className="w-full py-2.5 rounded-xl text-center font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 text-sm"
+                  >
+                    Sign Out ({session.name || session.email})
+                  </button>
+                </>
+              ) : (
+                <>
+                  <a
+                    href="/auth.html?mode=signup"
+                    className="w-full py-2.5 rounded-xl border border-slate-200 text-center font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    Sign Up / Create Account
+                  </a>
+                  <a
+                    href="/auth.html?mode=login"
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-center font-bold text-white shadow-sm"
+                  >
+                    Login
+                  </a>
+                </>
+              )}
             </div>
           </div>
         )}

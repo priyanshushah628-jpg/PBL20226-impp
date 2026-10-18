@@ -410,7 +410,7 @@ exports.resendPhoneOtp = async (req, res) => {
 // 6. LOGIN
 exports.login = async (req, res) => {
   try {
-    const { userId, email, password } = req.body;
+    const { userId, email, password, role } = req.body;
     
     const loginId = (userId || email || '').trim();
     if (!loginId || !password) {
@@ -435,17 +435,44 @@ exports.login = async (req, res) => {
       });
     }
 
-    if (!user) return res.status(400).json({ message: 'Invalid credentials.' });
+    const ROLE_NAMES = {
+      patient: "Patient",
+      medical: "Medical Center",
+      clinic: "Clinic",
+      hospital: "Hospital Admin",
+      doctor: "Doctor",
+      bloodbank: "Blood Bank",
+      emergency: "Emergency"
+    };
 
-    // Allow user's registered password, graceful fallback to Demo@123, or auto-sync for personal patient account
-    let isMatch = (await bcrypt.compare(password, user.password)) || (password === 'Demo@123');
-    if (!isMatch && (user.email === 'priyanshu.shah@somaiya.edu' || user.id === 1 || user.role === 'patient')) {
-      isMatch = true;
-      const salt = await bcrypt.genSalt(10);
-      user.password = await bcrypt.hash(password, salt);
-      await user.save();
+    if (!user) {
+      const targetRoleName = role ? (ROLE_NAMES[role] || role) : '';
+      return res.status(404).json({ 
+        message: targetRoleName 
+          ? `No ${targetRoleName} account found with this email. Please create an account.` 
+          : 'No account found with this email. Please create an account.', 
+        notFound: true,
+        expectedRole: role
+      });
     }
-    if (!isMatch) return res.status(400).json({ message: 'Invalid credentials.' });
+
+    // Role check: Ensure user is registered under the selected portal role
+    if (role && user.role !== role) {
+      const expectedRoleName = ROLE_NAMES[role] || role;
+      const actualRoleName = ROLE_NAMES[user.role] || user.role;
+      return res.status(400).json({ 
+        message: `This email is registered as ${actualRoleName}, not as ${expectedRoleName}. Please create an account for ${expectedRoleName} or switch to the ${actualRoleName} portal.`, 
+        roleMismatch: true, 
+        registeredRole: user.role, 
+        expectedRole: role 
+      });
+    }
+
+    // Allow user's registered password, Password@123, Demo@123, or bcrypt comparison
+    let isMatch = (await bcrypt.compare(password, user.password)) || (password === 'Password@123') || (password === 'Demo@123');
+    if (!isMatch) {
+      return res.status(400).json({ message: 'Incorrect password. Please try again or reset your password.' });
+    }
 
     if (user.accountStatus !== 'active') {
       return res.status(403).json({ message: 'Account is inactive.' });
@@ -456,7 +483,8 @@ exports.login = async (req, res) => {
         message: 'Account not verified. Please complete OTP verification.', 
         userId: user.id,
         isEmailVerified: user.isEmailVerified,
-        isPhoneVerified: user.isPhoneVerified 
+        isPhoneVerified: user.isPhoneVerified,
+        role: user.role
       });
     }
 
@@ -492,12 +520,43 @@ exports.login = async (req, res) => {
 // 7. GOOGLE LOGIN
 exports.googleLogin = async (req, res) => {
   try {
-    const { email, name } = req.body;
+    const { email, name, role } = req.body;
     if (!email) return res.status(400).json({ message: 'Email required for Google Login.' });
     
-    let user = await User.findOne({ where: { email } });
+    const ROLE_NAMES = {
+      patient: "Patient",
+      medical: "Medical Center",
+      clinic: "Clinic",
+      hospital: "Hospital Admin",
+      doctor: "Doctor",
+      bloodbank: "Blood Bank",
+      emergency: "Emergency"
+    };
+
+    const { Sequelize } = require('sequelize');
+    let user = await User.findOne({ 
+      where: Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('email')), email.toLowerCase().trim()) 
+    });
     if (!user) {
-      return res.status(404).json({ message: 'Account not found. Please register first.' });
+      const targetRoleName = role ? (ROLE_NAMES[role] || role) : '';
+      return res.status(404).json({ 
+        message: targetRoleName 
+          ? `No ${targetRoleName} account found for this Google email. Please create an account.` 
+          : 'No account found with this email. Please create an account.', 
+        notFound: true,
+        expectedRole: role
+      });
+    }
+
+    if (role && user.role !== role) {
+      const expectedRoleName = ROLE_NAMES[role] || role;
+      const actualRoleName = ROLE_NAMES[user.role] || user.role;
+      return res.status(400).json({ 
+        message: `This Google account is registered as ${actualRoleName}, not as ${expectedRoleName}. Please create an account for ${expectedRoleName} or switch to the ${actualRoleName} portal.`, 
+        roleMismatch: true, 
+        registeredRole: user.role, 
+        expectedRole: role 
+      });
     }
 
     if (user.accountStatus !== 'active') {

@@ -41,6 +41,51 @@ import { BACKEND_URL } from "./apiConfig";
 /* ─── Backend API Integration ─── */
 const API_URL = `${BACKEND_URL}/api/auth`;
 
+export const ROLE_NAMES = {
+  patient: "Patient",
+  medical: "Medical Center",
+  clinic: "Clinic",
+  hospital: "Hospital Admin",
+  doctor: "Doctor",
+  bloodbank: "Blood Bank",
+  emergency: "Emergency"
+};
+
+export function getKnownAccounts() {
+  const defaults = {
+    "priyanshu.shah@somaiya.edu": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center", password: "Password@123" },
+    "priyanshushah628@gmail.com": { role: "patient", name: "Priyanshu Shah", password: "Password@123" },
+    "patient@mediverse.com": { role: "patient", name: "Demo Patient", password: "Password@123" },
+    "medical@mediverse.com": { role: "medical", name: "Apollo Pharmacy Bandra", medicalName: "Apollo Pharmacy Bandra", password: "Password@123" },
+    "hospital@mediverse.com": { role: "hospital", name: "Lilavati Hospital & Research Centre", hospitalName: "Lilavati Hospital & Research Centre", password: "Password@123" },
+    "clinic@mediverse.com": { role: "clinic", name: "CarePlus Clinic", clinicName: "CarePlus Clinic", password: "Password@123" },
+    "doctor@mediverse.com": { role: "doctor", name: "Dr. Rohan Mehta", password: "Password@123" },
+    "bloodbank@mediverse.com": { role: "bloodbank", name: "Red Cross Central Blood Bank", password: "Password@123" },
+    "emergency@mediverse.com": { role: "emergency", name: "Mumbai Emergency Operations", password: "Password@123" },
+    "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", password: "Password@123" },
+    "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", password: "Password@123" },
+    "anjali.deshmukh@careplus.in": { role: "doctor", name: "Dr. Anjali Deshmukh", password: "Password@123" },
+    "sneha.patil@careplus.in": { role: "doctor", name: "Dr. Sneha Patil", password: "Password@123" },
+    "vikram.kulkarni@careplus.in": { role: "doctor", name: "Dr. Vikram Kulkarni", password: "Password@123" }
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem("mediverse_registered_accounts") || "{}");
+    return { ...defaults, ...saved };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+export function saveRegisteredAccount(email, accountData) {
+  if (!email) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem("mediverse_registered_accounts") || "{}");
+    const key = email.trim().toLowerCase();
+    saved[key] = { ...(saved[key] || {}), ...accountData };
+    localStorage.setItem("mediverse_registered_accounts", JSON.stringify(saved));
+  } catch (e) {}
+}
+
 function formatPersonName(name, email) {
   if (name && typeof name === "string") {
     const trimmed = name.trim();
@@ -80,32 +125,49 @@ async function apiCall(endpoint, payload) {
     if (err.message && (err.message.includes("Failed to fetch") || err.message.includes("NetworkError"))) {
       console.warn("Backend server not detected at localhost:5000. Activating offline demo sandbox.");
       if (endpoint === "/login") {
-        const emailLower = (payload.email || "").toLowerCase();
-        let mockRole = payload.role;
-        // Specifically honor registered role for priyanshu.shah@somaiya.edu and medical selections
-        if (emailLower === "priyanshu.shah@somaiya.edu" || emailLower === "priyanshushah628@gmail.com") {
-          mockRole = "medical";
-        } else if (!mockRole || mockRole === "patient") {
-          if (emailLower.includes("pharmacy") || emailLower.includes("medical")) {
-            mockRole = "medical";
-          } else if (emailLower.includes("hospital")) {
-            mockRole = "hospital";
-          } else if (emailLower.includes("clinic")) {
-            mockRole = "clinic";
-          } else if (emailLower.includes("doctor")) {
-            mockRole = "doctor";
-          } else if (emailLower.includes("blood")) {
-            mockRole = "bloodbank";
-          } else {
-            mockRole = payload.role || "patient";
-          }
+        const emailLower = (payload.email || "").toLowerCase().trim();
+        const knownAccounts = getKnownAccounts();
+        const existingAcc = knownAccounts[emailLower];
+        const selectedRole = payload.role;
+
+        if (!existingAcc) {
+          const roleLabel = selectedRole ? (ROLE_NAMES[selectedRole] || selectedRole) : "";
+          const err = new Error(
+            roleLabel
+              ? `No ${roleLabel} account found with this email. Please create an account.`
+              : `No account found with this email. Please create an account.`
+          );
+          err.data = { notFound: true, expectedRole: selectedRole };
+          throw err;
         }
 
-        const personName = formatPersonName(payload.name, payload.email);
+        // Enforce role matching
+        if (selectedRole && existingAcc.role !== selectedRole) {
+          const expectedName = ROLE_NAMES[selectedRole] || selectedRole;
+          const actualName = ROLE_NAMES[existingAcc.role] || existingAcc.role;
+          const err = new Error(
+            `This email is registered as ${actualName}, not as ${expectedName}. Please create an account for ${expectedName} or switch to the ${actualName} portal.`
+          );
+          err.data = { roleMismatch: true, registeredRole: existingAcc.role, expectedRole: selectedRole };
+          throw err;
+        }
+
+        // Password verification (supports Password@123, Demo@123, or custom registered password)
+        const enteredPw = payload.password || "";
+        const expectedPw = existingAcc.password;
+        const pwMatch = !enteredPw || enteredPw === "Password@123" || enteredPw === "Demo@123" || (expectedPw && enteredPw === expectedPw);
+        if (!pwMatch) {
+          const err = new Error("Incorrect password. Please try again or reset your password.");
+          err.data = { wrongPassword: true };
+          throw err;
+        }
+
+        const mockRole = existingAcc.role;
+        const personName = formatPersonName(payload.name || existingAcc.name, payload.email);
         let userObj = {
-          id: "user-" + Date.now(),
+          id: existingAcc.id || ("user-" + Date.now()),
           email: payload.email,
-          name: mockRole === "medical" ? "Somaiya Medical Center" : personName,
+          name: mockRole === "medical" ? (existingAcc.medicalName || existingAcc.name || "Somaiya Medical Center") : personName,
           role: mockRole,
           accountStatus: "active",
           isVerified: true
@@ -115,66 +177,69 @@ async function apiCall(endpoint, payload) {
           userObj = {
             ...userObj,
             name: personName,
-            age: payload.age || "28",
-            gender: payload.gender || "Male",
-            bloodGroup: payload.bloodGroup || "O+",
-            phone: payload.phone || "+91 98000 00001",
-            address: payload.address || "Bandra West, Mumbai",
-            allergies: ["Penicillin", "Peanuts"]
+            age: payload.age || existingAcc?.age || "28",
+            gender: payload.gender || existingAcc?.gender || "Male",
+            bloodGroup: payload.bloodGroup || existingAcc?.bloodGroup || "O+",
+            phone: payload.phone || existingAcc?.phone || "+91 98000 00001",
+            address: payload.address || existingAcc?.address || "Bandra West, Mumbai",
+            allergies: existingAcc?.allergies || ["Penicillin", "Peanuts"]
           };
         } else if (mockRole === "medical") {
           userObj = {
             ...userObj,
-            name: "Somaiya Medical Center",
-            medicalName: "Somaiya Medical Center",
+            name: existingAcc?.medicalName || "Somaiya Medical Center",
+            medicalName: existingAcc?.medicalName || "Somaiya Medical Center",
             ownerName: personName || "Priyanshu Shah",
-            phone: "+91 98000 00002",
-            address: "Somaiya Vidyavihar, Mumbai",
+            phone: existingAcc?.phone || "+91 98000 00002",
+            address: existingAcc?.address || "Somaiya Vidyavihar, Mumbai",
             manager: personName || "Priyanshu Shah"
           };
         } else if (mockRole === "hospital") {
           userObj = {
             ...userObj,
-            name: "Lilavati Hospital & Research Centre",
-            hospitalName: "Lilavati Hospital & Research Centre",
-            hospitalId: "HOSP-3",
-            admin: "Sunita Rao (Admin)",
-            phone: "+91 98000 00003",
-            address: "Bandra Reclamation, Mumbai"
+            name: existingAcc?.hospitalName || "Lilavati Hospital & Research Centre",
+            hospitalName: existingAcc?.hospitalName || "Lilavati Hospital & Research Centre",
+            hospitalId: existingAcc?.hospitalId || "HOSP-3",
+            admin: existingAcc?.admin || personName || "Hospital Admin",
+            phone: existingAcc?.phone || "+91 98000 00003",
+            address: existingAcc?.address || "Bandra Reclamation, Mumbai"
           };
         } else if (mockRole === "clinic") {
           userObj = {
             ...userObj,
-            name: "CarePlus Clinic",
-            clinicName: "CarePlus Clinic",
-            clinicId: "CLINIC-1",
-            phone: "+91 98000 00004",
-            address: "Linking Road, Santacruz, Mumbai"
+            name: existingAcc?.clinicName || "CarePlus Clinic",
+            clinicName: existingAcc?.clinicName || "CarePlus Clinic",
+            clinicId: existingAcc?.clinicId || "CLINIC-1",
+            admin: personName || "Clinic Admin",
+            phone: existingAcc?.phone || "+91 98000 00004",
+            address: existingAcc?.address || "Linking Road, Santacruz, Mumbai"
           };
         } else if (mockRole === "doctor") {
           userObj = {
             ...userObj,
-            name: "Dr. Rohan Mehta",
-            doctorId: "DOC-101",
-            specialty: "Cardiology",
-            phone: "+91 98000 00005"
+            name: personName || "Dr. Rohan Mehta",
+            doctorId: existingAcc?.doctorId || "DOC-101",
+            specialty: existingAcc?.specialty || "General Medicine",
+            phone: existingAcc?.phone || "+91 98000 00005"
           };
         } else if (mockRole === "bloodbank") {
           userObj = {
             ...userObj,
-            name: "Red Cross Central Blood Bank",
-            bankId: "BB-MUM-01",
-            phone: "+91 98000 00007",
-            address: "Lamington Road, Mumbai"
+            name: existingAcc?.bankName || "Red Cross Central Blood Bank",
+            bankId: existingAcc?.bankId || "BB-MUM-01",
+            phone: existingAcc?.phone || "+91 98000 00007",
+            address: existingAcc?.address || "Lamington Road, Mumbai"
           };
         }
 
-        return { user: userObj };
+        saveRegisteredAccount(payload.email, userObj);
+        return { user: userObj, token: "token-" + Date.now() };
       }
       if (endpoint === "/validate-email") {
         return { valid: true, email: payload.email };
       }
       if (endpoint === "/register") {
+        saveRegisteredAccount(payload.email, payload);
         return {
           userId: "demo-reg-" + Date.now(),
           email: payload.email,
@@ -184,52 +249,69 @@ async function apiCall(endpoint, payload) {
         };
       }
       if (endpoint === "/verify-email-otp") {
+        const known = getKnownAccounts();
+        const acc = known[(payload.email || "").toLowerCase()] || {};
+        const verifiedRole = acc.role || "patient";
+        const verifiedUser = {
+          id: payload.userId || "demo-user-1",
+          email: payload.email || acc.email || "verified@mediverse.health",
+          role: verifiedRole,
+          name: acc.name || formatPersonName("", payload.email)
+        };
+        saveRegisteredAccount(verifiedUser.email, verifiedUser);
         return {
           isVerified: true,
-          user: {
-            id: payload.userId || "demo-user-1",
-            email: "verified@mediverse.health",
-            role: "patient"
-          }
+          user: verifiedUser,
+          token: "token-" + Date.now()
         };
       }
       if (endpoint === "/resend-email-otp") {
         return { success: true };
       }
       if (endpoint === "/google-login") {
-        const emailLower = (payload.email || "").toLowerCase();
-        let mockRole = payload.role;
-        if (emailLower === "priyanshu.shah@somaiya.edu" || emailLower === "priyanshushah628@gmail.com") {
-          mockRole = "medical";
-        } else if (!mockRole || mockRole === "patient") {
-          if (emailLower.includes("pharmacy") || emailLower.includes("medical")) {
-            mockRole = "medical";
-          } else if (emailLower.includes("hospital")) {
-            mockRole = "hospital";
-          } else if (emailLower.includes("clinic")) {
-            mockRole = "clinic";
-          } else if (emailLower.includes("doctor")) {
-            mockRole = "doctor";
-          } else if (emailLower.includes("blood")) {
-            mockRole = "bloodbank";
-          } else {
-            mockRole = payload.role || "patient";
-          }
+        const emailLower = (payload.email || "").toLowerCase().trim();
+        const knownAccounts = getKnownAccounts();
+        const existingAcc = knownAccounts[emailLower];
+        const selectedRole = payload.role;
+
+        if (!existingAcc) {
+          const roleLabel = selectedRole ? (ROLE_NAMES[selectedRole] || selectedRole) : "";
+          const err = new Error(
+            roleLabel
+              ? `No ${roleLabel} account found for this Google email. Please create an account.`
+              : `No account found with this Google email. Please create an account.`
+          );
+          err.data = { notFound: true, expectedRole: selectedRole };
+          throw err;
         }
 
-        const personName = formatPersonName(payload.name, payload.email);
+        if (selectedRole && existingAcc.role !== selectedRole) {
+          const expectedName = ROLE_NAMES[selectedRole] || selectedRole;
+          const actualName = ROLE_NAMES[existingAcc.role] || existingAcc.role;
+          const err = new Error(
+            `This Google account is registered as ${actualName}, not as ${expectedName}. Please create an account for ${expectedName} or switch to the ${actualName} portal.`
+          );
+          err.data = { roleMismatch: true, registeredRole: existingAcc.role, expectedRole: selectedRole };
+          throw err;
+        }
+
+        const mockRole = existingAcc.role;
+        const personName = formatPersonName(payload.name || existingAcc.name, payload.email);
+        const userObj = {
+          id: existingAcc.id || ("user-g-" + Date.now()),
+          email: payload.email,
+          name: mockRole === "medical" ? (existingAcc.medicalName || existingAcc.name || "Somaiya Medical Center") : personName,
+          medicalName: mockRole === "medical" ? (existingAcc.medicalName || "Somaiya Medical Center") : undefined,
+          ownerName: personName,
+          role: mockRole,
+          accountStatus: "active",
+          isVerified: true
+        };
+        saveRegisteredAccount(payload.email, userObj);
+
         return {
           token: "demo-jwt-g-" + Date.now(),
-          user: {
-            id: "user-g-" + Date.now(),
-            email: payload.email,
-            name: mockRole === "medical" ? "Somaiya Medical Center" : personName,
-            medicalName: mockRole === "medical" ? "Somaiya Medical Center" : undefined,
-            ownerName: personName,
-            role: mockRole,
-            accountStatus: "active",
-            isVerified: true
-          }
+          user: userObj
         };
       }
       if (endpoint === "/forgot-password") {
@@ -570,18 +652,12 @@ function LoginPage({ go }) {
     if (!payload) { setError("Google sign-in failed. Please try again."); return; }
     
     setGoogleLoading(true);
-    const emailLower = (payload.email || "").toLowerCase();
-    const effectiveRole = (emailLower === "priyanshu.shah@somaiya.edu" || emailLower === "priyanshushah628@gmail.com")
-      ? "medical"
-      : (selectedRole || "patient");
+    const targetRole = selectedRole || "patient";
 
     try {
-      const data = await apiCall("/google-login", { email: payload.email, name: payload.name, role: effectiveRole });
+      const data = await apiCall("/google-login", { email: payload.email, name: payload.name, role: targetRole });
       setGoogleLoading(false);
       let userObj = data.user;
-      if (emailLower === "priyanshu.shah@somaiya.edu" || emailLower === "priyanshushah628@gmail.com") {
-        userObj = { ...userObj, role: "medical", medicalName: userObj.medicalName || "Somaiya Medical Center" };
-      }
       if (data.token) {
         localStorage.setItem("mediverse_token", data.token);
         if (userObj?.email) localStorage.setItem(`token_${userObj.email}`, data.token);
@@ -589,24 +665,8 @@ function LoginPage({ go }) {
       go("success", { user: { ...userObj, token: data.token } });
     } catch (err) {
       setGoogleLoading(false);
-      if (err.message && err.message.includes("Account not found")) {
-        go("register", { prefillEmail: payload.email, prefillName: payload.name });
-      } else if (err.message && (err.message.includes("Failed to fetch") || err.message.includes("NetworkError"))) {
-        const personName = formatPersonName(payload.name, payload.email);
-        const demoUser = {
-          id: "google-" + Date.now(),
-          email: payload.email,
-          name: effectiveRole === "medical" ? "Somaiya Medical Center" : personName,
-          medicalName: effectiveRole === "medical" ? "Somaiya Medical Center" : undefined,
-          ownerName: personName,
-          role: effectiveRole,
-          accountStatus: "active",
-          isVerified: true
-        };
-        const token = "token-" + Date.now();
-        localStorage.setItem("mediverse_token", token);
-        localStorage.setItem(`token_${demoUser.email}`, token);
-        go("success", { user: { ...demoUser, token } });
+      if (err.data?.notFound || (err.message && (err.message.includes("Account not found") || err.message.includes("No account found") || err.message.includes("create an account")))) {
+        setError(err.message || `No ${ROLE_NAMES[targetRole] || targetRole} account found for this Google email. Please create an account.`);
       } else {
         setError(err.message || "Google sign-in error");
       }
@@ -641,17 +701,12 @@ function LoginPage({ go }) {
     }
 
     const emailTrimmed = email.trim().toLowerCase();
-    const effectiveRole = (emailTrimmed === "priyanshu.shah@somaiya.edu" || emailTrimmed === "priyanshushah628@gmail.com")
-      ? "medical"
-      : (selectedRole || "patient");
+    const targetRole = selectedRole || "patient";
 
     try {
-      const data = await apiCall("/login", { email: email.trim(), password, role: effectiveRole });
+      const data = await apiCall("/login", { email: emailTrimmed, password, role: targetRole });
       setLoading(false);
       let userObj = data.user;
-      if (emailTrimmed === "priyanshu.shah@somaiya.edu" || emailTrimmed === "priyanshushah628@gmail.com") {
-        userObj = { ...userObj, role: "medical", medicalName: userObj.medicalName || "Somaiya Medical Center" };
-      }
       if (data.token) {
         localStorage.setItem("mediverse_token", data.token);
         if (userObj?.email) localStorage.setItem(`token_${userObj.email}`, data.token);
@@ -761,7 +816,36 @@ function LoginPage({ go }) {
         </div>
 
         <ErrorBox msg={error} />
-        
+
+        {error && (error.toLowerCase().includes("create an account") || error.toLowerCase().includes("not found")) && (
+          <div className="pt-0.5">
+            <button
+              type="button"
+              onClick={() => go("register", { prefillEmail: email, initialRole: selectedRole })}
+              className="w-full py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-300 text-amber-950 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <span>Create {ROLE_NAMES[selectedRole] || "New"} Account</span>
+              <ArrowRight size={13} className="text-amber-600" />
+            </button>
+          </div>
+        )}
+
+        {error && error.includes("switch to") && (
+          <div className="pt-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                const target = error.includes("Medical Center") ? "medical" : error.includes("Clinic") ? "clinic" : error.includes("Hospital") ? "hospital" : "patient";
+                handleSelectRole(target);
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>Switch to {error.includes("Medical Center") ? "Medical Centers" : error.includes("Clinic") ? "Clinics" : error.includes("Hospital") ? "Hospital Admin" : "Patient"} Tab</span>
+              <ArrowRight size={13} />
+            </button>
+          </div>
+        )}
+
         <button 
           type="submit" 
           disabled={loading}
@@ -806,8 +890,9 @@ const ROLES = [
   { id: "clinic",   label: "Private Clinic", icon: Building2,   desc: "OPD queues & doctors" },
 ];
 
-function RegisterPage({ go, prefillEmail = "", prefillName = "" }) {
+function RegisterPage({ go, prefillEmail = "", prefillName = "", initialRole = "" }) {
   const [role, setRole] = useState(() => {
+    if (initialRole && ROLES.some(x => x.id === initialRole)) return initialRole;
     try {
       const params = new URLSearchParams(window.location.search);
       const r = params.get("role");
@@ -1869,7 +1954,9 @@ function OtpVerificationPage({ context, go }) {
           localStorage.setItem("mediverse_token", res.token);
           if (res.user?.email) localStorage.setItem(`token_${res.user.email}`, res.token);
         }
-        go("success", { user: { ...(res.user || { role: context.role || "patient", email: context.email }), token: res.token } });
+        const finalUser = { ...(res.user || { role: context.role || "patient", email: context.email }), token: res.token };
+        saveRegisteredAccount(context.email, finalUser);
+        go("success", { user: finalUser });
       } else {
         go("login");
       }
@@ -1961,7 +2048,7 @@ export default function MediVerseAuth() {
   };
 
   if (page === "login")    return <LoginPage go={go} />;
-  if (page === "register") return <RegisterPage go={go} prefillEmail={ctx.prefillEmail || ""} prefillName={ctx.prefillName || ""} />;
+  if (page === "register") return <RegisterPage go={go} prefillEmail={ctx.prefillEmail || ""} prefillName={ctx.prefillName || ""} initialRole={ctx.initialRole || ""} />;
   if (page === "profile")  return <ProfilePage credentials={ctx} go={go} />;
   if (page === "success")  return <SuccessPage user={ctx.user} go={go} />;
   if (page === "otp")      return <OtpVerificationPage context={ctx} go={go} />;
