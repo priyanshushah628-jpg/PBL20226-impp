@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Building2, Users, UserPlus, BedDouble, Activity, Syringe, Wallet,
   Boxes, FileBarChart, BarChart3, Settings, Search, Bell, ChevronDown, ChevronRight,
   ChevronLeft, Menu, X, Plus, Download, TrendingUp, TrendingDown, AlertTriangle,
-  Stethoscope, User, LogOut, Home, Filter, Eye, Edit, Sparkles, HeartPulse, Cross, CalendarDays, ListOrdered, Droplet, ArrowLeft, ArrowRight, AlertCircle
+  Stethoscope, User, LogOut, Home, Filter, Eye, Edit, Sparkles, HeartPulse, Cross, CalendarDays, ListOrdered, Droplet, ArrowLeft, ArrowRight, AlertCircle, Ambulance
 } from "lucide-react";
 import MediVerseFooter from "./mediverse-footer.jsx";
 import { BACKEND_URL } from "./apiConfig";

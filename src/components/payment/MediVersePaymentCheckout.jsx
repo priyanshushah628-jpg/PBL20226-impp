@@ -5,7 +5,7 @@ import {
   Calendar, Clock, MapPin, CheckCircle2, AlertCircle, ArrowLeft,
   Download, RefreshCw, FileText, Sparkles, ChevronDown,
   ChevronUp, Check, Info, HeartPulse, User, Phone, Mail, Stethoscope,
-  Pill, Activity, X, ExternalLink, HelpCircle
+  Pill, Activity, X, ExternalLink, HelpCircle, Tag
 } from "lucide-react";
 import {
   PAYMENT_TYPES, PAYMENT_METHODS, PAYMENT_STATUS,

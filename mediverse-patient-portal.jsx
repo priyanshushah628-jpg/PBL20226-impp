@@ -6,7 +6,7 @@ import {
   Phone, Shield, ShieldCheck, Sparkles, Stethoscope, Edit, Eye, EyeOff, MoreVertical, Filter,
   ArrowRight, ClipboardList, CreditCard, LogOut, Home, Check, Info, Building2,
   Syringe, CalendarDays, Pill, Clock, FileBarChart, Trash2, Send, MessageSquare, Map, Boxes,
-  Truck, Ambulance, Zap, BadgeCheck, QrCode, Copy, Lock
+  Truck, Ambulance, Zap, BadgeCheck, QrCode, Copy, Lock, RefreshCw
 } from "lucide-react";
 import QRCode from "qrcode";
 import { io } from "socket.io-client";

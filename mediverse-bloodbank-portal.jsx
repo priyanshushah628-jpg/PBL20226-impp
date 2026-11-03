@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import {
   LayoutDashboard, Droplet, Users, Tent, ClipboardList, Siren, BarChart3, Search,
   Bell, ChevronDown, ChevronRight, ChevronLeft, Menu, X, Plus, User, LogOut, Home,
-  Filter, TrendingUp, TrendingDown, Phone, MapPin, Calendar, Eye,
+  Filter, TrendingUp, TrendingDown, Phone, MapPin, Calendar, Eye, Activity,
 } from "lucide-react";
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import MediVerseFooter from "./mediverse-footer.jsx";
