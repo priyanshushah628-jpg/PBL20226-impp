@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import MediVerseFooter from "./mediverse-footer.jsx";
+import { BACKEND_URL } from "./apiConfig";
 import {
   Mail, Lock, Eye, EyeOff, User, Phone, MapPin, Building2,
   ArrowRight, ArrowLeft, CheckCircle2, Sparkles, ShieldCheck,
@@ -35,8 +36,6 @@ const FONTS = `
 .mv-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear { display: none; }
 `;
-
-import { BACKEND_URL } from "./apiConfig";
 
 /* ─── Backend API Integration ─── */
 const API_URL = `${BACKEND_URL}/api/auth`;

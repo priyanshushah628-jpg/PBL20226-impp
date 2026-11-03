@@ -1,4 +1,3 @@
-const FONTS = ``;
 import React, { useState } from "react";
 import {
   LayoutDashboard, Building2, Users, UserPlus, BedDouble, Activity, Syringe, Wallet,
@@ -12,6 +11,40 @@ import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid,
 } from "recharts";
+
+const FONTS = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+.mv-root { font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif; }
+`;
+
+export const BED_TYPES = ['General Ward', 'ICU', 'Emergency', 'Private Room', 'Pediatric Ward', 'Maternity Ward'];
+
+export function getBedRecords() {
+  try {
+    const s = getHospitalSession();
+    const email = s?.email || "chittorgarhjts@gmail.com";
+    const raw = localStorage.getItem(`mediverse_bed_records_${email}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch(e) {}
+  
+  return [
+    { id: 'BED-ICU-01', ward: 'ICU', room: 'ICU Wing A', type: 'ICU', status: 'OCCUPIED', patient: 'Vikram Mehta' },
+    { id: 'BED-ICU-02', ward: 'ICU', room: 'ICU Wing A', type: 'ICU', status: 'AVAILABLE', patient: null },
+    { id: 'BED-ICU-03', ward: 'ICU', room: 'ICU Wing B', type: 'ICU', status: 'CLEANING', patient: null },
+    { id: 'BED-EMG-01', ward: 'Emergency', room: 'Trauma Bay 1', type: 'Emergency', status: 'OCCUPIED', patient: 'Amitabh Sen' },
+    { id: 'BED-EMG-02', ward: 'Emergency', room: 'Trauma Bay 2', type: 'Emergency', status: 'AVAILABLE', patient: null },
+    { id: 'BED-GW-101', ward: 'General Ward', room: 'Ward 3A', type: 'General', status: 'OCCUPIED', patient: 'Ramesh Pawar' },
+    { id: 'BED-GW-102', ward: 'General Ward', room: 'Ward 3A', type: 'General', status: 'AVAILABLE', patient: null },
+    { id: 'BED-GW-103', ward: 'General Ward', room: 'Ward 3B', type: 'General', status: 'RESERVED', patient: null },
+    { id: 'BED-GW-104', ward: 'General Ward', room: 'Ward 3B', type: 'General', status: 'AVAILABLE', patient: null },
+    { id: 'BED-PVT-201', ward: 'Private Room', room: 'Deluxe Suite 201', type: 'Private Room', status: 'OCCUPIED', patient: 'Sunita Jain' },
+    { id: 'BED-PVT-202', ward: 'Private Room', room: 'Deluxe Suite 202', type: 'Private Room', status: 'AVAILABLE', patient: null },
+    { id: 'BED-PED-301', ward: 'Pediatric Ward', room: 'Pediatric Bay 1', type: 'Pediatric', status: 'AVAILABLE', patient: null }
+  ];
+}
 
 async function apiCall(endpoint, payload = null) {
   const url = `${BACKEND_URL}/api` + endpoint;
@@ -32,11 +65,11 @@ function getHospitalSession() {
     if (s && (s.role === "hospital" || s.hospitalName)) return s;
   } catch (e) {}
   return {
-    email: "hospital@mediverse.com",
-    name: "Lilavati Hospital & Research Centre",
-    hospitalName: "Lilavati Hospital & Research Centre",
+    email: "chittorgarhjts@gmail.com",
+    name: "Surana Hospital",
+    hospitalName: "Surana Hospital",
     hospitalId: "HOSP-3",
-    admin: "Sunita Rao (Admin)",
+    admin: "Surana (Admin)",
     type: "Multi-specialty · 320 beds",
     role: "hospital"
   };
