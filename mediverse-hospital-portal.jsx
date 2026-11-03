@@ -62,23 +62,34 @@ async function apiCall(endpoint, payload = null) {
 function getHospitalSession() {
   try {
     const s = JSON.parse(localStorage.getItem("mediverse_session"));
-    if (s) {
+    if (s && typeof s === "object") {
       const emailLower = (s.email || "").toLowerCase().trim();
       if (emailLower === "chittorgarhjts@gmail.com") {
         const fixed = {
           ...s,
           email: "chittorgarhjts@gmail.com",
           role: "hospital",
-          name: "Surana Hospital",
-          hospitalName: "Surana Hospital",
+          name: s.name || s.hospitalName || "Surana Hospital",
+          hospitalName: s.hospitalName || s.name || "Surana Hospital",
           hospitalId: s.hospitalId || "HOSP-3",
-          admin: "Surana (Admin)",
-          type: "Multi-specialty · 320 beds"
+          admin: s.admin || "Surana (Admin)",
+          type: s.type || "Multi-specialty · 320 beds"
         };
         localStorage.setItem("mediverse_session", JSON.stringify(fixed));
         return fixed;
       }
-      if (s.role === "hospital" || s.hospitalName) return s;
+      if (s.role === "hospital" || s.hospitalName) {
+        return {
+          ...s,
+          email: s.email || "chittorgarhjts@gmail.com",
+          name: s.hospitalName || s.name || "Surana Hospital",
+          hospitalName: s.hospitalName || s.name || "Surana Hospital",
+          hospitalId: s.hospitalId || "HOSP-3",
+          admin: s.admin || s.name || "Surana (Admin)",
+          type: s.type || "Multi-specialty · 320 beds",
+          role: "hospital"
+        };
+      }
     }
   } catch (e) {}
   return {
@@ -94,11 +105,11 @@ function getHospitalSession() {
 
 const session = getHospitalSession();
 const hospital = {
-  name: session.hospitalName || session.name || "Surana Hospital",
-  id: session.hospitalId || "HOSP-3",
-  type: session.type || "Multi-specialty · 320 beds",
-  admin: session.admin || session.name || "Surana (Admin)",
-  email: session.email || "chittorgarhjts@gmail.com"
+  name: String(session?.hospitalName || session?.name || "Surana Hospital"),
+  id: String(session?.hospitalId || "HOSP-3"),
+  type: String(session?.type || "Multi-specialty · 320 beds"),
+  admin: String(session?.admin || session?.name || "Surana (Admin)"),
+  email: String(session?.email || "chittorgarhjts@gmail.com")
 };
 
 const departments = [
@@ -201,22 +212,38 @@ function ProgressBar({ value, tone = "blue" }) {
   const tones = { blue: "bg-blue-600", amber: "bg-amber-500", red: "bg-red-500", emerald: "bg-emerald-500" };
   return <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden"><div className={`h-full ${tones[tone]} rounded-full`} style={{ width: `${value}%` }} /></div>;
 }
-function Avatar({ name, size = 10 }) { const initials = name.replace(/^(Dr\.|Sr\.)\s*/, "").split(" ").map((n) => n[0]).slice(0, 2).join(""); return <div className={`h-${size} w-${size} rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center font-bold text-xs mv-display shrink-0`}>{initials}</div>; }
+function Avatar({ name, size = 10 }) {
+  const safeName = String(name || "Surana Admin").trim();
+  const initials = safeName
+    .replace(/^(Dr\.|Sr\.)\s*/i, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((n) => n[0] || "")
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  return (
+    <div className={`h-${size} w-${size} rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center font-bold text-xs mv-display shrink-0`}>
+      {initials || "MV"}
+    </div>
+  );
+}
 
 
 function DashboardPage({ go, bedRecords, departments }) {
-  const total = bedRecords.length;
-  const occupied = bedRecords.filter(b => b.status === 'OCCUPIED' || b.status === 'RESERVED').length;
+  const safeBeds = Array.isArray(bedRecords) ? bedRecords : [];
+  const total = safeBeds.length;
+  const occupied = safeBeds.filter(b => b && (b.status === 'OCCUPIED' || b.status === 'RESERVED')).length;
   const occPct = total ? Math.round((occupied / total) * 100) : 0;
   
   const getAggregatedData = () => {
-    const wards = [...new Set(bedRecords.map(b => b.ward))];
+    const wards = [...new Set(safeBeds.map(b => b?.ward).filter(Boolean))];
     return wards.map(w => {
-      const wardBeds = bedRecords.filter(b => b.ward === w);
+      const wardBeds = safeBeds.filter(b => b?.ward === w);
       return {
         ward: w,
         total: wardBeds.length,
-        occupied: wardBeds.filter(b => b.status === 'OCCUPIED' || b.status === 'RESERVED').length,
+        occupied: wardBeds.filter(b => b && (b.status === 'OCCUPIED' || b.status === 'RESERVED')).length,
       };
     });
   };
@@ -233,7 +260,7 @@ function DashboardPage({ go, bedRecords, departments }) {
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> System Status: Online
             </div>
             <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">{hospital.admin.split(' ')[0]}</span>
+              Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">{String(hospital?.admin || "Surana Admin").split(' ')[0]}</span>
             </h2>
             <p className="text-slate-500 mt-2 text-sm font-medium max-w-lg">Your hospital command center. Review bed occupancy, staff duty roster, and revenue trends below.</p>
           </div>
@@ -296,7 +323,7 @@ function DashboardPage({ go, bedRecords, departments }) {
             <span className="text-xs font-bold bg-slate-100 text-slate-500 px-3 py-1.5 rounded-lg border border-slate-200">Last 6 Months</span>
           </div>
           <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={280}>
               <AreaChart data={revenueTrend} margin={{ left: -20, right: 10, top: 5 }}>
                 <defs>
                   <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
@@ -375,17 +402,21 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
   React.useEffect(() => {
     if (type === "Doctors") {
       apiCall('/admin/doctors').then(data => {
-        setRows(data.map(d => ({
-          name: d.name,
-          dept: d.specialty || "General",
-          status: "On duty",
-          patients: 0,
-          id: d.doctorId,
-          joiningDate: new Date(d.createdAt).toISOString().split('T')[0],
-          attendance: "Present",
-          email: d.email,
-          phone: d.phone
-        })));
+        if (Array.isArray(data)) {
+          setRows(data.map(d => ({
+            name: String(d.name || "Doctor"),
+            dept: d.specialty || "General",
+            status: "On duty",
+            patients: 0,
+            id: d.doctorId || "DR-MV-100",
+            joiningDate: (d.createdAt && !isNaN(new Date(d.createdAt).getTime())) 
+              ? new Date(d.createdAt).toISOString().split('T')[0] 
+              : new Date().toISOString().split('T')[0],
+            attendance: "Present",
+            email: d.email || "",
+            phone: d.phone || ""
+          })));
+        }
         setLoading(false);
       }).catch(err => {
         console.error("Failed to load doctors", err);
@@ -1187,10 +1218,10 @@ function AnalyticsPage() {
       <PageHeader title="Analytics" subtitle="Hospital-wide performance metrics" />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <SectionCard title="Revenue trend" icon={TrendingUp} className="lg:col-span-2">
-          <div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={revenueTrend} margin={{ left: -20, top: 5 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2f7" /><XAxis dataKey="month" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={25} /><Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} /><Bar dataKey="revenue" fill="#2563EB" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>
+          <div className="h-56"><ResponsiveContainer width="100%" height={220}><BarChart data={revenueTrend} margin={{ left: -20, top: 5 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2f7" /><XAxis dataKey="month" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={25} /><Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} /><Bar dataKey="revenue" fill="#2563EB" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>
         </SectionCard>
         <SectionCard title="Bed distribution" icon={BedDouble}>
-          <div className="h-48"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={bedPie} dataKey="value" innerRadius={40} outerRadius={65} paddingAngle={2} stroke="none">{bedPie.map((e, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} /></PieChart></ResponsiveContainer></div>
+          <div className="h-48"><ResponsiveContainer width="100%" height={190}><PieChart><Pie data={bedPie} dataKey="value" innerRadius={40} outerRadius={65} paddingAngle={2} stroke="none">{bedPie.map((e, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} /></PieChart></ResponsiveContainer></div>
         </SectionCard>
       </div>
     </div>
@@ -1514,7 +1545,7 @@ function Topbar({ active, setMobileOpen }) {
             <Home size={12} className="text-blue-600" />
             <span>MediVerse</span>
             <ChevronRight size={11} className="text-slate-300" />
-            <span className="text-blue-600">{hospital.name.split(",")[0]}</span>
+            <span className="text-blue-600">{String(hospital?.name || "Surana Hospital").split(",")[0]}</span>
             <ChevronRight size={11} className="text-slate-300" />
             <span>{meta?.group || "Overview"}</span>
           </div>
@@ -1572,11 +1603,11 @@ function Topbar({ active, setMobileOpen }) {
             className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-black shadow-xs">
-              {hospital.admin.split(" ").map(n => n[0]).slice(0, 2).join("")}
+              {String(hospital?.admin || "Surana Admin").split(/\s+/).filter(Boolean).map(n => n[0] || "").slice(0, 2).join("") || "SA"}
             </div>
             <div className="text-left hidden sm:block">
               <p className="text-xs font-black text-slate-900 leading-tight">
-                {hospital.admin.split(" ")[0]}
+                {String(hospital?.admin || "Surana Admin").split(" ")[0]}
               </p>
               <p className="text-[10px] font-bold text-slate-400">
                 Command Admin
