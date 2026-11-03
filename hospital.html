@@ -5,6 +5,44 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MediVerse — Hospital Administration & ICU Command</title>
+    <script>
+      (function() {
+        try {
+          var raw = localStorage.getItem("mediverse_session");
+          if (raw) {
+            var s = JSON.parse(raw);
+            if (s) {
+              var e = (s.email || "").toLowerCase().trim();
+              if (e === "chittorgarhjts@gmail.com") {
+                if (s.role !== "hospital") {
+                  s.role = "hospital";
+                  s.name = "Surana Hospital";
+                  s.hospitalName = "Surana Hospital";
+                  localStorage.setItem("mediverse_session", JSON.stringify(s));
+                }
+                return;
+              }
+              if (e === "priyanshushah628@gmail.com" || (s.role === "patient" && e !== "chittorgarhjts@gmail.com")) {
+                window.location.replace("/patient.html");
+                return;
+              }
+              if (e === "priyanshu.shah@somaiya.edu" || s.role === "medical") {
+                window.location.replace("/medical.html");
+                return;
+              }
+              if (e === "purvishah855@gmail.com" || s.role === "clinic") {
+                window.location.replace("/clinic.html");
+                return;
+              }
+              if (s.role === "doctor") {
+                window.location.replace("/doctor.html");
+                return;
+              }
+            }
+          }
+        } catch(err) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

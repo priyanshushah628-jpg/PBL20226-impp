@@ -5725,12 +5725,42 @@ export default function App() {
   useEffect(() => {
     let session = null;
     try { session = JSON.parse(localStorage.getItem("mediverse_session")); } catch {}
+
+    // Strict role redirection: Non-patient accounts must immediately open their designated portal!
+    if (session) {
+      const emailLower = (session.email || "").toLowerCase().trim();
+      if (emailLower === "chittorgarhjts@gmail.com" || session.role === "hospital") {
+        session.role = "hospital";
+        session.name = "Surana Hospital";
+        session.hospitalName = "Surana Hospital";
+        try { localStorage.setItem("mediverse_session", JSON.stringify(session)); } catch (e) {}
+        window.location.replace("/hospital.html");
+        return;
+      }
+      if (emailLower === "priyanshu.shah@somaiya.edu" || session.role === "medical") {
+        window.location.replace("/medical.html");
+        return;
+      }
+      if (emailLower === "purvishah855@gmail.com" || session.role === "clinic") {
+        window.location.replace("/clinic.html");
+        return;
+      }
+      if (session.role === "doctor") {
+        window.location.replace("/doctor.html");
+        return;
+      }
+      if (session.role === "bloodbank") {
+        window.location.replace("/bloodbank.html");
+        return;
+      }
+    }
+
     if (!session || session.role !== "patient") {
       session = {
-        id: "demo-patient",
+        id: "2",
         role: "patient",
         name: "Priyanshu Shah",
-        email: "patient@mediverse.com",
+        email: "priyanshushah628@gmail.com",
         phone: "+91 98000 00001",
         age: 19,
         gender: "Male",
@@ -5744,7 +5774,7 @@ export default function App() {
       ...prev,
       ...(localSaved || {}),
       name: localSaved?.name || session.name || "Patient",
-      email: session.email || localSaved?.email || "patient@mediverse.com",
+      email: session.email || localSaved?.email || "priyanshushah628@gmail.com",
       phone: localSaved?.phone || session.phone || "+91 98000 00001",
       age: localSaved?.age || session.age || "",
       gender: localSaved?.gender || session.gender || "",
@@ -5779,7 +5809,9 @@ export default function App() {
               try {
                 localStorage.setItem('mediverse_patient' + userSuffix, JSON.stringify(updated));
                 const cur = JSON.parse(localStorage.getItem("mediverse_session")) || {};
-                localStorage.setItem("mediverse_session", JSON.stringify({ ...cur, ...updated }));
+                if (cur && cur.role === "patient" && (cur.email || "").toLowerCase() !== "chittorgarhjts@gmail.com") {
+                  localStorage.setItem("mediverse_session", JSON.stringify({ ...cur, ...updated }));
+                }
               } catch (e) {}
               return updated;
             });
@@ -5927,19 +5959,21 @@ export default function App() {
     try {
       localStorage.setItem('mediverse_patient' + userSuffix, JSON.stringify(updated));
       const s = JSON.parse(localStorage.getItem("mediverse_session")) || {};
-      localStorage.setItem("mediverse_session", JSON.stringify({
-        ...s,
-        name: editName,
-        phone: editPhone,
-        email: editEmail,
-        address: editAddress,
-        gender: editGender,
-        dob: editDob,
-        age: editAge,
-        bloodGroup: editBloodGroup,
-        height: editHeight,
-        weight: editWeight,
-      }));
+      if (s && s.role === "patient" && (s.email || "").toLowerCase() !== "chittorgarhjts@gmail.com") {
+        localStorage.setItem("mediverse_session", JSON.stringify({
+          ...s,
+          name: editName,
+          phone: editPhone,
+          email: editEmail,
+          address: editAddress,
+          gender: editGender,
+          dob: editDob,
+          age: editAge,
+          bloodGroup: editBloodGroup,
+          height: editHeight,
+          weight: editWeight,
+        }));
+      }
     } catch (err) {
       console.error("Local storage sync error:", err);
     }

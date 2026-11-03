@@ -62,7 +62,24 @@ async function apiCall(endpoint, payload = null) {
 function getHospitalSession() {
   try {
     const s = JSON.parse(localStorage.getItem("mediverse_session"));
-    if (s && (s.role === "hospital" || s.hospitalName)) return s;
+    if (s) {
+      const emailLower = (s.email || "").toLowerCase().trim();
+      if (emailLower === "chittorgarhjts@gmail.com") {
+        const fixed = {
+          ...s,
+          email: "chittorgarhjts@gmail.com",
+          role: "hospital",
+          name: "Surana Hospital",
+          hospitalName: "Surana Hospital",
+          hospitalId: s.hospitalId || "HOSP-3",
+          admin: "Surana (Admin)",
+          type: "Multi-specialty · 320 beds"
+        };
+        localStorage.setItem("mediverse_session", JSON.stringify(fixed));
+        return fixed;
+      }
+      if (s.role === "hospital" || s.hospitalName) return s;
+    }
   } catch (e) {}
   return {
     email: "chittorgarhjts@gmail.com",
@@ -77,11 +94,11 @@ function getHospitalSession() {
 
 const session = getHospitalSession();
 const hospital = {
-  name: session.hospitalName || session.name || "Lilavati Hospital & Research Centre",
-  id: session.hospitalId || "MV-HSP-0091",
+  name: session.hospitalName || session.name || "Surana Hospital",
+  id: session.hospitalId || "HOSP-3",
   type: session.type || "Multi-specialty · 320 beds",
-  admin: session.admin || session.name || "Sunita Rao (Admin)",
-  email: session.email || "hospital@mediverse.com"
+  admin: session.admin || session.name || "Surana (Admin)",
+  email: session.email || "chittorgarhjts@gmail.com"
 };
 
 const departments = [
@@ -1761,6 +1778,31 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   
+  React.useEffect(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem("mediverse_session"));
+      if (s) {
+        const emailLower = (s.email || "").toLowerCase().trim();
+        if (emailLower === "priyanshushah628@gmail.com" || (s.role === "patient" && emailLower !== "chittorgarhjts@gmail.com")) {
+          window.location.replace("/patient.html");
+          return;
+        }
+        if (emailLower === "priyanshu.shah@somaiya.edu" || s.role === "medical") {
+          window.location.replace("/medical.html");
+          return;
+        }
+        if (emailLower === "purvishah855@gmail.com" || s.role === "clinic") {
+          window.location.replace("/clinic.html");
+          return;
+        }
+        if (s.role === "doctor") {
+          window.location.replace("/doctor.html");
+          return;
+        }
+      }
+    } catch (e) {}
+  }, []);
+
   const [bedRecords, setBedRecords] = useState([]);
   React.useEffect(() => { setBedRecords(getBedRecords()); }, []);
   const [departmentsData, setDepartmentsData] = useState(departments);

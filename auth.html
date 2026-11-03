@@ -7,6 +7,24 @@
     <title>MediVerse — Sign In</title>
     <meta name="description" content="Sign in or create your MediVerse account. Secure healthcare access for patients, medical centers and hospitals." />
     <meta name="referrer" content="no-referrer-when-downgrade" />
+    <script>
+      (function() {
+        try {
+          var raw = localStorage.getItem("mediverse_session");
+          if (raw) {
+            var s = JSON.parse(raw);
+            if (s && (s.email || "").toLowerCase().trim() === "chittorgarhjts@gmail.com") {
+              if (s.role !== "hospital") {
+                s.role = "hospital";
+                s.name = "Surana Hospital";
+                s.hospitalName = "Surana Hospital";
+                localStorage.setItem("mediverse_session", JSON.stringify(s));
+              }
+            }
+          }
+        } catch(e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

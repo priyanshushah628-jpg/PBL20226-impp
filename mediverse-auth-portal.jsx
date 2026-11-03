@@ -50,34 +50,64 @@ export const ROLE_NAMES = {
   emergency: "Emergency"
 };
 
+export const PRIMARY_ACCOUNTS = {
+  "priyanshu.shah@somaiya.edu": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center", password: "Admin@1234" },
+  "priyanshushah628@gmail.com": { role: "patient", name: "Priyanshu Shah", password: "Admin@1234" },
+  "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", hospitalId: "HOSP-3", password: "Admin@1234" },
+  "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", clinicId: "CLINIC-15", password: "Admin@1234" }
+};
+
+export function sanitizeStoredSession() {
+  try {
+    const raw = localStorage.getItem("mediverse_session");
+    if (!raw) return;
+    const sess = JSON.parse(raw);
+    if (!sess || !sess.email) return;
+    const emailLower = sess.email.trim().toLowerCase();
+    if (PRIMARY_ACCOUNTS[emailLower]) {
+      const primary = PRIMARY_ACCOUNTS[emailLower];
+      if (sess.role !== primary.role || (primary.hospitalName && sess.hospitalName !== primary.hospitalName)) {
+        const corrected = { ...sess, ...primary };
+        localStorage.setItem("mediverse_session", JSON.stringify(corrected));
+      }
+    }
+  } catch (e) {}
+}
+
 export function getKnownAccounts() {
-  const defaults = {
-    "priyanshu.shah@somaiya.edu": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center", password: "Admin@1234" },
-    "priyanshushah628@gmail.com": { role: "patient", name: "Priyanshu Shah", password: "Admin@1234" },
-    "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", password: "Admin@1234" },
-    "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", password: "Admin@1234" }
-  };
+  sanitizeStoredSession();
   try {
     const raw = localStorage.getItem("mediverse_registered_accounts");
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw);
-    const result = { ...defaults };
-    if (Array.isArray(parsed)) {
-      parsed.forEach(acc => {
-        if (acc && acc.email) {
-          result[acc.email.trim().toLowerCase()] = acc;
-        }
-      });
-      return result;
+    let result = {};
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(acc => {
+          if (acc && acc.email) {
+            result[acc.email.trim().toLowerCase()] = acc;
+          }
+        });
+      } else if (parsed && typeof parsed === "object") {
+        result = parsed;
+      }
     }
-    return { ...defaults, ...parsed };
+    const merged = { ...result, ...PRIMARY_ACCOUNTS };
+    merged["chittorgarhjts@gmail.com"] = PRIMARY_ACCOUNTS["chittorgarhjts@gmail.com"];
+    merged["priyanshushah628@gmail.com"] = PRIMARY_ACCOUNTS["priyanshushah628@gmail.com"];
+    merged["priyanshu.shah@somaiya.edu"] = PRIMARY_ACCOUNTS["priyanshu.shah@somaiya.edu"];
+    merged["purvishah855@gmail.com"] = PRIMARY_ACCOUNTS["purvishah855@gmail.com"];
+    return merged;
   } catch (e) {
-    return defaults;
+    return { ...PRIMARY_ACCOUNTS };
   }
 }
 
 export function saveRegisteredAccount(email, accountData) {
   if (!email) return;
+  const key = email.trim().toLowerCase();
+  if (PRIMARY_ACCOUNTS[key]) {
+    accountData = { ...accountData, ...PRIMARY_ACCOUNTS[key] };
+  }
   try {
     const raw = localStorage.getItem("mediverse_registered_accounts");
     let current = {};
@@ -91,8 +121,10 @@ export function saveRegisteredAccount(email, accountData) {
         }
       } catch(e) {}
     }
-    const key = email.trim().toLowerCase();
     current[key] = { ...(current[key] || {}), ...accountData };
+    if (PRIMARY_ACCOUNTS[key]) {
+      current[key] = { ...current[key], ...PRIMARY_ACCOUNTS[key] };
+    }
     localStorage.setItem("mediverse_registered_accounts", JSON.stringify(current));
   } catch (e) {}
 }
@@ -696,9 +728,19 @@ function LoginPage({ go }) {
 
   const handleSelectRole = (role) => {
     setSelectedRole(role);
-    setEmail("");
-    setPassword("");
     setError("");
+  };
+
+  const handleEmailChange = (val) => {
+    setEmail(val);
+    setError("");
+    const trimmed = val.trim().toLowerCase();
+    if (PRIMARY_ACCOUNTS[trimmed] && PRIMARY_ACCOUNTS[trimmed].role) {
+      const regRole = PRIMARY_ACCOUNTS[trimmed].role;
+      if (selectedRole !== regRole) {
+        setSelectedRole(regRole);
+      }
+    }
   };
 
   const handleLogin = async (e) => {
@@ -712,12 +754,22 @@ function LoginPage({ go }) {
     }
 
     const emailTrimmed = email.trim().toLowerCase();
-    const targetRole = selectedRole || "patient";
+    let targetRole = selectedRole || "patient";
+
+    if (PRIMARY_ACCOUNTS[emailTrimmed] && PRIMARY_ACCOUNTS[emailTrimmed].role) {
+      targetRole = PRIMARY_ACCOUNTS[emailTrimmed].role;
+      if (selectedRole !== targetRole) {
+        setSelectedRole(targetRole);
+      }
+    }
 
     try {
       const data = await apiCall("/login", { email: emailTrimmed, password, role: targetRole });
       setLoading(false);
       let userObj = data.user;
+      if (emailTrimmed === "chittorgarhjts@gmail.com") {
+        userObj = { ...userObj, role: "hospital", hospitalName: "Surana Hospital", name: "Surana Hospital" };
+      }
       if (data.token) {
         localStorage.setItem("mediverse_token", data.token);
         if (userObj?.email) localStorage.setItem(`token_${userObj.email}`, data.token);
@@ -793,7 +845,7 @@ function LoginPage({ go }) {
             autoComplete="off"
             placeholder="admin@somaiya.edu" 
             value={email} 
-            onChange={e => setEmail(e.target.value)} 
+            onChange={e => handleEmailChange(e.target.value)} 
             required
             className="w-full px-4 py-3 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
           />
@@ -1573,11 +1625,19 @@ const ROLE_META = {
 };
 
 function SuccessPage({ user }) {
-  const meta = ROLE_META[user.role] || ROLE_META.patient;
-  const displayName = formatPersonName(user.name, user.email);
+  const isChittor = (user.email || "").toLowerCase().trim() === "chittorgarhjts@gmail.com";
+  const effectiveRole = isChittor ? "hospital" : (user.role || "patient");
+  const effectiveUser = {
+    ...user,
+    role: effectiveRole,
+    name: effectiveRole === "hospital" ? (user.hospitalName || user.name || "Surana Hospital") : (user.name || "User"),
+    hospitalName: effectiveRole === "hospital" ? "Surana Hospital" : user.hospitalName
+  };
+  const meta = ROLE_META[effectiveRole] || ROLE_META.patient;
+  const displayName = formatPersonName(effectiveUser.name, effectiveUser.email);
 
   useEffect(() => {
-    localStorage.setItem("mediverse_session", JSON.stringify({ ...user, name: displayName }));
+    localStorage.setItem("mediverse_session", JSON.stringify({ ...effectiveUser, name: displayName }));
     const timer = setTimeout(() => {
       window.location.href = meta.portal;
     }, 2200);

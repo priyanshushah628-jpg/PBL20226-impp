@@ -27,7 +27,12 @@ export default function MediVerseLandingPage() {
     try {
       const saved = localStorage.getItem("mediverse_session");
       if (saved) {
-        setSession(JSON.parse(saved));
+        let s = JSON.parse(saved);
+        if (s && (s.email || "").toLowerCase().trim() === "chittorgarhjts@gmail.com") {
+          s = { ...s, role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital" };
+          localStorage.setItem("mediverse_session", JSON.stringify(s));
+        }
+        setSession(s);
       }
     } catch (e) {
       console.error(e);
@@ -49,7 +54,13 @@ export default function MediVerseLandingPage() {
 
   const getPortalLink = (portalId) => {
     if (session) {
-      return `/${portalId}.html`;
+      if (session.role === portalId) {
+        return `/${portalId}.html`;
+      }
+      if ((session.email || "").toLowerCase().trim() === "chittorgarhjts@gmail.com" && portalId === "hospital") {
+        return "/hospital.html";
+      }
+      return `/auth.html?role=${portalId}`;
     }
     return `/auth.html?role=${portalId}`;
   };
