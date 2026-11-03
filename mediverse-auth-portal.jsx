@@ -59,8 +59,19 @@ export function getKnownAccounts() {
     "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", password: "Admin@1234" }
   };
   try {
-    const saved = JSON.parse(localStorage.getItem("mediverse_registered_accounts") || "{}");
-    return { ...defaults, ...saved };
+    const raw = localStorage.getItem("mediverse_registered_accounts");
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    const result = { ...defaults };
+    if (Array.isArray(parsed)) {
+      parsed.forEach(acc => {
+        if (acc && acc.email) {
+          result[acc.email.trim().toLowerCase()] = acc;
+        }
+      });
+      return result;
+    }
+    return { ...defaults, ...parsed };
   } catch (e) {
     return defaults;
   }
@@ -69,10 +80,21 @@ export function getKnownAccounts() {
 export function saveRegisteredAccount(email, accountData) {
   if (!email) return;
   try {
-    const saved = JSON.parse(localStorage.getItem("mediverse_registered_accounts") || "{}");
+    const raw = localStorage.getItem("mediverse_registered_accounts");
+    let current = {};
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach(a => { if (a && a.email) current[a.email.trim().toLowerCase()] = a; });
+        } else if (typeof parsed === "object") {
+          current = parsed;
+        }
+      } catch(e) {}
+    }
     const key = email.trim().toLowerCase();
-    saved[key] = { ...(saved[key] || {}), ...accountData };
-    localStorage.setItem("mediverse_registered_accounts", JSON.stringify(saved));
+    current[key] = { ...(current[key] || {}), ...accountData };
+    localStorage.setItem("mediverse_registered_accounts", JSON.stringify(current));
   } catch (e) {}
 }
 
@@ -725,12 +747,13 @@ function LoginPage({ go }) {
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">Welcome Back</h1>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
         {[
           { role: "patient", name: "Patient" },
           { role: "medical", name: "Medical Centers" },
           { role: "clinic", name: "Clinics" },
           { role: "hospital", name: "Hospital Admin" },
+          { role: "doctor", name: "Hospital Doctor" },
         ].map((d) => {
           const isSelected = selectedRole === d.role;
           return (
@@ -738,9 +761,9 @@ function LoginPage({ go }) {
               key={d.role}
               type="button"
               onClick={() => handleSelectRole(d.role)}
-              className={`py-3 px-3 rounded-xl text-center transition-all cursor-pointer text-xs sm:text-sm ${
+              className={`py-2.5 px-2 rounded-xl text-center transition-all cursor-pointer text-xs ${
                 isSelected
-                  ? "border-2 border-[#f59e0b] bg-white text-slate-900 font-bold shadow-xs"
+                  ? "border-2 border-[#f59e0b] bg-amber-50/50 text-slate-900 font-bold shadow-xs"
                   : "border border-slate-200 bg-white text-slate-600 font-medium hover:border-slate-300"
               }`}
             >
@@ -749,6 +772,12 @@ function LoginPage({ go }) {
           );
         })}
       </div>
+
+      {selectedRole === "doctor" && (
+        <div className="mb-4 p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs text-amber-900 font-medium leading-relaxed">
+          Hospital Doctor portal. Please enter the login email and password provisioned for you by your hospital administrator.
+        </div>
+      )}
       
       <form onSubmit={handleLogin} className="space-y-4" autoComplete="off">
         {/* Hidden inputs to absorb browser autofill hooks */}

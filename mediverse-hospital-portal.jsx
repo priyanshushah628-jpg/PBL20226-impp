@@ -345,7 +345,7 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
   }, [type]);
 
   const [formData, setFormData] = React.useState({
-    name: "", id: "", role: "", dept: "", joiningDate: "", baseSalary: "", email: "", phone: ""
+    name: "", id: "", role: "", dept: "", joiningDate: "", baseSalary: "", email: "", phone: "", age: "", gender: "Male", address: "", password: ""
   });
 
   const handleAdd = async (e) => {
@@ -353,26 +353,63 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
     if (!formData.name) return;
     
     if (type === "Doctors") {
-      // POST to backend API for doctors
       try {
         const result = await apiCall('/admin/doctors', {
           name: formData.name,
-          email: formData.email || `doctor_${Date.now()}@hospital.com`,
-          phone: formData.phone || "0000000000",
-          specialty: formData.dept
+          specialty: formData.dept || "General Medicine",
+          age: formData.age || 35,
+          gender: formData.gender || "Male",
+          phone: formData.phone || "",
+          address: formData.address || "",
+          email: formData.email,
+          password: formData.password || "Doctor@1234",
+          department: formData.dept || "General Medicine",
+          joiningDate: formData.joiningDate || new Date().toISOString().split('T')[0],
+          baseSalary: formData.baseSalary || 120000
         });
         
+        const docId = result?.doctorId || `DR-MV-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        // Also save to registered accounts for offline instant login recognition
+        try {
+          const regKey = "mediverse_registered_accounts";
+          const raw = localStorage.getItem(regKey);
+          const regList = raw ? JSON.parse(raw) : [];
+          // Remove existing entry with same email if any
+          const filtered = regList.filter(a => a.email?.toLowerCase() !== formData.email.toLowerCase());
+          filtered.push({
+            role: "doctor",
+            name: formData.name,
+            email: formData.email,
+            password: formData.password,
+            phone: formData.phone,
+            doctorId: docId,
+            specialty: formData.dept || "General Medicine",
+            age: formData.age,
+            gender: formData.gender,
+            address: formData.address
+          });
+          localStorage.setItem(regKey, JSON.stringify(filtered));
+        } catch(e) {}
+
         const newRow = {
           name: formData.name,
-          dept: formData.dept || "General",
+          dept: formData.dept || "General Medicine",
           status: "On duty",
           patients: 0,
-          id: result.doctorId,
-          joiningDate: new Date().toISOString().split('T')[0],
-          attendance: "Present"
+          id: docId,
+          age: formData.age,
+          gender: formData.gender,
+          phone: formData.phone,
+          email: formData.email,
+          address: formData.address,
+          joiningDate: formData.joiningDate || new Date().toISOString().split('T')[0],
+          attendance: "Present",
+          baseSalary: formData.baseSalary || "120000"
         };
         setRows([newRow, ...rows]);
         setActiveTab("directory");
+        alert("Hospital Doctor added successfully! Login Email: " + formData.email);
       } catch (err) {
         alert("Failed to add doctor: " + err.message);
       }
@@ -385,15 +422,15 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
         ward: type === "Nurses" ? formData.dept : undefined,
         shift: type === "Nurses" ? "Day" : undefined,
         role: type === "Staff" ? formData.role : undefined,
-        id: formData.id,
-        joiningDate: formData.joiningDate,
-        baseSalary: formData.baseSalary,
+        id: formData.id || `MV-${type.slice(0,2).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`,
+        joiningDate: formData.joiningDate || new Date().toISOString().split('T')[0],
+        baseSalary: formData.baseSalary || 50000,
         attendance: "Present"
       };
       setRows([newRow, ...rows]);
       setActiveTab("directory");
     }
-    setFormData({name: "", id: "", role: "", dept: "", joiningDate: "", baseSalary: "", email: "", phone: ""});
+    setFormData({name: "", id: "", role: "", dept: "", joiningDate: "", baseSalary: "", email: "", phone: "", age: "", gender: "Male", address: "", password: ""});
   };
 
   if (loading) return <div className="p-8 text-center text-slate-500 animate-pulse">Loading {type}...</div>;
@@ -419,7 +456,7 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
           <button 
             key={tab} 
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors whitespace-nowrap ${activeTab === tab ? "border-blue-600 text-blue-600 bg-blue-50/50" : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"}`}
+            className={`px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors whitespace-nowrap ${activeTab === tab ? "border-amber-600 text-amber-700 bg-amber-50/50" : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"}`}
           >
             {tab === "add" ? `+ Add ${type.slice(0, -1)}` : tab.charAt(0).toUpperCase() + tab.slice(1)}
           </button>
@@ -428,18 +465,29 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
 
       {activeTab === "directory" && (
         <SectionCard title="Directory" icon={Users}>
-          <Table columns={["Name", type === "Doctors" ? "Specialization" : "Role/Ward", "Status"]} rows={rows} renderRow={(r, i) => (
+          <Table columns={type === "Doctors" ? ["Doctor Details", "Specialization", "Contact & Credentials", "Age / Gender", "Status"] : ["Name", "Role / Ward", "Status"]} rows={rows} renderRow={(r, i) => (
             <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
               <td className="py-3 px-3">
                 <div className="flex items-center gap-3">
                   <Avatar name={r.name} size={10} />
                   <div>
-                    <span className="font-semibold text-slate-700 block">{r.name}</span>
-                    <span className="text-[10px] text-slate-400 font-medium">ID: {r.id || `MV-${type.slice(0,2).toUpperCase()}-${1000+i}`}</span>
+                    <span className="font-semibold text-slate-800 block">{r.name}</span>
+                    <span className="text-[11px] text-slate-400 font-mono">ID: {r.id || `DR-MV-${1000+i}`}</span>
                   </div>
                 </div>
               </td>
-              <td className="py-3 px-3 text-slate-600 font-medium">{r.dept || r.role || r.ward}</td>
+              <td className="py-3 px-3 text-slate-700 font-medium">{r.dept || r.role || r.ward}</td>
+              {type === "Doctors" ? (
+                <>
+                  <td className="py-3 px-3 text-xs text-slate-600">
+                    <div>{r.email || "No email"}</div>
+                    <div className="text-slate-400 text-[11px]">{r.phone || "No phone"}</div>
+                  </td>
+                  <td className="py-3 px-3 text-xs text-slate-600">
+                    {r.age ? `${r.age} yrs` : "—"} / {r.gender || "—"}
+                  </td>
+                </>
+              ) : null}
               <td className="py-3 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
             </tr>
           )} />
@@ -458,7 +506,7 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
               </td>
               <td className="py-3 px-3">
                 <select 
-                  className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-600 focus:outline-none focus:border-blue-500"
+                  className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-600 focus:outline-none focus:border-amber-500"
                   value={r.attendance || "Present"}
                   onChange={(e) => updateAttendance(i, e.target.value)}
                 >
@@ -491,7 +539,7 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
                 {r.salaryStatus !== "Paid" && (
                   <button 
                     onClick={() => updateSalaryStatus(i, "Paid")}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-1 rounded-md"
+                    className="text-xs font-bold text-amber-700 hover:text-amber-800 bg-amber-50 px-2.5 py-1 rounded-md"
                   >
                     Process Pay
                   </button>
@@ -503,36 +551,96 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
       )}
 
       {activeTab === "add" && (
-        <Card className="p-6 sm:p-8 max-w-2xl mx-auto mv-fade-up border-slate-200 shadow-lg">
+        <Card className="p-6 sm:p-8 max-w-2xl mx-auto mv-fade-up border-slate-200 shadow-sm">
           <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-            <UserPlus className="text-blue-600" size={20} /> Add New {type.slice(0, -1)}
+            <UserPlus className="text-amber-600" size={20} /> Add New {type.slice(0, -1)}
           </h3>
-          <form onSubmit={handleAdd} className="space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Full Name</label>
-                <input required value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 bg-slate-50/50" placeholder="e.g. Dr. Rohan Mehta" />
+          <form onSubmit={handleAdd} className="space-y-4">
+            {type === "Doctors" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Doctor Full Name *</label>
+                  <input required value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="Dr. Rohan Mehta" />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Specialization *</label>
+                  <input required value={formData.dept} onChange={e=>setFormData({...formData, dept: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="Cardiology / General Medicine" />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Age *</label>
+                  <input type="number" min="22" max="99" required value={formData.age} onChange={e=>setFormData({...formData, age: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="38" />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Gender *</label>
+                  <select value={formData.gender} onChange={e=>setFormData({...formData, gender: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white">
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Mobile Number *</label>
+                  <input type="tel" required value={formData.phone} onChange={e=>setFormData({...formData, phone: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="9876543210" />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Clinic / Residential Address *</label>
+                  <input required value={formData.address} onChange={e=>setFormData({...formData, address: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="Room 304, OPD Wing B, Hospital Campus" />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Doctor Login Email *</label>
+                  <input type="email" required value={formData.email} onChange={e=>setFormData({...formData, email: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-amber-50/30" placeholder="doctor.rohan@hospital.com" />
+                  <p className="text-[11px] text-slate-500">Used by doctor to log into Hospital Doctor portal</p>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Doctor Login Password *</label>
+                  <input type="password" required value={formData.password} onChange={e=>setFormData({...formData, password: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-amber-50/30" placeholder="Set doctor password" />
+                  <p className="text-[11px] text-slate-500">Hospital-provisioned password for this doctor</p>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Joining Date</label>
+                  <input type="date" value={formData.joiningDate} onChange={e=>setFormData({...formData, joiningDate: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Base Salary (₹)</label>
+                  <input type="number" value={formData.baseSalary} onChange={e=>setFormData({...formData, baseSalary: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="150000" />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">User ID</label>
-                <input required value={formData.id} onChange={e=>setFormData({...formData, id: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 bg-slate-50/50" placeholder={`e.g. MV-${type.slice(0,2).toUpperCase()}-1042`} />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Full Name</label>
+                  <input required value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" placeholder="e.g. Nurse Sunita" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">User ID</label>
+                  <input required value={formData.id} onChange={e=>setFormData({...formData, id: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" placeholder={`e.g. MV-${type.slice(0,2).toUpperCase()}-1042`} />
+                </div>
+                
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Role / Department</label>
+                  <input required value={formData.dept} onChange={e=>setFormData({...formData, dept: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" placeholder="e.g. ICU Nurse" />
+                </div>
+                
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Joining Date</label>
+                  <input type="date" required value={formData.joiningDate} onChange={e=>setFormData({...formData, joiningDate: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" />
+                </div>
+                
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Base Salary (₹)</label>
+                  <input type="number" required value={formData.baseSalary} onChange={e=>setFormData({...formData, baseSalary: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" placeholder="e.g. 45000" />
+                </div>
               </div>
-              
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{type === "Doctors" ? "Specialization" : "Role / Department"}</label>
-                <input required value={formData.dept} onChange={e=>setFormData({...formData, dept: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 bg-slate-50/50" placeholder={type === "Doctors" ? "e.g. Cardiology" : "e.g. ICU Nurse"} />
-              </div>
-              
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Joining Date</label>
-                <input type="date" required value={formData.joiningDate} onChange={e=>setFormData({...formData, joiningDate: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 bg-slate-50/50" />
-              </div>
-              
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Base Salary (₹)</label>
-                <input type="number" required value={formData.baseSalary} onChange={e=>setFormData({...formData, baseSalary: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 bg-slate-50/50" placeholder="e.g. 150000" />
-              </div>
-            </div>
+            )}
             
             <div className="pt-4 flex justify-end border-t border-slate-100 mt-6">
               <PrimaryButton type="submit" icon={Plus}>Add {type.slice(0, -1)}</PrimaryButton>

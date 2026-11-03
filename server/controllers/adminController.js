@@ -4,11 +4,33 @@ const { Op } = require('sequelize');
 
 exports.addDoctor = async (req, res) => {
   try {
-    const { name, email, phone, gender, specialty, department, fee, ...otherData } = req.body;
+    const { 
+      name, 
+      email, 
+      phone, 
+      gender, 
+      age, 
+      address, 
+      specialty, 
+      department, 
+      fee, 
+      password, 
+      baseSalary,
+      joiningDate,
+      ...otherData 
+    } = req.body;
     
     // Validate request body
     if (!name || !email || !phone) {
-      return res.status(400).json({ message: 'Name, email, and phone are required.' });
+      return res.status(400).json({ message: 'Name, email, and mobile number are required.' });
+    }
+
+    const emailNormalized = email.trim().toLowerCase();
+
+    // Check if email already exists
+    const existing = await User.findOne({ where: { email: emailNormalized } });
+    if (existing) {
+      return res.status(400).json({ message: 'An account with this email already exists.' });
     }
 
     // Generate unique Doctor ID
@@ -16,34 +38,48 @@ exports.addDoctor = async (req, res) => {
     const rand = Math.floor(1000 + Math.random() * 9000);
     const doctorId = `DR-MV-${year}-${rand}`;
 
-    // Hash secure temporary password
-    const tempPassword = 'Welcome@123';
+    // Hash doctor password provided by hospital admin (or default to Admin@1234)
+    const rawPassword = (password && password.trim()) || 'Admin@1234';
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(tempPassword, salt);
+    const hashedPassword = await bcrypt.hash(rawPassword, salt);
 
     // Get org ID from logged in admin (Hospital/Clinic/Medical)
     let hospitalId = null;
+    let hospitalName = null;
     let clinicId = null;
     let medicalCenterId = null;
     
-    if (req.user && req.user.role === 'hospital') hospitalId = req.user.id.toString();
-    else if (req.user && req.user.role === 'clinic') clinicId = req.user.id.toString();
-    else if (req.user && req.user.role === 'medical') medicalCenterId = req.user.id.toString();
+    if (req.user && req.user.role === 'hospital') {
+      hospitalId = req.user.id.toString();
+      hospitalName = req.user.hospitalName || req.user.name;
+    } else if (req.body.hospitalId) {
+      hospitalId = req.body.hospitalId.toString();
+      hospitalName = req.body.hospitalName || "Surana Hospital";
+    } else if (req.user && req.user.role === 'clinic') {
+      clinicId = req.user.id.toString();
+    } else if (req.user && req.user.role === 'medical') {
+      medicalCenterId = req.user.id.toString();
+    }
 
     // Create the doctor user
     const doctor = await User.create({
       name,
-      email,
-      phone,
+      email: emailNormalized,
+      phone: phone.trim(),
       password: hashedPassword,
       role: 'doctor',
       doctorId,
-      hospitalId,
+      hospitalId: hospitalId || "3", // default to active hospital (Surana Hospital) if not authenticated
+      hospitalName: hospitalName || "Surana Hospital",
       clinicId,
       medicalCenterId,
-      specialty,
-      department,
-      requirePasswordChange: true,
+      specialty: specialty || department || 'General Medicine',
+      department: department || specialty || 'General Medicine',
+      age: age ? String(age) : null,
+      gender: gender || 'Not Specified',
+      address: address || null,
+      accountStatus: 'active',
+      requirePasswordChange: false,
       isVerified: true,
       isEmailVerified: true,
       isPhoneVerified: true,
@@ -51,13 +87,24 @@ exports.addDoctor = async (req, res) => {
     });
 
     res.status(201).json({
-      message: 'Doctor created successfully',
-      doctorId: doctor.doctorId,
-      tempPassword
+      message: 'Doctor account created successfully',
+      doctor: {
+        id: doctor.id,
+        doctorId: doctor.doctorId,
+        name: doctor.name,
+        email: doctor.email,
+        phone: doctor.phone,
+        specialty: doctor.specialty,
+        age: doctor.age,
+        gender: doctor.gender,
+        address: doctor.address,
+        hospitalId: doctor.hospitalId,
+        hospitalName: doctor.hospitalName
+      }
     });
   } catch (error) {
     console.error('Error creating doctor:', error);
-    res.status(500).json({ message: 'Server error creating doctor.' });
+    res.status(500).json({ message: error.message || 'Server error creating doctor.' });
   }
 };
 

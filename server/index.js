@@ -11,6 +11,7 @@ const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const clinicRoutes = require('./routes/clinicRoutes');
 const hospitalRoutes = require('./routes/hospitalRoutes');
+const doctorRoutes = require('./routes/doctorRoutes');
 const medicineRoutes = require('./routes/medicineRoutes');
 const sendEmail = require('./utils/sendEmail');
 
@@ -44,6 +45,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/clinic', clinicRoutes);
 app.use('/api/hospital', hospitalRoutes);
+app.use('/api/doctor', doctorRoutes);
 app.use('/api/medicines', medicineRoutes);
 
 app.post('/api/contact', async (req, res) => {
@@ -86,6 +88,7 @@ require('./models/Queue');
 require('./models/MessageLog');
 require('./models/ClinicSetting');
 require('./models/ClinicTransaction');
+require('./models/DoctorConsultationLog');
 
 server.listen(PORT, () => console.log(`🚀 Server with Socket.IO running on port ${PORT}`));
 
