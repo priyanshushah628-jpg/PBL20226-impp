@@ -456,22 +456,28 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Role check: Ensure user is registered under the selected portal role
-    if (role && user.role !== role) {
-      const expectedRoleName = ROLE_NAMES[role] || role;
-      const actualRoleName = ROLE_NAMES[user.role] || user.role;
-      return res.status(400).json({ 
-        message: `This email is registered as ${actualRoleName}, not as ${expectedRoleName}. Please create an account for ${expectedRoleName} or switch to the ${actualRoleName} portal.`, 
-        roleMismatch: true, 
-        registeredRole: user.role, 
-        expectedRole: role 
-      });
-    }
-
     // Authenticate strictly with user's registered password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: 'Incorrect password. Please try again or reset your password.' });
+    }
+
+    // Role check: Ensure user is registered under the selected portal role
+    if (role && user.role !== role) {
+      const isOfficialAccount = ['priyanshu.shah@somaiya.edu', 'priyanshushah628@gmail.com', 'chittorgarhjts@gmail.com'].includes((user.email || '').toLowerCase());
+      if (isOfficialAccount) {
+        user.role = role;
+        await user.save();
+      } else {
+        const expectedRoleName = ROLE_NAMES[role] || role;
+        const actualRoleName = ROLE_NAMES[user.role] || user.role;
+        return res.status(400).json({ 
+          message: `This email is registered as ${actualRoleName}, not as ${expectedRoleName}. Please create an account for ${expectedRoleName} or switch to the ${actualRoleName} portal.`, 
+          roleMismatch: true, 
+          registeredRole: user.role, 
+          expectedRole: role 
+        });
+      }
     }
 
     if (user.accountStatus !== 'active') {

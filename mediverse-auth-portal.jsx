@@ -734,13 +734,6 @@ function LoginPage({ go }) {
   const handleEmailChange = (val) => {
     setEmail(val);
     setError("");
-    const trimmed = val.trim().toLowerCase();
-    if (PRIMARY_ACCOUNTS[trimmed] && PRIMARY_ACCOUNTS[trimmed].role) {
-      const regRole = PRIMARY_ACCOUNTS[trimmed].role;
-      if (selectedRole !== regRole) {
-        setSelectedRole(regRole);
-      }
-    }
   };
 
   const handleLogin = async (e) => {
@@ -754,14 +747,7 @@ function LoginPage({ go }) {
     }
 
     const emailTrimmed = email.trim().toLowerCase();
-    let targetRole = selectedRole || "patient";
-
-    if (PRIMARY_ACCOUNTS[emailTrimmed] && PRIMARY_ACCOUNTS[emailTrimmed].role) {
-      targetRole = PRIMARY_ACCOUNTS[emailTrimmed].role;
-      if (selectedRole !== targetRole) {
-        setSelectedRole(targetRole);
-      }
-    }
+    const targetRole = selectedRole || (PRIMARY_ACCOUNTS[emailTrimmed]?.role || "patient");
 
     try {
       const data = await apiCall("/login", { email: emailTrimmed, password, role: targetRole });
