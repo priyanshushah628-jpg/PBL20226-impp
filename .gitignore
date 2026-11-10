@@ -34,3 +34,6 @@ server/*.sqlite
 scratch/
 .vercel
 .env*
+pnpm-lock.yaml
+server/pnpm-lock.yaml
+server/pnpm-workspace.yaml
