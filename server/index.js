@@ -95,6 +95,19 @@ server.listen(PORT, () => console.log(`🚀 Server with Socket.IO running on por
 sequelize.sync()
   .then(async () => {
     console.log('📦 Connected to Local SQLite Database');
+    // Ensure new columns exist on Users table if not created yet
+    try {
+      await sequelize.query("ALTER TABLE Users ADD COLUMN gender VARCHAR(255);");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE Users ADD COLUMN dob VARCHAR(255);");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE Users ADD COLUMN height VARCHAR(255);");
+    } catch (e) {}
+    try {
+      await sequelize.query("ALTER TABLE Users ADD COLUMN weight VARCHAR(255);");
+    } catch (e) {}
     // Ensure new columns exist on Queues table if not created yet
     try {
       await sequelize.query("ALTER TABLE Queues ADD COLUMN date VARCHAR(255);");

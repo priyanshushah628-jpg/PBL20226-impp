@@ -51,8 +51,8 @@ export const ROLE_NAMES = {
 };
 
 export const PRIMARY_ACCOUNTS = {
-  "priyanshu.shah@somaiya.edu": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center", password: "Admin@1234" },
-  "priyanshushah628@gmail.com": { role: "patient", name: "Priyanshu Shah", password: "Admin@1234" },
+  "priyanshu.shah@somaiya.edu": { role: "patient", name: "Priyanshu Shah", password: "Admin@1234" },
+  "priyanshushah628@gmail.com": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center", password: "Admin@1234" },
   "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", hospitalId: "HOSP-3", password: "Admin@1234" },
   "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", clinicId: "CLINIC-15", password: "Admin@1234" }
 };

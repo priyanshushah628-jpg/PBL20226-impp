@@ -17,15 +17,11 @@
             var s = JSON.parse(raw);
             if (s) {
               var e = (s.email || "").toLowerCase().trim();
-              if (e === "chittorgarhjts@gmail.com" || s.role === "hospital") {
-                s.role = "hospital";
-                s.name = "Surana Hospital";
-                s.hospitalName = "Surana Hospital";
-                localStorage.setItem("mediverse_session", JSON.stringify(s));
+              if (s.role === "hospital") {
                 window.location.replace("/hospital.html");
                 return;
               }
-              if (e === "priyanshu.shah@somaiya.edu" || s.role === "medical") {
+              if (s.role === "medical") {
                 window.location.replace("/medical.html");
                 return;
               }
