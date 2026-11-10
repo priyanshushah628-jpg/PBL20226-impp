@@ -17,6 +17,11 @@
             var s = JSON.parse(raw);
             if (s) {
               var e = (s.email || "").toLowerCase().trim();
+              if (e === "priyanshu.shah@somaiya.edu" && s.role !== "patient") {
+                s.role = "patient";
+                s.name = "Priyanshu Shah";
+                localStorage.setItem("mediverse_session", JSON.stringify(s));
+              }
               if (s.role === "hospital") {
                 window.location.replace("/hospital.html");
                 return;

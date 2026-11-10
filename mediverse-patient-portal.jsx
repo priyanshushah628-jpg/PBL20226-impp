@@ -5728,6 +5728,12 @@ export default function App() {
 
     // Strict role redirection: Non-patient accounts must immediately open their designated portal!
     if (session) {
+      const emailLower = (session.email || "").toLowerCase().trim();
+      if (emailLower === "priyanshu.shah@somaiya.edu" && session.role !== "patient") {
+        session.role = "patient";
+        session.name = "Priyanshu Shah";
+        try { localStorage.setItem("mediverse_session", JSON.stringify(session)); } catch (e) {}
+      }
       if (session.role === "hospital") {
         window.location.replace("/hospital.html");
         return;

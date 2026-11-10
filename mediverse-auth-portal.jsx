@@ -184,17 +184,6 @@ async function apiCall(endpoint, payload) {
           throw err;
         }
 
-        // Enforce role matching
-        if (selectedRole && existingAcc.role !== selectedRole) {
-          const expectedName = ROLE_NAMES[selectedRole] || selectedRole;
-          const actualName = ROLE_NAMES[existingAcc.role] || existingAcc.role;
-          const err = new Error(
-            `This email is registered as ${actualName}, not as ${expectedName}. Please create an account for ${expectedName} or switch to the ${actualName} portal.`
-          );
-          err.data = { roleMismatch: true, registeredRole: existingAcc.role, expectedRole: selectedRole };
-          throw err;
-        }
-
         // Strict password verification against the account's registered password
         const enteredPw = payload.password || "";
         const expectedPw = existingAcc.password;
@@ -205,7 +194,19 @@ async function apiCall(endpoint, payload) {
           throw err;
         }
 
-        const mockRole = existingAcc.role;
+        const isOfficial = ['priyanshu.shah@somaiya.edu', 'priyanshushah628@gmail.com', 'chittorgarhjts@gmail.com'].includes(emailLower);
+        // Enforce role matching for non-official accounts
+        if (!isOfficial && selectedRole && existingAcc.role !== selectedRole) {
+          const expectedName = ROLE_NAMES[selectedRole] || selectedRole;
+          const actualName = ROLE_NAMES[existingAcc.role] || existingAcc.role;
+          const err = new Error(
+            `This email is registered as ${actualName}, not as ${expectedName}. Please create an account for ${expectedName} or switch to the ${actualName} portal.`
+          );
+          err.data = { roleMismatch: true, registeredRole: existingAcc.role, expectedRole: selectedRole };
+          throw err;
+        }
+
+        const mockRole = (isOfficial && selectedRole) ? selectedRole : existingAcc.role;
         const personName = formatPersonName(payload.name || existingAcc.name, payload.email);
         let userObj = {
           id: existingAcc.id || ("user-" + Date.now()),
