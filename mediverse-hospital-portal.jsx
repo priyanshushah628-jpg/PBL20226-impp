@@ -1813,16 +1813,15 @@ export default function App() {
     try {
       const s = JSON.parse(localStorage.getItem("mediverse_session"));
       if (s) {
-        const emailLower = (s.email || "").toLowerCase().trim();
-        if (emailLower === "priyanshushah628@gmail.com" || (s.role === "patient" && emailLower !== "chittorgarhjts@gmail.com")) {
+        if (s.role === "patient") {
           window.location.replace("/patient.html");
           return;
         }
-        if (emailLower === "priyanshu.shah@somaiya.edu" || s.role === "medical") {
+        if (s.role === "medical") {
           window.location.replace("/medical.html");
           return;
         }
-        if (emailLower === "purvishah855@gmail.com" || s.role === "clinic") {
+        if (s.role === "clinic") {
           window.location.replace("/clinic.html");
           return;
         }

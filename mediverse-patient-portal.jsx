@@ -5728,20 +5728,15 @@ export default function App() {
 
     // Strict role redirection: Non-patient accounts must immediately open their designated portal!
     if (session) {
-      const emailLower = (session.email || "").toLowerCase().trim();
-      if (emailLower === "chittorgarhjts@gmail.com" || session.role === "hospital") {
-        session.role = "hospital";
-        session.name = "Surana Hospital";
-        session.hospitalName = "Surana Hospital";
-        try { localStorage.setItem("mediverse_session", JSON.stringify(session)); } catch (e) {}
+      if (session.role === "hospital") {
         window.location.replace("/hospital.html");
         return;
       }
-      if (emailLower === "priyanshu.shah@somaiya.edu" || session.role === "medical") {
+      if (session.role === "medical") {
         window.location.replace("/medical.html");
         return;
       }
-      if (emailLower === "purvishah855@gmail.com" || session.role === "clinic") {
+      if (session.role === "clinic") {
         window.location.replace("/clinic.html");
         return;
       }
