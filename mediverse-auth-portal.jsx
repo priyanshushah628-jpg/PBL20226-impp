@@ -22,7 +22,7 @@ const FONTS = `
   padding: 0.75rem 1rem 0.75rem 2.75rem; 
   border-radius: 0.75rem; 
   border: 1px solid #DFD9CE; 
-  font-size: 1.0625rem; 
+  font-size: 0.975rem; 
   color: #181C1A; 
   background: #FCFBF8; 
   outline: none; 
