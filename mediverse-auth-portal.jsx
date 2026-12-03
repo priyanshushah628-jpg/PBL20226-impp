@@ -22,7 +22,7 @@ const FONTS = `
   padding: 0.75rem 1rem 0.75rem 2.75rem; 
   border-radius: 0.75rem; 
   border: 1px solid #DFD9CE; 
-  font-size: 0.875rem; 
+  font-size: 1.0625rem; 
   color: #181C1A; 
   background: #FCFBF8; 
   outline: none; 
@@ -743,7 +743,6 @@ function AuthShell({ children, onBack }) {
 
 /* ══════════════ 1. LOGIN ══════════════ */
 function LoginPage({ go }) {
-  const [selectedRole, setSelectedRole] = useState("patient");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -754,14 +753,19 @@ function LoginPage({ go }) {
   const { prompt } = useGoogleSignIn(async (credential) => {
     const payload = decodeJwt(credential);
     if (!payload) { setError("Google sign-in failed. Please try again."); return; }
-    
-    setGoogleLoading(true);
-    const targetRole = selectedRole || "patient";
 
+    setGoogleLoading(true);
     try {
-      const data = await apiCall("/google-login", { email: payload.email, name: payload.name, role: targetRole });
+      const data = await apiCall("/google-login", { email: payload.email, name: payload.name });
       setGoogleLoading(false);
-      let userObj = data.user;
+      let userObj = data.user || {};
+      const emailLower = (userObj.email || payload.email || "").trim().toLowerCase();
+      const primaryAcc = PRIMARY_ACCOUNTS[emailLower];
+      if (primaryAcc) {
+        const canonicalMeta = { ...primaryAcc };
+        delete canonicalMeta.password;
+        userObj = { ...userObj, ...canonicalMeta };
+      }
       if (data.token) {
         localStorage.setItem("mediverse_token", data.token);
         if (userObj?.email) localStorage.setItem(`token_${userObj.email}`, data.token);
@@ -769,30 +773,9 @@ function LoginPage({ go }) {
       go("success", { user: { ...userObj, token: data.token } });
     } catch (err) {
       setGoogleLoading(false);
-      if (err.data?.notFound || (err.message && (err.message.includes("Account not found") || err.message.includes("No account found") || err.message.includes("create an account")))) {
-        setError(err.message || `No ${ROLE_NAMES[targetRole] || targetRole} account found for this Google email. Please create an account.`);
-      } else {
-        setError(err.message || "Google sign-in error");
-      }
+      setError(err.message || "Google sign-in error");
     }
   });
-
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const roleParam = params.get("role");
-      if (roleParam) {
-        setSelectedRole(roleParam);
-      }
-    } catch (e) {}
-  }, []);
-
-  const handleSelectRole = (role) => {
-    setSelectedRole(role);
-    setPassword("");
-    setShowPassword(false);
-    setError("");
-  };
 
   const handleEmailChange = (val) => {
     setEmail(val);
@@ -801,42 +784,22 @@ function LoginPage({ go }) {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setError(""); setLoading(true);
+    setError("");
+    setLoading(true);
 
-    if (!email || !password) { 
-      setError("Please enter your email and password."); 
-      setLoading(false); 
-      return; 
-    }
-
-    const emailTrimmed = email.trim().toLowerCase();
-    const targetRole = selectedRole || (PRIMARY_ACCOUNTS[emailTrimmed]?.role || "patient");
-
-    // Enforce strict role-portal matching before hitting backend (prevents backend silent role flip)
-    const primaryAcc = PRIMARY_ACCOUNTS[emailTrimmed];
-    if (primaryAcc && targetRole && primaryAcc.role !== targetRole) {
-      const expectedName = ROLE_NAMES[targetRole] || targetRole;
-      const actualName = ROLE_NAMES[primaryAcc.role] || primaryAcc.role;
+    if (!email || !password) {
+      setError("Please enter your email and password.");
       setLoading(false);
-      setError(
-        `This email is registered as ${actualName}, not as ${expectedName}. Please create an account for ${expectedName} or switch to the ${actualName} portal.`
-      );
       return;
     }
 
+    const emailTrimmed = email.trim().toLowerCase();
+    const primaryAcc = PRIMARY_ACCOUNTS[emailTrimmed];
+
     try {
-      const data = await apiCall("/login", { email: emailTrimmed, password, role: targetRole });
+      const data = await apiCall("/login", { email: emailTrimmed, password });
       setLoading(false);
       let userObj = data.user || {};
-
-      if (targetRole && userObj.role && userObj.role !== targetRole) {
-        const expectedName = ROLE_NAMES[targetRole] || targetRole;
-        const actualName = ROLE_NAMES[userObj.role] || userObj.role;
-        setError(
-          `This email is registered as ${actualName}, not as ${expectedName}. Please create an account for ${expectedName} or switch to the ${actualName} portal.`
-        );
-        return;
-      }
 
       if (primaryAcc) {
         const canonicalMeta = { ...primaryAcc };
@@ -853,10 +816,10 @@ function LoginPage({ go }) {
       setLoading(false);
       if (err.data && err.data.userId) {
         // Account not verified
-        go("otp", { 
-          userId: err.data.userId, 
-          email: email.trim(), 
-          isEmailVerified: err.data.isEmailVerified, 
+        go("otp", {
+          userId: err.data.userId,
+          email: email.trim(),
+          isEmailVerified: err.data.isEmailVerified,
           isPhoneVerified: err.data.isPhoneVerified,
           role: err.data.role
         });
@@ -869,50 +832,9 @@ function LoginPage({ go }) {
   return (
     <AuthShell>
       <div className="mb-6">
-        <p className="mv-mono text-[10px] uppercase tracking-[0.2em] text-[#9A6B42] mb-1.5">
-          Portal Sign In
-        </p>
         <h1 className="mv-serif text-3xl font-semibold text-[#181C1A] tracking-tight">Welcome Back</h1>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6">
-        {[
-          { role: "patient", name: "Patient" },
-          { role: "medical", name: "Medical Centers" },
-          { role: "clinic", name: "Clinics" },
-          { role: "hospital", name: "Hospital Admin" },
-          { role: "doctor", name: "Hospital Doctor" },
-          { role: "master_admin", name: "Master Admin" },
-        ].map((d) => {
-          const isSelected = selectedRole === d.role;
-          return (
-            <button
-              key={d.role}
-              type="button"
-              onClick={() => handleSelectRole(d.role)}
-              className={`py-2.5 px-2 rounded-xl text-center transition-all cursor-pointer text-xs ${
-                isSelected
-                  ? "border border-[#2F5D50] bg-[#E3ECE8] text-[#181C1A] font-semibold"
-                  : "border border-[#DFD9CE] bg-[#FCFBF8] text-[#575B56] font-medium hover:border-[#9A6B42]/55 hover:bg-[#EDE8DF]/50"
-              }`}
-            >
-              {d.name}
-            </button>
-          );
-        })}
-      </div>
-
-      {selectedRole === "doctor" && (
-        <div className="mb-4 p-3.5 bg-[#EDE8DF]/70 border border-[#DFD9CE] rounded-xl text-xs text-[#181C1A] font-medium leading-relaxed">
-          Hospital Doctor portal. Please enter the login email and password provisioned for you by your hospital administrator.
-        </div>
-      )}
-      {selectedRole === "master_admin" && (
-        <div className="mb-4 p-3.5 bg-[#E3ECE8]/65 border border-[#2F5D50]/25 rounded-xl text-xs text-[#181C1A] font-medium leading-relaxed">
-          Platform Governance Console. Restricted to authorized Master Admin credentials provisioned on the ecosystem root plane.
-        </div>
-      )}
-      
       <form onSubmit={handleLogin} className="space-y-4" autoComplete="off">
         {/* Hidden inputs to absorb browser autofill hooks */}
         <input type="text" name="fake_usernamestub" style={{ display: "none" }} tabIndex={-1} autoComplete="off" />
@@ -922,13 +844,13 @@ function LoginPage({ go }) {
           <label className="block text-[11px] font-semibold text-[#575B56] tracking-wider uppercase mb-1.5">
             EMAIL ADDRESS <span className="text-[#A95335]">*</span>
           </label>
-          <input 
-            type="email" 
+          <input
+            type="email"
             name="user_email_address"
             autoComplete="off"
-            placeholder={ROLE_EMAIL_PLACEHOLDERS[selectedRole] || "you@example.com"} 
-            value={email} 
-            onChange={e => handleEmailChange(e.target.value)} 
+            placeholder="you@example.com"
+            value={email}
+            onChange={e => handleEmailChange(e.target.value)}
             required
             className="w-full px-4 py-3 rounded-xl bg-[#FCFBF8] border border-[#DFD9CE] text-[#181C1A] text-sm placeholder:text-[#8A8D86] focus:outline-none focus:ring-2 focus:ring-[#9A6B42]/20 focus:border-[#9A6B42] transition-all"
           />
@@ -939,31 +861,30 @@ function LoginPage({ go }) {
             <label className="block text-[11px] font-semibold text-[#575B56] tracking-wider uppercase">
               PASSWORD <span className="text-[#A95335]">*</span>
             </label>
-            <button 
-              type="button" 
-              onClick={() => go("forgot")} 
+            <button
+              type="button"
+              onClick={() => go("forgot")}
               className="text-xs font-semibold text-[#9A6B42] hover:text-[#181C1A] hover:underline cursor-pointer transition-colors"
             >
               Forgot password?
             </button>
           </div>
           <div className="relative">
-            <input 
-              key={`login-password-${selectedRole}`}
-              type={showPassword ? "text" : "password"} 
-              name={`user_secret_password_${selectedRole}`}
+            <input
+              type={showPassword ? "text" : "password"}
+              name="user_secret_password"
               autoComplete="new-password"
               data-lpignore="true"
               data-form-type="other"
-              placeholder="Enter password" 
-              value={password} 
-              onChange={e => setPassword(e.target.value)} 
+              placeholder="Enter password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
               required
               className="w-full px-4 py-3 pr-10 rounded-xl bg-[#FCFBF8] border border-[#DFD9CE] text-[#181C1A] text-sm placeholder:text-[#8A8D86] focus:outline-none focus:ring-2 focus:ring-[#9A6B42]/20 focus:border-[#9A6B42] transition-all"
             />
-            <button 
-              type="button" 
-              onClick={() => setShowPassword(s => !s)} 
+            <button
+              type="button"
+              onClick={() => setShowPassword(s => !s)}
               aria-label={showPassword ? "Hide password" : "Show password"}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A8D86] hover:text-[#181C1A] transition-colors cursor-pointer"
             >
@@ -974,59 +895,21 @@ function LoginPage({ go }) {
 
         <ErrorBox msg={error} />
 
-        {error && selectedRole !== "master_admin" && (error.toLowerCase().includes("create an account") || error.toLowerCase().includes("not found")) && (
+        {error && (error.toLowerCase().includes("create an account") || error.toLowerCase().includes("not found")) && (
           <div className="pt-0.5">
             <button
               type="button"
-              onClick={() => go("register", { prefillEmail: email, initialRole: selectedRole })}
+              onClick={() => go("register", { prefillEmail: email })}
               className="w-full py-2.5 px-4 rounded-full bg-[#EDE8DF] hover:bg-[#E3ECE8] border border-[#DFD9CE] text-[#181C1A] font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <span>Create {ROLE_NAMES[selectedRole] || "New"} Account</span>
+              <span>Create New Account</span>
               <ArrowRight size={13} strokeWidth={1.5} className="text-[#9A6B42]" />
             </button>
           </div>
         )}
 
-        {error && error.includes("switch to") && (() => {
-          const switchTail = (error.split("switch to")[1] || error);
-          const targetRole = switchTail.includes("Master Admin")
-            ? "master_admin"
-            : switchTail.includes("Medical Center")
-            ? "medical"
-            : switchTail.includes("Clinic")
-            ? "clinic"
-            : switchTail.includes("Hospital Admin")
-            ? "hospital"
-            : switchTail.includes("Doctor")
-            ? "doctor"
-            : "patient";
-          const targetLabel = targetRole === "master_admin"
-            ? "Master Admin"
-            : targetRole === "medical"
-            ? "Medical Centers"
-            : targetRole === "clinic"
-            ? "Clinics"
-            : targetRole === "hospital"
-            ? "Hospital Admin"
-            : targetRole === "doctor"
-            ? "Hospital Doctor"
-            : "Patient";
-          return (
-            <div className="pt-0.5">
-              <button
-                type="button"
-                onClick={() => handleSelectRole(targetRole)}
-                className="w-full py-2.5 px-3 rounded-full bg-[#EDE8DF] hover:bg-[#DFD9CE] text-[#181C1A] font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <span>Switch to {targetLabel} Tab</span>
-                <ArrowRight size={13} strokeWidth={1.5} />
-              </button>
-            </div>
-          );
-        })()}
-
-        <button 
-          type="submit" 
+        <button
+          type="submit"
           disabled={loading}
           className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs sm:text-sm font-semibold tracking-wide active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
         >

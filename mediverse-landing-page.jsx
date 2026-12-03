@@ -387,15 +387,8 @@ export default function MediVerseLandingPage() {
           />
         </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-14 lg:pt-24 lg:pb-16">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-20 lg:pt-28 lg:pb-24">
           <div className="max-w-[540px] space-y-6">
-            <div className="inline-flex items-center gap-2.5 border border-[#C89B6E]/35 bg-[#1A201E] px-3.5 py-1.5 rounded-full">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#C89B6E]" />
-              <span className="mv-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#C89B6E]">
-                ABDM INTEGRATED CLINIC &amp; HOSPITAL NETWORK
-              </span>
-            </div>
-
             <h1 className="mv-serif text-4xl sm:text-5xl lg:text-[56px] font-normal tracking-tight leading-[1.05] text-[#FCFBF8]">
               Clinical Precision,
               <br />
@@ -431,43 +424,6 @@ export default function MediVerseLandingPage() {
               alt="Physician consulting with mother and child using clinical tablet"
               className="w-full h-64 sm:h-80 object-cover object-center"
             />
-          </div>
-
-          {/* Bottom 1px Vertical Hairline Metrics Strip */}
-          <div className="mt-16 lg:mt-20 pt-8 border-t border-white/12 grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-0 md:divide-x md:divide-white/12">
-            <div className="md:pr-8 space-y-1">
-              <p className="mv-mono text-[10px] uppercase tracking-[0.18em] text-[#C89B6E]">
-                01 / Standard
-              </p>
-              <p className="text-sm font-medium text-[#FCFBF8]">
-                ABDM Verified Architecture
-              </p>
-              <p className="text-xs text-[#9C9A93]">
-                AES-256 longitudinal health records and consent-scoped clinical exchange.
-              </p>
-            </div>
-            <div className="md:px-8 space-y-1">
-              <p className="mv-mono text-[10px] uppercase tracking-[0.18em] text-[#C89B6E]">
-                02 / Telemetry
-              </p>
-              <p className="text-sm font-medium text-[#FCFBF8]">
-                Real-Time Bed & Chat Sync
-              </p>
-              <p className="text-xs text-[#9C9A93]">
-                Instant ICU occupancy visibility, live OPD queues, and direct specialist chat.
-              </p>
-            </div>
-            <div className="md:pl-8 space-y-1">
-              <p className="mv-mono text-[10px] uppercase tracking-[0.18em] text-[#C89B6E]">
-                03 / Governance
-              </p>
-              <p className="text-sm font-medium text-[#FCFBF8]">
-                Zero-Trust Record Isolation
-              </p>
-              <p className="text-xs text-[#9C9A93]">
-                Strict role separation across patients, physicians, clinics, and pharmacies.
-              </p>
-            </div>
           </div>
         </div>
       </section>

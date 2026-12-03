@@ -50,7 +50,6 @@ import {
   ResponsiveContainer
 } from "recharts";
 import { BACKEND_URL } from "./apiConfig";
-import MediVerseFooter from "./mediverse-footer.jsx";
 
 /* ------------------------------------------------------------------ */
 /* ATELIER EDITORIAL THEME & CONSTANTS (Zero emojis, SoBo governance) */
@@ -2417,8 +2416,6 @@ export default function MediVerseMasterAdminPortal() {
             </div>
           )}
         </main>
-
-        <MediVerseFooter />
       </div>
 
       {/* ==================== MODALS ==================== */}
