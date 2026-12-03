@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ClipboardList, Plus, Trash2, CheckCircle2, DollarSign, Clock, AlertTriangle, User, Phone, Briefcase, ChevronDown, Calendar, Search } from "lucide-react";
+import { ClipboardList, Plus, Trash2, CheckCircle2, DollarSign, Clock, AlertTriangle, User, Phone, Briefcase, ChevronDown, Calendar, Search, X } from "lucide-react";
 
 export default function MedicalStaff({ currentStore, setStoresData, selectedStoreId }) {
   const [showAddModal, setShowAddModal] = useState(false);
@@ -107,13 +107,25 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
     }));
   };
 
-  const totalMonthlySalary = staff.reduce((sum, emp) => sum + (emp.salary || 0), 0);
-  const pharmacistCount = staff.filter(e => e.position === "Pharmacist").length;
+  const getEmpPosition = (emp) => emp.position || emp.role || "Pharmacist";
+  const formatEmpDate = (d) => {
+    if (!d) return "—";
+    const parsed = new Date(d);
+    return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString("en-IN");
+  };
+  const getEmpSalary = (emp) => {
+    const val = Number(emp.salary);
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  };
+
+  const totalMonthlySalary = staff.reduce((sum, emp) => sum + getEmpSalary(emp), 0);
+  const pharmacistCount = staff.filter(e => getEmpPosition(e).toLowerCase().includes("pharmacist")).length;
   
   const filteredStaff = staff.filter(emp => {
+    const pos = getEmpPosition(emp);
     const matchesSearch = emp.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           (emp.phone && emp.phone.includes(searchQuery));
-    const matchesRole = roleFilter === "All" || emp.position === roleFilter;
+    const matchesRole = roleFilter === "All" || pos === roleFilter;
     return matchesSearch && matchesRole;
   });
 
@@ -196,6 +208,7 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
         </div>
         <div className="relative w-full sm:w-48 shrink-0">
           <select 
+            style={{ WebkitAppearance: "none", MozAppearance: "none", appearance: "none" }}
             className="w-full pl-4 pr-10 py-2 bg-slate-50 border border-slate-100 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all cursor-pointer appearance-none"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
@@ -256,18 +269,18 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap">
                       <span className="inline-flex items-center px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
-                        {emp.position}
+                        {getEmpPosition(emp)}
                       </span>
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap hidden md:table-cell">
                       <p className="text-sm font-medium text-slate-600">{emp.phone || "—"}</p>
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap hidden lg:table-cell">
-                      <p className="text-sm font-medium text-slate-600">{new Date(emp.joiningDate).toLocaleDateString()}</p>
+                      <p className="text-sm font-medium text-slate-600">{formatEmpDate(emp.joiningDate)}</p>
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap">
-                      <p className="text-sm font-bold text-slate-800">₹{emp.salary?.toLocaleString()}</p>
-                      <p className="text-[10px] font-medium text-slate-400">Paid: ₹{(emp.paidSalary || 0).toLocaleString()}</p>
+                      <p className="text-sm font-bold text-slate-800">{getEmpSalary(emp) > 0 ? `₹${getEmpSalary(emp).toLocaleString("en-IN")}` : "Not set"}</p>
+                      <p className="text-[10px] font-medium text-slate-400">Paid: ₹{(emp.paidSalary || 0).toLocaleString("en-IN")}</p>
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-2">
@@ -303,7 +316,7 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                 <p className="text-xs text-slate-500 font-medium mt-0.5">Enter details to onboard a new staff member.</p>
               </div>
               <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer">
-                ✕
+                <X size={16} />
               </button>
             </div>
 
@@ -329,7 +342,7 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                     <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Position</label>
                     <div className="relative">
                       <Briefcase size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <select className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm cursor-pointer appearance-none" value={position} onChange={e=>setPosition(e.target.value)}>
+                      <select style={{ WebkitAppearance: "none", MozAppearance: "none", appearance: "none" }} className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 transition-all shadow-sm cursor-pointer appearance-none" value={position} onChange={e=>setPosition(e.target.value)}>
                         <option>Pharmacist</option>
                         <option>Cashier</option>
                         <option>Manager</option>
@@ -381,7 +394,7 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
                 <p className="text-xs text-slate-500 font-medium mt-0.5">Process salary for {selectedStaff.name.split(' ')[0]}</p>
               </div>
               <button onClick={() => setShowPayModal(false)} className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer">
-                ✕
+                <X size={16} />
               </button>
             </div>
             
@@ -392,9 +405,9 @@ export default function MedicalStaff({ currentStore, setStoresData, selectedStor
               <div>
                 <p className="font-bold text-slate-800">{selectedStaff.name}</p>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-xs text-slate-500 font-medium">{selectedStaff.position}</span>
+                  <span className="text-xs text-slate-500 font-medium">{getEmpPosition(selectedStaff)}</span>
                   <span className="text-xs text-slate-300">•</span>
-                  <span className="text-xs text-slate-500 font-medium">Base: <strong className="text-slate-700">₹{selectedStaff.salary.toLocaleString()}</strong></span>
+                  <span className="text-xs text-slate-500 font-medium">Base: <strong className="text-slate-700">{getEmpSalary(selectedStaff) > 0 ? `₹${getEmpSalary(selectedStaff).toLocaleString("en-IN")}` : "Not set"}</strong></span>
                 </div>
               </div>
             </div>

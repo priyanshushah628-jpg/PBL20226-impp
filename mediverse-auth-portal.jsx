@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import MediVerseFooter from "./mediverse-footer.jsx";
 import { BACKEND_URL } from "./apiConfig";
 import {
   Mail, Lock, Eye, EyeOff, User, Phone, MapPin, Building2,
@@ -8,32 +7,34 @@ import {
   Plus, Trash2, X, Stethoscope, Home, KeyRound, Check, Pill
 } from "lucide-react";
 
-/* ─── Modern Design Fonts & Keyframes ─── */
+/* ─── Editorial Design Fonts & Hairline Tokens ─── */
 const FONTS = `
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
-.mv-root { font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif; }
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+.mv-root { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; color: #181C1A; }
+.mv-serif { font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: -0.015em; }
+.mv-mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
 @keyframes mv-pulse-line { 0% { stroke-dashoffset: 300; } 100% { stroke-dashoffset: 0; } }
 .mv-pulse-path { stroke-dasharray: 300; animation: mv-pulse-line 3s linear infinite; }
-@keyframes mv-fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes mv-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .mv-fade-up { animation: mv-fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .mv-input { 
   width: 100%; 
-  padding: 0.75rem 1rem 0.75rem 2.85rem; 
-  border-radius: 0.875rem; 
-  border: 1.5px solid #e2e8f0; 
+  padding: 0.75rem 1rem 0.75rem 2.75rem; 
+  border-radius: 0.75rem; 
+  border: 1px solid #DFD9CE; 
   font-size: 0.875rem; 
-  color: #0f172a; 
-  background: #ffffff; 
+  color: #181C1A; 
+  background: #FCFBF8; 
   outline: none; 
-  transition: all 0.2s ease; 
+  transition: border-color 0.2s ease, box-shadow 0.2s ease; 
 }
 .mv-input:focus { 
-  border-color: #0284c7; 
-  box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12); 
+  border-color: #9A6B42; 
+  box-shadow: 0 0 0 3px rgba(154, 107, 66, 0.14); 
 }
-.mv-input::placeholder { color: #94a3b8; }
+.mv-input::placeholder { color: #8A8D86; }
 .mv-scroll::-webkit-scrollbar { width: 5px; }
-.mv-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+.mv-scroll::-webkit-scrollbar-thumb { background: #CFC7B8; border-radius: 8px; }
 input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear { display: none; }
 `;
 
@@ -47,14 +48,39 @@ export const ROLE_NAMES = {
   hospital: "Hospital Admin",
   doctor: "Doctor",
   bloodbank: "Blood Bank",
+  master_admin: "Master Admin",
   emergency: "Emergency"
+};
+
+const ROLE_EMAIL_PLACEHOLDERS = {
+  patient: "you@example.com",
+  medical: "pharmacy@mediverse.health",
+  clinic: "clinic@mediverse.health",
+  hospital: "admin@hospital.com",
+  doctor: "doctor.rohan@hospital.com",
+  master_admin: "master@mediverse.ai",
 };
 
 export const PRIMARY_ACCOUNTS = {
   "priyanshu.shah@somaiya.edu": { role: "patient", name: "Priyanshu Shah", password: "Admin@1234" },
   "priyanshushah628@gmail.com": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center", password: "Admin@1234" },
   "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", hospitalId: "HOSP-3", password: "Admin@1234" },
-  "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", clinicId: "CLINIC-15", password: "Admin@1234" }
+  "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", clinicId: "CLINIC-15", password: "Admin@1234" },
+  "doctor.rohan@hospital.com": {
+    role: "doctor",
+    name: "Dr. Rohan Mehta",
+    doctorId: "DR-MV-1042",
+    specialty: "Cardiology",
+    department: "Cardiology",
+    hospitalName: "Surana Hospital",
+    hospitalId: "HOSP-3",
+    password: "Admin@1234"
+  },
+  "master@mediverse.ai": {
+    role: "master_admin",
+    name: "Platform Owner (Master Admin)",
+    password: "Admin@1234"
+  }
 };
 
 export function sanitizeStoredSession() {
@@ -66,8 +92,16 @@ export function sanitizeStoredSession() {
     const emailLower = sess.email.trim().toLowerCase();
     if (PRIMARY_ACCOUNTS[emailLower]) {
       const primary = PRIMARY_ACCOUNTS[emailLower];
-      if (sess.role !== primary.role || (primary.hospitalName && sess.hospitalName !== primary.hospitalName)) {
+      const needsFix =
+        sess.role !== primary.role ||
+        (primary.hospitalName && sess.hospitalName !== primary.hospitalName) ||
+        (primary.hospitalId && sess.hospitalId !== primary.hospitalId) ||
+        (primary.clinicId && sess.clinicId !== primary.clinicId) ||
+        (primary.clinicName && sess.clinicName !== primary.clinicName) ||
+        (primary.medicalName && sess.medicalName !== primary.medicalName);
+      if (needsFix) {
         const corrected = { ...sess, ...primary };
+        delete corrected.password;
         localStorage.setItem("mediverse_session", JSON.stringify(corrected));
       }
     }
@@ -91,11 +125,20 @@ export function getKnownAccounts() {
         result = parsed;
       }
     }
-    const merged = { ...result, ...PRIMARY_ACCOUNTS };
-    merged["chittorgarhjts@gmail.com"] = PRIMARY_ACCOUNTS["chittorgarhjts@gmail.com"];
-    merged["priyanshushah628@gmail.com"] = PRIMARY_ACCOUNTS["priyanshushah628@gmail.com"];
-    merged["priyanshu.shah@somaiya.edu"] = PRIMARY_ACCOUNTS["priyanshu.shah@somaiya.edu"];
-    merged["purvishah855@gmail.com"] = PRIMARY_ACCOUNTS["purvishah855@gmail.com"];
+    const merged = {
+      "doctor@mediverse.com": {
+        role: "doctor",
+        name: "Dr. Rohan Mehta",
+        doctorId: "DOC-101",
+        specialty: "Cardiology",
+        department: "Cardiology",
+        hospitalName: "Surana Hospital",
+        hospitalId: "HOSP-3",
+        password: "Demo@123"
+      },
+      ...result,
+      ...PRIMARY_ACCOUNTS
+    };
     return merged;
   } catch (e) {
     return { ...PRIMARY_ACCOUNTS };
@@ -177,10 +220,10 @@ async function apiCall(endpoint, payload) {
           const roleLabel = selectedRole ? (ROLE_NAMES[selectedRole] || selectedRole) : "";
           const err = new Error(
             roleLabel
-              ? `No ${roleLabel} account found with this email. Please create an account.`
-              : `No account found with this email. Please create an account.`
+              ? `Offline mode: Backend server unreachable and no local ${roleLabel} account found for this email. Please create an account.`
+              : `Offline mode: Backend server unreachable and no local account found for this email. Please create an account.`
           );
-          err.data = { notFound: true, expectedRole: selectedRole };
+          err.data = { notFound: true, expectedRole: selectedRole, offlineFallback: true };
           throw err;
         }
 
@@ -194,9 +237,8 @@ async function apiCall(endpoint, payload) {
           throw err;
         }
 
-        const isOfficial = ['priyanshu.shah@somaiya.edu', 'priyanshushah628@gmail.com', 'chittorgarhjts@gmail.com'].includes(emailLower);
-        // Enforce role matching for non-official accounts
-        if (!isOfficial && selectedRole && existingAcc.role !== selectedRole) {
+        // Enforce strict role-portal matching uniformly for ALL accounts (no silent role flipping)
+        if (selectedRole && existingAcc.role !== selectedRole) {
           const expectedName = ROLE_NAMES[selectedRole] || selectedRole;
           const actualName = ROLE_NAMES[existingAcc.role] || existingAcc.role;
           const err = new Error(
@@ -206,78 +248,88 @@ async function apiCall(endpoint, payload) {
           throw err;
         }
 
-        const mockRole = (isOfficial && selectedRole) ? selectedRole : existingAcc.role;
-        const personName = formatPersonName(payload.name || existingAcc.name, payload.email);
+        const mockRole = existingAcc.role;
+        const personName = formatPersonName(existingAcc.name || payload.name, payload.email);
         let userObj = {
           id: existingAcc.id || ("user-" + Date.now()),
-          email: payload.email,
-          name: mockRole === "medical" ? (existingAcc.medicalName || existingAcc.name || "Somaiya Medical Center") : personName,
+          email: emailLower,
+          name: mockRole === "medical" ? (existingAcc.medicalName || existingAcc.name || "Medical Center") : personName,
           role: mockRole,
           accountStatus: "active",
-          isVerified: true
+          isVerified: true,
+          isOfflineFallback: true
         };
 
         if (mockRole === "patient") {
           userObj = {
             ...userObj,
-            name: personName,
+            name: existingAcc.name || personName,
             age: payload.age || existingAcc?.age || "28",
             gender: payload.gender || existingAcc?.gender || "Male",
             bloodGroup: payload.bloodGroup || existingAcc?.bloodGroup || "O+",
             phone: payload.phone || existingAcc?.phone || "+91 98000 00001",
-            address: payload.address || existingAcc?.address || "Bandra West, Mumbai",
+            address: payload.address || existingAcc?.address || "Mumbai, Maharashtra",
             allergies: existingAcc?.allergies || ["Penicillin", "Peanuts"]
           };
         } else if (mockRole === "medical") {
           userObj = {
             ...userObj,
-            name: existingAcc?.medicalName || "Somaiya Medical Center",
-            medicalName: existingAcc?.medicalName || "Somaiya Medical Center",
-            ownerName: personName || "Priyanshu Shah",
+            name: existingAcc?.medicalName || existingAcc?.name || "Somaiya Medical Center",
+            medicalName: existingAcc?.medicalName || existingAcc?.name || "Somaiya Medical Center",
+            ownerName: existingAcc?.ownerName || personName,
             phone: existingAcc?.phone || "+91 98000 00002",
             address: existingAcc?.address || "Somaiya Vidyavihar, Mumbai",
-            manager: personName || "Priyanshu Shah"
+            manager: existingAcc?.manager || existingAcc?.ownerName || personName
           };
         } else if (mockRole === "hospital") {
           userObj = {
             ...userObj,
-            name: existingAcc?.hospitalName || "Lilavati Hospital & Research Centre",
-            hospitalName: existingAcc?.hospitalName || "Lilavati Hospital & Research Centre",
+            name: existingAcc?.hospitalName || existingAcc?.name || "Surana Hospital",
+            hospitalName: existingAcc?.hospitalName || existingAcc?.name || "Surana Hospital",
             hospitalId: existingAcc?.hospitalId || "HOSP-3",
             admin: existingAcc?.admin || personName || "Hospital Admin",
             phone: existingAcc?.phone || "+91 98000 00003",
-            address: existingAcc?.address || "Bandra Reclamation, Mumbai"
+            address: existingAcc?.address || "Kandivali West, Mumbai"
           };
         } else if (mockRole === "clinic") {
           userObj = {
             ...userObj,
-            name: existingAcc?.clinicName || "CarePlus Clinic",
-            clinicName: existingAcc?.clinicName || "CarePlus Clinic",
-            clinicId: existingAcc?.clinicId || "CLINIC-1",
-            admin: personName || "Clinic Admin",
+            name: existingAcc?.clinicName || existingAcc?.name || "Bhavya Clinic",
+            clinicName: existingAcc?.clinicName || existingAcc?.name || "Bhavya Clinic",
+            clinicId: existingAcc?.clinicId || "CLINIC-15",
+            admin: existingAcc?.admin || personName || "Clinic Admin",
             phone: existingAcc?.phone || "+91 98000 00004",
-            address: existingAcc?.address || "Linking Road, Santacruz, Mumbai"
+            address: existingAcc?.address || "Mumbai, Maharashtra"
           };
         } else if (mockRole === "doctor") {
           userObj = {
             ...userObj,
-            name: personName || "Dr. Rohan Mehta",
-            doctorId: existingAcc?.doctorId || "DOC-101",
-            specialty: existingAcc?.specialty || "General Medicine",
+            name: existingAcc?.name || personName || "Dr. Rohan Mehta",
+            doctorId: existingAcc?.doctorId || "DR-MV-1042",
+            specialty: existingAcc?.specialty || "Cardiology",
+            department: existingAcc?.department || existingAcc?.specialty || "Cardiology",
+            hospitalName: existingAcc?.hospitalName || "Surana Hospital",
+            hospitalId: existingAcc?.hospitalId || "HOSP-3",
             phone: existingAcc?.phone || "+91 98000 00005"
           };
         } else if (mockRole === "bloodbank") {
           userObj = {
             ...userObj,
-            name: existingAcc?.bankName || "Red Cross Central Blood Bank",
+            name: existingAcc?.bankName || existingAcc?.name || "Red Cross Central Blood Bank",
             bankId: existingAcc?.bankId || "BB-MUM-01",
             phone: existingAcc?.phone || "+91 98000 00007",
             address: existingAcc?.address || "Lamington Road, Mumbai"
           };
+        } else if (mockRole === "master_admin") {
+          userObj = {
+            ...userObj,
+            name: existingAcc?.name || "Platform Owner (Master Admin)",
+            phone: existingAcc?.phone || "+91 99209 50401"
+          };
         }
 
-        saveRegisteredAccount(payload.email, userObj);
-        return { user: userObj, token: "token-" + Date.now() };
+        saveRegisteredAccount(emailLower, userObj);
+        return { user: userObj, token: "token-" + Date.now(), isOfflineFallback: true };
       }
       if (endpoint === "/validate-email") {
         return { valid: true, email: payload.email };
@@ -360,7 +412,7 @@ async function apiCall(endpoint, payload) {
       }
       if (endpoint === "/forgot-password") {
         console.log(`\n======================================`);
-        console.log(`✉️ [DEMO] PASSWORD RESET OTP FOR ${payload.email}: 123456`);
+        console.log(`[DEMO] PASSWORD RESET OTP FOR ${payload.email}: 123456`);
         console.log(`======================================\n`);
         return {
           success: true,
@@ -446,14 +498,20 @@ function useGoogleSignIn(onCredential) {
 function Logo({ dark = false }) {
   return (
     <a href="/" className="flex items-center gap-3 select-none cursor-pointer group">
-      <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform duration-300">
-        <Activity size={20} />
+      <div
+        className={`h-9 w-9 rounded-full border flex items-center justify-center transition-colors duration-300 ${
+          dark
+            ? "border-[#C89B6E]/40 bg-[#1A201E] text-[#FCFBF8] group-hover:border-[#C89B6E]"
+            : "border-[#181C1A]/20 bg-[#FCFBF8] text-[#181C1A] group-hover:border-[#9A6B42]"
+        }`}
+      >
+        <span className="mv-serif text-sm font-semibold tracking-tight">MV</span>
       </div>
-      <div className="flex items-center gap-1.5">
-        <span className={`text-xl font-black tracking-tight ${dark ? "text-white" : "text-slate-900"}`}>
+      <div className="flex items-baseline gap-1.5">
+        <span className={`mv-serif text-2xl font-semibold tracking-tight ${dark ? "text-[#FCFBF8]" : "text-[#181C1A]"}`}>
           MediVerse
         </span>
-        <span className="text-xl font-black text-amber-500">
+        <span className={`mv-serif italic text-xl font-medium ${dark ? "text-[#C89B6E]" : "text-[#9A6B42]"}`}>
           Ai
         </span>
       </div>
@@ -472,12 +530,12 @@ function InputField({ icon: Icon, label, type = "text", placeholder, value, onCh
   return (
     <div>
       {label && (
-        <label className="block text-xs font-bold text-slate-700 mb-1.5">
-          {label}{required && <span className="text-rose-500 ml-0.5">*</span>}
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">
+          {label}{required && <span className="text-[#A95335] ml-0.5">*</span>}
         </label>
       )}
       <div className="relative">
-        <Icon size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        <Icon size={16} strokeWidth={1.5} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8D86] pointer-events-none" />
         <input 
           type={type} 
           name={name}
@@ -493,7 +551,7 @@ function InputField({ icon: Icon, label, type = "text", placeholder, value, onCh
         />
         {right && <div className="absolute right-3.5 top-1/2 -translate-y-1/2">{right}</div>}
       </div>
-      {hint && <p className="text-[11px] text-slate-400 mt-1">{hint}</p>}
+      {hint && <p className="text-[11px] text-[#8A8D86] mt-1">{hint}</p>}
     </div>
   );
 }
@@ -514,9 +572,10 @@ function PasswordField({ label = "Password", value, onChange, placeholder = "Ent
         <button 
           type="button" 
           onClick={() => setShow(s => !s)} 
-          className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+          aria-label={show ? "Hide password" : "Show password"}
+          className="text-[#8A8D86] hover:text-[#181C1A] transition-colors cursor-pointer"
         >
-          {show ? <EyeOff size={16} /> : <Eye size={16} />}
+          {show ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
         </button>
       } 
       {...rest}
@@ -530,7 +589,7 @@ function PrimaryBtn({ children, type = "button", onClick, loading = false, class
       type={type} 
       onClick={onClick} 
       disabled={loading}
-      className={`w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-extrabold shadow-sm shadow-amber-500/25 active:scale-[0.99] transition-all duration-200 cursor-pointer disabled:opacity-60 ${className}`}
+      className={`w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs sm:text-sm font-semibold tracking-wide active:scale-[0.99] transition-all duration-200 cursor-pointer disabled:opacity-60 ${className}`}
     >
       {loading ? (
         <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
@@ -548,15 +607,15 @@ function GoogleBtn({ onPrompt, loading = false }) {
       type="button" 
       onClick={onPrompt} 
       disabled={loading}
-      className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold shadow-xs active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+      className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] hover:bg-[#EDE8DF]/70 hover:border-[#9A6B42]/50 text-[#181C1A] text-xs sm:text-sm font-semibold active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
     >
       {loading ? (
-        <svg className="animate-spin h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24">
+        <svg className="animate-spin h-4 w-4 text-[#575B56]" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
         </svg>
       ) : (
-        <svg width="18" height="18" viewBox="0 0 48 48">
+        <svg width="17" height="17" viewBox="0 0 48 48">
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.6 32.9 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.5 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/>
           <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 16.1 19 13 24 13c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.5 29.3 4 24 4 16.3 4 9.7 8.4 6.3 14.7z"/>
           <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.3 35.5 26.8 36.5 24 36.5c-5.2 0-9.6-3.1-11.3-7.6l-6.6 5C9.6 39.4 16.3 44 24 44z"/>
@@ -572,9 +631,9 @@ function Divider() {
   return (
     <div className="relative my-6 text-center">
       <div className="absolute inset-0 flex items-center">
-        <div className="w-full border-t border-slate-200" />
+        <div className="w-full border-t border-[#DFD9CE]" />
       </div>
-      <span className="relative bg-white px-3 text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+      <span className="mv-mono relative bg-[#FCFBF8] px-3 text-[10px] font-medium tracking-[0.18em] text-[#8A8D86] uppercase">
         OR CONTINUE WITH
       </span>
     </div>
@@ -587,7 +646,7 @@ function StepBar({ current, total }) {
       {Array.from({ length: total }).map((_, i) => (
         <div 
           key={i} 
-          className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${i <= current ? "bg-gradient-to-r from-blue-600 to-cyan-500" : "bg-slate-200"}`} 
+          className={`h-1 flex-1 rounded-full transition-all duration-300 ${i <= current ? "bg-[#2F5D50]" : "bg-[#EDE8DF]"}`} 
         />
       ))}
     </div>
@@ -597,79 +656,80 @@ function StepBar({ current, total }) {
 function ErrorBox({ msg }) {
   if (!msg) return null;
   return (
-    <div className="flex items-start gap-2.5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl animate-fade-up">
-      <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
-      <p className="text-xs text-rose-700 font-bold leading-relaxed">{msg}</p>
+    <div className="flex items-start gap-2.5 p-3.5 bg-[#F9ECE8] border border-[#A95335]/35 rounded-xl mv-fade-up">
+      <AlertCircle size={16} strokeWidth={1.5} className="text-[#A95335] shrink-0 mt-0.5" />
+      <p className="text-xs text-[#7D3A22] font-semibold leading-relaxed">{msg}</p>
     </div>
   );
 }
 
 function AuthShell({ children, onBack }) {
   return (
-    <div className="min-h-screen bg-[#faf8f5] flex mv-root">
+    <div className="min-h-screen bg-[#F6F3EC] flex mv-root">
       <style>{FONTS}</style>
       
-      {/* Left decorative panel (Enterprise Branding) */}
-      <div className="hidden lg:flex lg:w-1/2 bg-[#0c0a08] relative overflow-hidden flex-col justify-between p-12 lg:p-16 shrink-0 border-r border-[#1a1815]">
-        
-        {/* Top Header - Using our MediVerse Logo */}
+      {/* Left Obsidian Editorial Panel */}
+      <div className="hidden lg:flex lg:w-1/2 bg-[#121716] relative overflow-hidden flex-col justify-between p-12 lg:p-16 shrink-0 border-r border-[#262B29]">
+        {/* Architectural Concentric Rings */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 480 480"
+          className="absolute right-[-110px] top-1/2 -translate-y-1/2 w-[440px] h-[440px] opacity-25 pointer-events-none"
+          fill="none"
+        >
+          <circle cx="240" cy="240" r="110" stroke="#C89B6E" strokeWidth="0.9" />
+          <circle cx="240" cy="240" r="165" stroke="#5D9685" strokeWidth="0.8" strokeDasharray="4 6" />
+          <circle cx="240" cy="240" r="220" stroke="#EAE3D6" strokeOpacity="0.45" strokeWidth="0.7" />
+        </svg>
+
+        {/* Top Header */}
         <div className="relative z-10 flex items-center justify-between">
           <Logo dark={true} />
         </div>
         
-        {/* Feature Highlights - Matching image */}
-        <div className="relative z-10 mt-12 mb-auto space-y-6 max-w-lg">
-          <h2 className="text-4xl sm:text-5xl font-black text-white leading-[1.18] tracking-tight">
-            Intelligent Care, <br />
-            <span className="text-[#f59e0b]">
-              Connected & Unified.
-            </span>
-          </h2>
-          <p className="text-stone-400 text-sm sm:text-base leading-relaxed font-normal">
-            Next-generation medical platform bridging patients, specialists, hospital networks, and licensed pharmacies with instant clinical speed.
+        {/* Editorial Feature Highlights */}
+        <div className="relative z-10 mt-14 mb-auto space-y-6 max-w-lg">
+          <p className="mv-mono text-[10px] uppercase tracking-[0.22em] text-[#C89B6E]">
+            Clinical Access &middot; Zero-Trust Portal
           </p>
-
-          <div className="grid grid-cols-2 gap-3.5 pt-4">
-            {[
-              "Safe & Secure Records",
-              "Live Hospital & ICU Beds",
-              "Consult Top Doctors",
-              "Order Medicines Online",
-            ].map((label, i) => (
-              <div 
-                key={i} 
-                className="py-3 px-4 rounded-xl bg-[#141210] border border-[#24211d] text-xs font-semibold text-stone-300 text-center flex items-center justify-center transition-colors hover:border-[#38332c]"
-              >
-                {label}
-              </div>
-            ))}
-          </div>
+          <h2 className="mv-serif text-4xl sm:text-5xl font-normal text-[#FCFBF8] leading-[1.08] tracking-tight">
+            Intelligent Care, <br />
+            <em className="italic text-[#C89B6E]">
+              Effortlessly Unified
+            </em>
+          </h2>
+          <p className="text-[#C7C4BC] text-sm sm:text-base leading-relaxed font-normal">
+            Next-generation clinical platform uniting patients, specialists, hospital bed telemetry, and licensed pharmacies with calm precision.
+          </p>
         </div>
 
         {/* Bottom Status */}
-        <div className="relative z-10 flex items-center justify-between text-xs text-stone-500 pt-6 border-t border-[#1a1815]">
+        <div className="relative z-10 flex items-center justify-between text-xs text-[#8A8D86] pt-6 border-t border-[#262B29]">
           <span>© 2026 MediVerse AI Inc.</span>
-          <span className="text-stone-400 font-semibold">
+          <span className="mv-mono text-[10px] uppercase tracking-[0.16em] text-[#C7C4BC]">
             Unified Healthcare Platform
           </span>
         </div>
       </div>
 
-      {/* Right Form Panel */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 overflow-y-auto mv-scroll bg-[#faf8f5] relative">
-        <div className="w-full max-w-[460px] mv-fade-up bg-white p-8 sm:p-10 rounded-[28px] border border-stone-200/80 shadow-xl shadow-stone-200/40 relative z-10">
+      {/* Right Form Panel (#F6F3EC Warm Limestone Canvas) */}
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 overflow-y-auto mv-scroll bg-[#F6F3EC] relative">
+        <div className="w-full max-w-[470px] mv-fade-up bg-[#FCFBF8] p-8 sm:p-10 rounded-[20px] border border-[#DFD9CE] shadow-[0_14px_36px_-14px_rgba(24,28,26,0.08)] relative z-10">
           
-          <div className="lg:hidden mb-6 flex justify-between items-center">
+          <div className="lg:hidden mb-6 flex justify-between items-center pb-4 border-b border-[#DFD9CE]">
             <Logo />
-            <a href="/" className="text-xs font-bold text-amber-600 hover:underline">Home</a>
+            <a href="/" className="mv-mono text-[11px] uppercase tracking-wider font-semibold text-[#9A6B42] hover:text-[#181C1A]">
+              Home
+            </a>
           </div>
 
           {onBack && (
             <button 
+              type="button"
               onClick={onBack} 
-              className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-800 mb-5 cursor-pointer transition-colors font-bold"
+              className="inline-flex items-center gap-1.5 text-xs text-[#575B56] hover:text-[#181C1A] mb-5 cursor-pointer transition-colors font-semibold"
             >
-              <ArrowLeft size={14} /> Back
+              <ArrowLeft size={14} strokeWidth={1.5} /> Back
             </button>
           )}
 
@@ -729,6 +789,8 @@ function LoginPage({ go }) {
 
   const handleSelectRole = (role) => {
     setSelectedRole(role);
+    setPassword("");
+    setShowPassword(false);
     setError("");
   };
 
@@ -750,13 +812,38 @@ function LoginPage({ go }) {
     const emailTrimmed = email.trim().toLowerCase();
     const targetRole = selectedRole || (PRIMARY_ACCOUNTS[emailTrimmed]?.role || "patient");
 
+    // Enforce strict role-portal matching before hitting backend (prevents backend silent role flip)
+    const primaryAcc = PRIMARY_ACCOUNTS[emailTrimmed];
+    if (primaryAcc && targetRole && primaryAcc.role !== targetRole) {
+      const expectedName = ROLE_NAMES[targetRole] || targetRole;
+      const actualName = ROLE_NAMES[primaryAcc.role] || primaryAcc.role;
+      setLoading(false);
+      setError(
+        `This email is registered as ${actualName}, not as ${expectedName}. Please create an account for ${expectedName} or switch to the ${actualName} portal.`
+      );
+      return;
+    }
+
     try {
       const data = await apiCall("/login", { email: emailTrimmed, password, role: targetRole });
       setLoading(false);
-      let userObj = data.user;
-      if (emailTrimmed === "chittorgarhjts@gmail.com") {
-        userObj = { ...userObj, role: "hospital", hospitalName: "Surana Hospital", name: "Surana Hospital" };
+      let userObj = data.user || {};
+
+      if (targetRole && userObj.role && userObj.role !== targetRole) {
+        const expectedName = ROLE_NAMES[targetRole] || targetRole;
+        const actualName = ROLE_NAMES[userObj.role] || userObj.role;
+        setError(
+          `This email is registered as ${actualName}, not as ${expectedName}. Please create an account for ${expectedName} or switch to the ${actualName} portal.`
+        );
+        return;
       }
+
+      if (primaryAcc) {
+        const canonicalMeta = { ...primaryAcc };
+        delete canonicalMeta.password;
+        userObj = { ...userObj, ...canonicalMeta };
+      }
+
       if (data.token) {
         localStorage.setItem("mediverse_token", data.token);
         if (userObj?.email) localStorage.setItem(`token_${userObj.email}`, data.token);
@@ -782,16 +869,20 @@ function LoginPage({ go }) {
   return (
     <AuthShell>
       <div className="mb-6">
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Welcome Back</h1>
+        <p className="mv-mono text-[10px] uppercase tracking-[0.2em] text-[#9A6B42] mb-1.5">
+          Portal Sign In
+        </p>
+        <h1 className="mv-serif text-3xl font-semibold text-[#181C1A] tracking-tight">Welcome Back</h1>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6">
         {[
           { role: "patient", name: "Patient" },
           { role: "medical", name: "Medical Centers" },
           { role: "clinic", name: "Clinics" },
           { role: "hospital", name: "Hospital Admin" },
           { role: "doctor", name: "Hospital Doctor" },
+          { role: "master_admin", name: "Master Admin" },
         ].map((d) => {
           const isSelected = selectedRole === d.role;
           return (
@@ -801,8 +892,8 @@ function LoginPage({ go }) {
               onClick={() => handleSelectRole(d.role)}
               className={`py-2.5 px-2 rounded-xl text-center transition-all cursor-pointer text-xs ${
                 isSelected
-                  ? "border-2 border-[#f59e0b] bg-amber-50/50 text-slate-900 font-bold shadow-xs"
-                  : "border border-slate-200 bg-white text-slate-600 font-medium hover:border-slate-300"
+                  ? "border border-[#2F5D50] bg-[#E3ECE8] text-[#181C1A] font-semibold"
+                  : "border border-[#DFD9CE] bg-[#FCFBF8] text-[#575B56] font-medium hover:border-[#9A6B42]/55 hover:bg-[#EDE8DF]/50"
               }`}
             >
               {d.name}
@@ -812,8 +903,13 @@ function LoginPage({ go }) {
       </div>
 
       {selectedRole === "doctor" && (
-        <div className="mb-4 p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs text-amber-900 font-medium leading-relaxed">
+        <div className="mb-4 p-3.5 bg-[#EDE8DF]/70 border border-[#DFD9CE] rounded-xl text-xs text-[#181C1A] font-medium leading-relaxed">
           Hospital Doctor portal. Please enter the login email and password provisioned for you by your hospital administrator.
+        </div>
+      )}
+      {selectedRole === "master_admin" && (
+        <div className="mb-4 p-3.5 bg-[#E3ECE8]/65 border border-[#2F5D50]/25 rounded-xl text-xs text-[#181C1A] font-medium leading-relaxed">
+          Platform Governance Console. Restricted to authorized Master Admin credentials provisioned on the ecosystem root plane.
         </div>
       )}
       
@@ -823,90 +919,116 @@ function LoginPage({ go }) {
         <input type="password" name="fake_passwordstub" style={{ display: "none" }} tabIndex={-1} autoComplete="new-password" />
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase mb-1.5">
-            EMAIL ADDRESS <span className="text-[#ea580c]">*</span>
+          <label className="block text-[11px] font-semibold text-[#575B56] tracking-wider uppercase mb-1.5">
+            EMAIL ADDRESS <span className="text-[#A95335]">*</span>
           </label>
           <input 
             type="email" 
             name="user_email_address"
             autoComplete="off"
-            placeholder="admin@somaiya.edu" 
+            placeholder={ROLE_EMAIL_PLACEHOLDERS[selectedRole] || "you@example.com"} 
             value={email} 
             onChange={e => handleEmailChange(e.target.value)} 
             required
-            className="w-full px-4 py-3 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+            className="w-full px-4 py-3 rounded-xl bg-[#FCFBF8] border border-[#DFD9CE] text-[#181C1A] text-sm placeholder:text-[#8A8D86] focus:outline-none focus:ring-2 focus:ring-[#9A6B42]/20 focus:border-[#9A6B42] transition-all"
           />
         </div>
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase">
-              PASSWORD <span className="text-[#ea580c]">*</span>
+            <label className="block text-[11px] font-semibold text-[#575B56] tracking-wider uppercase">
+              PASSWORD <span className="text-[#A95335]">*</span>
             </label>
             <button 
               type="button" 
               onClick={() => go("forgot")} 
-              className="text-xs font-semibold text-[#b45309] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#9A6B42] hover:text-[#181C1A] hover:underline cursor-pointer transition-colors"
             >
               Forgot password?
             </button>
           </div>
           <div className="relative">
             <input 
+              key={`login-password-${selectedRole}`}
               type={showPassword ? "text" : "password"} 
-              name="user_secret_password"
+              name={`user_secret_password_${selectedRole}`}
               autoComplete="new-password"
-              placeholder="••••••••" 
+              data-lpignore="true"
+              data-form-type="other"
+              placeholder="Enter password" 
               value={password} 
               onChange={e => setPassword(e.target.value)} 
               required
-              className="w-full px-4 py-3 pr-10 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+              className="w-full px-4 py-3 pr-10 rounded-xl bg-[#FCFBF8] border border-[#DFD9CE] text-[#181C1A] text-sm placeholder:text-[#8A8D86] focus:outline-none focus:ring-2 focus:ring-[#9A6B42]/20 focus:border-[#9A6B42] transition-all"
             />
             <button 
               type="button" 
               onClick={() => setShowPassword(s => !s)} 
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A8D86] hover:text-[#181C1A] transition-colors cursor-pointer"
             >
-              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              {showPassword ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
             </button>
           </div>
         </div>
 
         <ErrorBox msg={error} />
 
-        {error && (error.toLowerCase().includes("create an account") || error.toLowerCase().includes("not found")) && (
+        {error && selectedRole !== "master_admin" && (error.toLowerCase().includes("create an account") || error.toLowerCase().includes("not found")) && (
           <div className="pt-0.5">
             <button
               type="button"
               onClick={() => go("register", { prefillEmail: email, initialRole: selectedRole })}
-              className="w-full py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-300 text-amber-950 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+              className="w-full py-2.5 px-4 rounded-full bg-[#EDE8DF] hover:bg-[#E3ECE8] border border-[#DFD9CE] text-[#181C1A] font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <span>Create {ROLE_NAMES[selectedRole] || "New"} Account</span>
-              <ArrowRight size={13} className="text-amber-600" />
+              <ArrowRight size={13} strokeWidth={1.5} className="text-[#9A6B42]" />
             </button>
           </div>
         )}
 
-        {error && error.includes("switch to") && (
-          <div className="pt-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                const target = error.includes("Medical Center") ? "medical" : error.includes("Clinic") ? "clinic" : error.includes("Hospital") ? "hospital" : "patient";
-                handleSelectRole(target);
-              }}
-              className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <span>Switch to {error.includes("Medical Center") ? "Medical Centers" : error.includes("Clinic") ? "Clinics" : error.includes("Hospital") ? "Hospital Admin" : "Patient"} Tab</span>
-              <ArrowRight size={13} />
-            </button>
-          </div>
-        )}
+        {error && error.includes("switch to") && (() => {
+          const switchTail = (error.split("switch to")[1] || error);
+          const targetRole = switchTail.includes("Master Admin")
+            ? "master_admin"
+            : switchTail.includes("Medical Center")
+            ? "medical"
+            : switchTail.includes("Clinic")
+            ? "clinic"
+            : switchTail.includes("Hospital Admin")
+            ? "hospital"
+            : switchTail.includes("Doctor")
+            ? "doctor"
+            : "patient";
+          const targetLabel = targetRole === "master_admin"
+            ? "Master Admin"
+            : targetRole === "medical"
+            ? "Medical Centers"
+            : targetRole === "clinic"
+            ? "Clinics"
+            : targetRole === "hospital"
+            ? "Hospital Admin"
+            : targetRole === "doctor"
+            ? "Hospital Doctor"
+            : "Patient";
+          return (
+            <div className="pt-0.5">
+              <button
+                type="button"
+                onClick={() => handleSelectRole(targetRole)}
+                className="w-full py-2.5 px-3 rounded-full bg-[#EDE8DF] hover:bg-[#DFD9CE] text-[#181C1A] font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Switch to {targetLabel} Tab</span>
+                <ArrowRight size={13} strokeWidth={1.5} />
+              </button>
+            </div>
+          );
+        })()}
 
         <button 
           type="submit" 
           disabled={loading}
-          className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#d97706] hover:to-[#c2410c] text-white text-sm font-bold shadow-md shadow-orange-500/20 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+          className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs sm:text-sm font-semibold tracking-wide active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
         >
           {loading ? (
             <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
@@ -915,7 +1037,7 @@ function LoginPage({ go }) {
             </svg>
           ) : (
             <>
-              Sign In to Portal <ArrowRight size={16} />
+              Sign In to Portal <ArrowRight size={15} strokeWidth={1.5} />
             </>
           )}
         </button>
@@ -925,12 +1047,12 @@ function LoginPage({ go }) {
       
       <GoogleBtn onPrompt={() => { setError(""); prompt(); }} loading={googleLoading} />
       
-      <div className="text-center text-xs text-slate-500 mt-6 font-medium">
+      <div className="text-center text-xs text-[#575B56] mt-6 font-medium">
         Don't have an account yet?{" "}
         <button 
           type="button"
           onClick={() => go("register")} 
-          className="text-[#ea580c] font-bold hover:underline cursor-pointer"
+          className="text-[#9A6B42] hover:text-[#181C1A] font-semibold hover:underline cursor-pointer transition-colors"
         >
           Create one free
         </button>
@@ -979,7 +1101,7 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "", initialRole = "
     return s;
   })();
   const strengthLabel = ["", "Weak", "Fair", "Good", "Strong"][strength];
-  const strengthColor = ["", "bg-rose-500", "bg-amber-500", "bg-blue-500", "bg-emerald-500"][strength];
+  const strengthColor = ["", "bg-[#A95335]", "bg-[#9A6B42]", "bg-[#5D9685]", "bg-[#2F5D50]"][strength];
 
   const handleNext = async (e) => {
     e.preventDefault();
@@ -1012,8 +1134,11 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "", initialRole = "
   return (
     <AuthShell onBack={() => go("login")}>
       <div className="mb-6">
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Create your account</h1>
-        <p className="text-xs text-slate-500 mt-1">Select your role and start your workspace</p>
+        <p className="mv-mono text-[10px] uppercase tracking-[0.2em] text-[#9A6B42] mb-1.5">
+          Account Provisioning
+        </p>
+        <h1 className="mv-serif text-3xl font-semibold text-[#181C1A] tracking-tight">Create your account</h1>
+        <p className="text-xs text-[#575B56] mt-1">Select your role and initialize your clinical workspace</p>
       </div>
 
       {/* Role cards */}
@@ -1023,16 +1148,16 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "", initialRole = "
             key={r.id} 
             type="button" 
             onClick={() => setRole(r.id)}
-            className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border-2 text-center transition-all cursor-pointer ${
+            className={`flex flex-col items-center gap-1.5 p-3.5 rounded-xl border text-center transition-all cursor-pointer ${
               role === r.id 
-                ? "border-amber-500 bg-amber-50/70 text-amber-900 shadow-2xs" 
-                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                ? "border-[#2F5D50] bg-[#E3ECE8] text-[#181C1A]" 
+                : "border-[#DFD9CE] bg-[#FCFBF8] text-[#575B56] hover:border-[#9A6B42]/55 hover:bg-[#EDE8DF]/40"
             }`}
           >
-            <r.icon size={20} className={role === r.id ? "text-amber-500" : "text-slate-400"} />
+            <r.icon size={19} strokeWidth={1.35} className={role === r.id ? "text-[#2F5D50]" : "text-[#8A8D86]"} />
             <div>
-              <div className="text-xs font-extrabold leading-tight">{r.label}</div>
-              <div className="text-[10px] text-slate-400 mt-0.5">{r.desc}</div>
+              <div className="text-xs font-semibold leading-tight text-[#181C1A]">{r.label}</div>
+              <div className="text-[10px] text-[#8A8D86] mt-0.5">{r.desc}</div>
             </div>
           </button>
         ))}
@@ -1061,12 +1186,12 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "", initialRole = "
                 {[1, 2, 3, 4].map(i => (
                   <div 
                     key={i} 
-                    className={`h-1.5 flex-1 rounded-full transition-all ${i <= strength ? strengthColor : "bg-slate-200"}`} 
+                    className={`h-1 flex-1 rounded-full transition-all ${i <= strength ? strengthColor : "bg-[#EDE8DF]"}`} 
                   />
                 ))}
               </div>
-              <p className="text-[10px] text-slate-400 font-medium">
-                Password Strength: <span className="font-bold text-slate-700">{strengthLabel}</span>
+              <p className="text-[10px] text-[#8A8D86] font-medium">
+                Password Strength: <span className="font-semibold text-[#181C1A]">{strengthLabel}</span>
               </p>
             </div>
           )}
@@ -1082,7 +1207,7 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "", initialRole = "
         <ErrorBox msg={error} />
         
         <PrimaryBtn type="submit" loading={loading}>
-          Continue to Profile Setup <ArrowRight size={16} />
+          Continue to Profile Setup <ArrowRight size={15} strokeWidth={1.5} />
         </PrimaryBtn>
       </form>
 
@@ -1090,9 +1215,9 @@ function RegisterPage({ go, prefillEmail = "", prefillName = "", initialRole = "
       
       <GoogleBtn onPrompt={() => { setError(""); prompt(); }} loading={googleLoading} />
       
-      <p className="text-center text-xs text-slate-500 mt-6 font-medium">
+      <p className="text-center text-xs text-[#575B56] mt-6 font-medium">
         Already registered?{" "}
-        <button onClick={() => go("login")} className="text-blue-600 font-extrabold hover:underline cursor-pointer">
+        <button type="button" onClick={() => go("login")} className="text-[#9A6B42] hover:text-[#181C1A] font-semibold hover:underline cursor-pointer transition-colors">
           Sign In
         </button>
       </p>
@@ -1174,13 +1299,13 @@ function PatientProfilePage({ credentials, go }) {
     <AuthShell onBack={step === 1 ? () => setStep(0) : () => go("register")}>
       <StepBar current={step} total={2} />
       <div className="mb-6">
-        <div className="h-10 w-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
-          <HeartPulse size={20} />
+        <div className="h-10 w-10 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center mb-3">
+          <HeartPulse size={19} strokeWidth={1.35} />
         </div>
-        <h1 className="text-xl font-black text-slate-900">
+        <h1 className="mv-serif text-2xl font-semibold text-[#181C1A]">
           {step === 0 ? "Patient Information" : "Clinical Baseline"}
         </h1>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[#575B56] mt-1">
           {step === 0 ? "Tell us your personal contact details" : "Blood group & known allergy triggers"}
         </p>
       </div>
@@ -1191,17 +1316,17 @@ function PatientProfilePage({ credentials, go }) {
             <InputField icon={User} label="Full Legal Name" placeholder="e.g. Priyanshu Shah" value={name} onChange={e => setName(e.target.value)} />
             
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Gender <span className="text-rose-500">*</span></label>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">Gender <span className="text-[#A95335]">*</span></label>
               <div className="grid grid-cols-3 gap-2">
                 {["Male", "Female", "Other"].map(g => (
                   <button
                     key={g}
                     type="button"
                     onClick={() => setGender(g)}
-                    className={`py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                    className={`py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                       gender === g
-                        ? "bg-amber-500 border-amber-500 text-white shadow-xs"
-                        : "border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/40"
+                        ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]"
+                        : "border-[#DFD9CE] bg-[#FCFBF8] text-[#575B56] hover:border-[#9A6B42]/55 hover:bg-[#EDE8DF]/40"
                     }`}
                   >
                     {g}
@@ -1214,7 +1339,7 @@ function PatientProfilePage({ credentials, go }) {
             
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Date of Birth</label>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">Date of Birth</label>
                 <input 
                   type="date" 
                   value={dob} 
@@ -1224,7 +1349,7 @@ function PatientProfilePage({ credentials, go }) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Age <span className="text-rose-500">*</span></label>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">Age <span className="text-[#A95335]">*</span></label>
                 <input 
                   type="number" 
                   required
@@ -1238,9 +1363,9 @@ function PatientProfilePage({ credentials, go }) {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Home Delivery Address <span className="text-rose-500">*</span></label>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">Home Delivery Address <span className="text-[#A95335]">*</span></label>
               <div className="relative">
-                <MapPin size={16} className="absolute left-3.5 top-3.5 text-slate-400 pointer-events-none" />
+                <MapPin size={16} strokeWidth={1.5} className="absolute left-3.5 top-3.5 text-[#8A8D86] pointer-events-none" />
                 <textarea 
                   rows={3} 
                   placeholder="Flat/House, building, street, area, city & pin code" 
@@ -1257,17 +1382,17 @@ function PatientProfilePage({ credentials, go }) {
         {step === 1 && (
           <>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-2">Blood Group <span className="text-rose-500">*</span></label>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-2">Blood Group <span className="text-[#A95335]">*</span></label>
               <div className="grid grid-cols-4 gap-2">
                 {BLOOD_GROUPS.map(bg => (
                   <button 
                     key={bg} 
                     type="button" 
                     onClick={() => setBloodGroup(bg)}
-                    className={`py-2.5 rounded-xl text-sm font-black border-2 transition-all cursor-pointer ${
+                    className={`py-2.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
                       bloodGroup === bg 
-                        ? "bg-rose-600 border-rose-600 text-white shadow-md shadow-rose-200" 
-                        : "border-slate-200 text-slate-700 hover:border-rose-300 hover:bg-rose-50/50"
+                        ? "bg-[#A95335] border-[#A95335] text-[#FCFBF8]" 
+                        : "border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] hover:border-[#A95335]/50 hover:bg-[#EDE8DF]/40"
                     }`}
                   >
                     {bg}
@@ -1278,7 +1403,7 @@ function PatientProfilePage({ credentials, go }) {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Height <span className="text-slate-400 font-normal">(optional)</span></label>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">Height <span className="text-[#8A8D86] font-normal lowercase">(optional)</span></label>
                 <input 
                   type="text" 
                   placeholder="e.g. 175 cm or 5'9''" 
@@ -1289,7 +1414,7 @@ function PatientProfilePage({ credentials, go }) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Weight <span className="text-slate-400 font-normal">(optional)</span></label>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">Weight <span className="text-[#8A8D86] font-normal lowercase">(optional)</span></label>
                 <input 
                   type="text" 
                   placeholder="e.g. 68 kg" 
@@ -1303,16 +1428,16 @@ function PatientProfilePage({ credentials, go }) {
             
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-slate-700">Known Drug Allergies <span className="text-slate-400 font-normal">(optional)</span></label>
-                <button type="button" onClick={addAllergy} className="flex items-center gap-1 text-xs text-blue-600 font-extrabold hover:text-blue-800 cursor-pointer">
-                  <Plus size={12} /> Add More
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#575B56]">Known Drug Allergies <span className="text-[#8A8D86] font-normal lowercase">(optional)</span></label>
+                <button type="button" onClick={addAllergy} className="flex items-center gap-1 text-xs text-[#2F5D50] font-semibold hover:text-[#181C1A] cursor-pointer">
+                  <Plus size={12} strokeWidth={1.75} /> Add More
                 </button>
               </div>
               <div className="space-y-2">
                 {allergies.map((a, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <div className="relative flex-1">
-                      <AlertCircle size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-500 pointer-events-none" />
+                      <AlertCircle size={15} strokeWidth={1.5} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9A6B42] pointer-events-none" />
                       <input 
                         type="text" 
                         placeholder="e.g. Penicillin, Sulfa drugs, Peanuts" 
@@ -1326,9 +1451,9 @@ function PatientProfilePage({ credentials, go }) {
                       <button 
                         type="button" 
                         onClick={() => removeAllergy(i)} 
-                        className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                        className="p-1.5 text-[#8A8D86] hover:text-[#A95335] transition-colors cursor-pointer"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={16} strokeWidth={1.5} />
                       </button>
                     )}
                   </div>
@@ -1341,7 +1466,7 @@ function PatientProfilePage({ credentials, go }) {
         <ErrorBox msg={error} />
         
         <PrimaryBtn type="submit" loading={loading}>
-          {step === 0 ? <><span>Next: Health Profile</span><ArrowRight size={16} /></> : <><CheckCircle2 size={16} /><span>Complete Registration</span></>}
+          {step === 0 ? <><span>Next: Health Profile</span><ArrowRight size={15} strokeWidth={1.5} /></> : <><CheckCircle2 size={15} strokeWidth={1.5} /><span>Complete Registration</span></>}
         </PrimaryBtn>
       </form>
     </AuthShell>
@@ -1387,20 +1512,20 @@ function MedicalProfilePage({ credentials, go }) {
   return (
     <AuthShell onBack={() => go("register")}>
       <div className="mb-6">
-        <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
-          <Stethoscope size={20} />
+        <div className="h-10 w-10 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center mb-3">
+          <Stethoscope size={19} strokeWidth={1.35} />
         </div>
-        <h1 className="text-xl font-black text-slate-900">Pharmacy / Medical Store</h1>
-        <p className="text-xs text-slate-500 mt-1">Enroll your dispensary to receive digital prescription dispatches</p>
+        <h1 className="mv-serif text-2xl font-semibold text-[#181C1A]">Pharmacy / Medical Store</h1>
+        <p className="text-xs text-[#575B56] mt-1">Enroll your dispensary to receive digital prescription dispatches</p>
       </div>
       
       <form onSubmit={handleSubmit} className="space-y-4">
         <InputField icon={User} label="Owner / Pharmacist Name" placeholder="e.g. Sunil Yadav" value={ownerName} onChange={e => setOwnerName(e.target.value)} />
         <InputField icon={Stethoscope} label="Store Name" placeholder="e.g. Apollo Pharmacy, Worli" value={medicalName} onChange={e => setMedicalName(e.target.value)} />
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1.5">Pharmacy Address <span className="text-rose-500">*</span></label>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">Pharmacy Address <span className="text-[#A95335]">*</span></label>
           <div className="relative">
-            <MapPin size={16} className="absolute left-3.5 top-3.5 text-slate-400 pointer-events-none" />
+            <MapPin size={16} strokeWidth={1.5} className="absolute left-3.5 top-3.5 text-[#8A8D86] pointer-events-none" />
             <textarea 
               rows={3} 
               placeholder="Store address, shop no, street, pin code" 
@@ -1415,7 +1540,7 @@ function MedicalProfilePage({ credentials, go }) {
         <InputField icon={Phone} label="Primary Contact Phone" type="tel" placeholder="+91 98XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
         <ErrorBox msg={error} />
         <PrimaryBtn type="submit" loading={loading}>
-          <CheckCircle2 size={16} /> Register Pharmacy Center
+          <CheckCircle2 size={15} strokeWidth={1.5} /> Register Pharmacy Center
         </PrimaryBtn>
       </form>
     </AuthShell>
@@ -1468,19 +1593,19 @@ function HospitalProfilePage({ credentials, go }) {
   return (
     <AuthShell onBack={() => go("register")}>
       <div className="mb-6">
-        <div className="h-10 w-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
-          <Building2 size={20} />
+        <div className="h-10 w-10 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#9A6B42] flex items-center justify-center mb-3">
+          <Building2 size={19} strokeWidth={1.35} />
         </div>
-        <h1 className="text-xl font-black text-slate-900">Hospital Administration</h1>
-        <p className="text-xs text-slate-500 mt-1">Join the real-time bed telemetry and emergency care grid</p>
+        <h1 className="mv-serif text-2xl font-semibold text-[#181C1A]">Hospital Administration</h1>
+        <p className="text-xs text-[#575B56] mt-1">Join the real-time bed telemetry and emergency care grid</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <InputField icon={Building2} label="Hospital Entity Name" placeholder="e.g. Lilavati Hospital & Research Centre" value={hospitalName} onChange={e => setHospitalName(e.target.value)} />
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1.5">Hospital Address <span className="text-rose-500">*</span></label>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">Hospital Address <span className="text-[#A95335]">*</span></label>
           <div className="relative">
-            <MapPin size={16} className="absolute left-3.5 top-3.5 text-slate-400 pointer-events-none" />
+            <MapPin size={16} strokeWidth={1.5} className="absolute left-3.5 top-3.5 text-[#8A8D86] pointer-events-none" />
             <textarea 
               rows={3} 
               placeholder="Campus address, area, city, pin code" 
@@ -1495,16 +1620,16 @@ function HospitalProfilePage({ credentials, go }) {
 
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="text-xs font-bold text-slate-700">Emergency & Reception Lines <span className="text-rose-500">*</span></label>
-            <button type="button" onClick={addPhone} className="flex items-center gap-1 text-xs text-blue-600 font-extrabold hover:text-blue-800 cursor-pointer">
-              <Plus size={12} /> Add Line
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-[#575B56]">Emergency & Reception Lines <span className="text-[#A95335]">*</span></label>
+            <button type="button" onClick={addPhone} className="flex items-center gap-1 text-xs text-[#2F5D50] font-semibold hover:text-[#181C1A] cursor-pointer">
+              <Plus size={12} strokeWidth={1.75} /> Add Line
             </button>
           </div>
           <div className="space-y-2">
             {phones.map((p, i) => (
               <div key={i} className="flex items-center gap-2">
                 <div className="relative flex-1">
-                  <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <Phone size={15} strokeWidth={1.5} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8D86] pointer-events-none" />
                   <input 
                     type="tel" 
                     placeholder={i === 0 ? "Main Reception" : i === 1 ? "ICU / Trauma Emergency Desk" : `Hotline ${i+1}`}
@@ -1515,8 +1640,8 @@ function HospitalProfilePage({ credentials, go }) {
                   />
                 </div>
                 {phones.length > 1 && (
-                  <button type="button" onClick={() => removePhone(i)} className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer">
-                    <Trash2 size={16} />
+                  <button type="button" onClick={() => removePhone(i)} className="p-1.5 text-[#8A8D86] hover:text-[#A95335] cursor-pointer">
+                    <Trash2 size={16} strokeWidth={1.5} />
                   </button>
                 )}
               </div>
@@ -1526,7 +1651,7 @@ function HospitalProfilePage({ credentials, go }) {
 
         <ErrorBox msg={error} />
         <PrimaryBtn type="submit" loading={loading}>
-          <CheckCircle2 size={16} /> Register Hospital Workspace
+          <CheckCircle2 size={15} strokeWidth={1.5} /> Register Hospital Workspace
         </PrimaryBtn>
       </form>
     </AuthShell>
@@ -1571,11 +1696,11 @@ function ClinicProfilePage({ credentials, go }) {
   return (
     <AuthShell onBack={() => go("register")}>
       <div className="mb-6">
-        <div className="h-10 w-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mb-3">
-          <Building2 size={20} />
+        <div className="h-10 w-10 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center mb-3">
+          <Building2 size={19} strokeWidth={1.35} />
         </div>
-        <h1 className="text-xl font-black text-slate-900">Clinic & Practice Setup</h1>
-        <p className="text-xs text-slate-500 mt-1">Configure your multi-doctor outpatient clinic</p>
+        <h1 className="mv-serif text-2xl font-semibold text-[#181C1A]">Clinic & Practice Setup</h1>
+        <p className="text-xs text-[#575B56] mt-1">Configure your multi-doctor outpatient clinic</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -1585,7 +1710,7 @@ function ClinicProfilePage({ credentials, go }) {
         <InputField icon={MapPin} label="Clinic Address" placeholder="Street, landmark, city" value={address} onChange={e => setAddress(e.target.value)} />
         <ErrorBox msg={error} />
         <PrimaryBtn type="submit" loading={loading}>
-          <CheckCircle2 size={16} /> Complete Clinic Setup
+          <CheckCircle2 size={15} strokeWidth={1.5} /> Complete Clinic Setup
         </PrimaryBtn>
       </form>
     </AuthShell>
@@ -1603,25 +1728,40 @@ function ProfilePage({ credentials, go }) {
 
 /* ══════════════ 5. SUCCESS / WELCOME ══════════════ */
 const ROLE_META = {
-  patient:   { label: "Patient",                 color: "blue",    icon: HeartPulse,  portal: "/patient.html" },
-  medical:   { label: "Medical Store",           color: "emerald", icon: Stethoscope, portal: "/medical.html" },
-  hospital:  { label: "Hospital Admin",          color: "indigo",  icon: Building2,   portal: "/hospital.html" },
-  clinic:    { label: "Clinic",                  color: "sky",     icon: Building2,   portal: "/clinic.html" },
-  doctor:    { label: "Doctor",                  color: "indigo",  icon: User,        portal: "/doctor.html" },
-  bloodbank: { label: "Blood Bank Service",      color: "red",     icon: Droplets,    portal: "/bloodbank.html" },
+  patient:      { label: "Patient",                 color: "blue",    icon: HeartPulse,  portal: "/patient" },
+  medical:      { label: "Medical Store",           color: "emerald", icon: Stethoscope, portal: "/medical" },
+  hospital:     { label: "Hospital Admin",          color: "indigo",  icon: Building2,   portal: "/hospital" },
+  clinic:       { label: "Clinic",                  color: "sky",     icon: Building2,   portal: "/clinic" },
+  doctor:       { label: "Doctor",                  color: "indigo",  icon: User,        portal: "/doctor" },
+  bloodbank:    { label: "Blood Bank Service",      color: "red",     icon: Droplets,    portal: "/bloodbank" },
+  master_admin: { label: "Master Admin",            color: "slate",   icon: ShieldCheck, portal: "/admin.html" },
 };
 
 function SuccessPage({ user }) {
-  const isChittor = (user.email || "").toLowerCase().trim() === "chittorgarhjts@gmail.com";
-  const effectiveRole = isChittor ? "hospital" : (user.role || "patient");
+  const emailLower = (user?.email || "").toLowerCase().trim();
+  const primaryAcc = PRIMARY_ACCOUNTS[emailLower];
+  const effectiveRole = primaryAcc ? primaryAcc.role : (user?.role || "patient");
+  const primaryMeta = primaryAcc ? { ...primaryAcc } : {};
+  delete primaryMeta.password;
+
   const effectiveUser = {
     ...user,
+    ...primaryMeta,
     role: effectiveRole,
-    name: effectiveRole === "hospital" ? (user.hospitalName || user.name || "Surana Hospital") : (user.name || "User"),
-    hospitalName: effectiveRole === "hospital" ? "Surana Hospital" : user.hospitalName
+    name:
+      effectiveRole === "hospital"
+        ? (primaryMeta.hospitalName || user?.hospitalName || user?.name || "Surana Hospital")
+        : effectiveRole === "medical"
+        ? (primaryMeta.medicalName || user?.medicalName || user?.name || "Medical Center")
+        : effectiveRole === "clinic"
+        ? (primaryMeta.clinicName || user?.clinicName || user?.name || "Clinic")
+        : (primaryMeta.name || user?.name || "User"),
   };
   const meta = ROLE_META[effectiveRole] || ROLE_META.patient;
-  const displayName = formatPersonName(effectiveUser.name, effectiveUser.email);
+  const displayName =
+    effectiveRole === "medical" || effectiveRole === "hospital" || effectiveRole === "clinic"
+      ? effectiveUser.name
+      : formatPersonName(effectiveUser.name, effectiveUser.email);
 
   useEffect(() => {
     localStorage.setItem("mediverse_session", JSON.stringify({ ...effectiveUser, name: displayName }));
@@ -1632,7 +1772,7 @@ function SuccessPage({ user }) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#faf8f5] flex flex-col items-center justify-center p-6 sm:p-12 mv-root relative">
+    <div className="min-h-screen bg-[#F6F3EC] flex flex-col items-center justify-center p-6 sm:p-12 mv-root relative">
       <style>{FONTS}</style>
       
       {/* Brand Logo at Top */}
@@ -1640,27 +1780,27 @@ function SuccessPage({ user }) {
         <Logo />
       </div>
 
-      {/* Centered White Card */}
-      <div className="w-full max-w-[460px] bg-white p-8 sm:p-10 rounded-[28px] border border-stone-200/80 shadow-xl shadow-stone-200/50 mv-fade-up">
+      {/* Centered Ivory Card */}
+      <div className="w-full max-w-[460px] bg-[#FCFBF8] p-8 sm:p-10 rounded-[20px] border border-[#DFD9CE] shadow-[0_14px_36px_-14px_rgba(24,28,26,0.08)] mv-fade-up">
         <div className="text-center space-y-6">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Welcome to MediVerse!
+            <h1 className="mv-serif text-3xl font-semibold text-[#181C1A] tracking-tight">
+              Welcome to MediVerse
             </h1>
-            <p className="text-sm text-slate-600 mt-2 font-medium">
-              Hello, <span className="text-slate-900 font-extrabold">{displayName}</span>
+            <p className="text-sm text-[#575B56] mt-2 font-medium">
+              Hello, <span className="text-[#181C1A] font-semibold">{displayName}</span>
             </p>
           </div>
 
-          <div className="bg-[#fffdf2] border border-[#fde68a] rounded-2xl p-4 sm:p-5 flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-semibold text-slate-600">Assigned Role</span>
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold shadow-2xs">
-              <Heart size={14} className="fill-rose-500 text-rose-500" /> {meta.label.replace(" Service", "").replace(" Store", "")}
+          <div className="bg-[#EDE8DF]/55 border border-[#DFD9CE] rounded-xl p-4 sm:p-5 flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-medium text-[#575B56]">Assigned Role</span>
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E3ECE8] border border-[#2F5D50]/20 text-[#2F5D50] text-xs font-semibold">
+              <ShieldCheck size={14} strokeWidth={1.5} className="text-[#2F5D50]" /> {meta.label.replace(" Service", "").replace(" Store", "")}
             </span>
           </div>
 
-          <div className="flex items-center justify-center gap-2.5 p-3.5 sm:p-4 bg-[#fffdf2] border border-[#fde68a] rounded-2xl text-amber-900 text-xs sm:text-sm font-bold">
-            <svg className="animate-spin h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24">
+          <div className="flex items-center justify-center gap-2.5 p-3.5 sm:p-4 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl text-[#181C1A] text-xs sm:text-sm font-medium">
+            <svg className="animate-spin h-4 w-4 text-[#9A6B42]" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
             </svg>
@@ -1701,7 +1841,7 @@ function ForgotPage({ go }) {
     return s;
   })();
   const strengthLabel = ["", "Weak", "Fair", "Good", "Strong"][strength];
-  const strengthColor = ["", "bg-rose-500", "bg-amber-500", "bg-blue-500", "bg-emerald-500"][strength];
+  const strengthColor = ["", "bg-[#A95335]", "bg-[#9A6B42]", "bg-[#5D9685]", "bg-[#2F5D50]"][strength];
 
   // STEP 1: Send OTP to registered email
   const handleRequestOtp = async (e) => {
@@ -1781,16 +1921,19 @@ function ForgotPage({ go }) {
       {step === 1 && (
         <>
           <div className="mb-6">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Forgot Password?</h1>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="mv-mono text-[10px] uppercase tracking-[0.2em] text-[#9A6B42] mb-1.5">
+              Credential Recovery
+            </p>
+            <h1 className="mv-serif text-3xl font-semibold text-[#181C1A] tracking-tight">Forgot Password?</h1>
+            <p className="text-xs text-[#575B56] mt-1">
               Enter your registered email and we'll dispatch a secure verification OTP.
             </p>
           </div>
 
           <form onSubmit={handleRequestOtp} className="space-y-4" autoComplete="off">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase mb-1.5">
-                REGISTERED EMAIL ADDRESS <span className="text-[#ea580c]">*</span>
+              <label className="block text-[11px] font-semibold text-[#575B56] tracking-wider uppercase mb-1.5">
+                REGISTERED EMAIL ADDRESS <span className="text-[#A95335]">*</span>
               </label>
               <input 
                 type="email" 
@@ -1800,7 +1943,7 @@ function ForgotPage({ go }) {
                 value={email} 
                 onChange={e => setEmail(e.target.value)} 
                 required
-                className="w-full px-4 py-3 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+                className="w-full px-4 py-3 rounded-xl bg-[#FCFBF8] border border-[#DFD9CE] text-[#181C1A] text-sm placeholder:text-[#8A8D86] focus:outline-none focus:ring-2 focus:ring-[#9A6B42]/20 focus:border-[#9A6B42] transition-all"
               />
             </div>
 
@@ -1809,7 +1952,7 @@ function ForgotPage({ go }) {
             <button 
               type="submit" 
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#d97706] hover:to-[#c2410c] text-white text-sm font-bold shadow-md shadow-orange-500/20 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs sm:text-sm font-semibold tracking-wide active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
             >
               {loading ? (
                 <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
@@ -1817,7 +1960,7 @@ function ForgotPage({ go }) {
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                 </svg>
               ) : (
-                <>Send Verification OTP <ArrowRight size={16} /></>
+                <>Send Verification OTP <ArrowRight size={15} strokeWidth={1.5} /></>
               )}
             </button>
 
@@ -1825,9 +1968,9 @@ function ForgotPage({ go }) {
               <button 
                 type="button" 
                 onClick={() => go("login")} 
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                className="text-xs font-medium text-[#575B56] hover:text-[#181C1A] transition-colors cursor-pointer"
               >
-                Remember password? <span className="text-[#ea580c] font-bold">Sign In</span>
+                Remember password? <span className="text-[#9A6B42] font-semibold">Sign In</span>
               </button>
             </div>
           </form>
@@ -1837,9 +1980,12 @@ function ForgotPage({ go }) {
       {step === 2 && (
         <>
           <div className="mb-6">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Enter OTP & Set Password</h1>
-            <p className="text-xs text-slate-500 mt-1">
-              OTP sent to <b className="text-slate-800">{email}</b>. Old password will be permanently erased.
+            <p className="mv-mono text-[10px] uppercase tracking-[0.2em] text-[#9A6B42] mb-1.5">
+              Verification Step
+            </p>
+            <h1 className="mv-serif text-3xl font-semibold text-[#181C1A] tracking-tight">Enter OTP & Set Password</h1>
+            <p className="text-xs text-[#575B56] mt-1">
+              OTP sent to <b className="text-[#181C1A]">{email}</b>. Old password will be permanently erased.
             </p>
           </div>
 
@@ -1847,14 +1993,14 @@ function ForgotPage({ go }) {
             {/* OTP Input */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase">
-                  ENTER 6-DIGIT OTP <span className="text-[#ea580c]">*</span>
+                <label className="block text-[11px] font-semibold text-[#575B56] tracking-wider uppercase">
+                  ENTER 6-DIGIT OTP <span className="text-[#A95335]">*</span>
                 </label>
                 <button
                   type="button"
                   onClick={handleResendOtp}
                   disabled={cooldown > 0 || loading}
-                  className="text-xs font-semibold text-[#b45309] hover:underline cursor-pointer disabled:opacity-50"
+                  className="text-xs font-semibold text-[#9A6B42] hover:text-[#181C1A] hover:underline cursor-pointer disabled:opacity-50"
                 >
                   {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}
                 </button>
@@ -1867,14 +2013,14 @@ function ForgotPage({ go }) {
                 value={otp} 
                 onChange={e => setOtp(e.target.value.replace(/[^0-9]/g, ''))} 
                 required
-                className="w-full px-4 py-3 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-center font-mono font-black text-lg tracking-[0.4em] placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+                className="w-full px-4 py-3 rounded-xl bg-[#FCFBF8] border border-[#DFD9CE] text-[#181C1A] text-center mv-mono font-semibold text-lg tracking-[0.4em] placeholder:tracking-normal placeholder:font-sans placeholder:text-[#8A8D86] focus:outline-none focus:ring-2 focus:ring-[#9A6B42]/20 focus:border-[#9A6B42] transition-all"
               />
             </div>
 
             {/* New Password Input */}
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase mb-1.5">
-                NEW PASSWORD <span className="text-[#ea580c]">*</span>
+              <label className="block text-[11px] font-semibold text-[#575B56] tracking-wider uppercase mb-1.5">
+                NEW PASSWORD <span className="text-[#A95335]">*</span>
               </label>
               <div className="relative">
                 <input 
@@ -1884,14 +2030,15 @@ function ForgotPage({ go }) {
                   value={newPassword} 
                   onChange={e => setNewPassword(e.target.value)} 
                   required
-                  className="w-full px-4 py-3 pr-10 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+                  className="w-full px-4 py-3 pr-10 rounded-xl bg-[#FCFBF8] border border-[#DFD9CE] text-[#181C1A] text-sm placeholder:text-[#8A8D86] focus:outline-none focus:ring-2 focus:ring-[#9A6B42]/20 focus:border-[#9A6B42] transition-all"
                 />
                 <button 
                   type="button" 
                   onClick={() => setShowPassword(s => !s)} 
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A8D86] hover:text-[#181C1A] transition-colors cursor-pointer"
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
                 </button>
               </div>
 
@@ -1901,12 +2048,12 @@ function ForgotPage({ go }) {
                     {[1, 2, 3, 4].map(i => (
                       <div 
                         key={i} 
-                        className={`h-1.5 flex-1 rounded-full transition-all ${i <= strength ? strengthColor : "bg-slate-200"}`} 
+                        className={`h-1 flex-1 rounded-full transition-all ${i <= strength ? strengthColor : "bg-[#EDE8DF]"}`} 
                       />
                     ))}
                   </div>
-                  <p className="text-[10px] text-slate-400 font-medium">
-                    Password Strength: <span className="font-bold text-slate-700">{strengthLabel}</span>
+                  <p className="text-[10px] text-[#8A8D86] font-medium">
+                    Password Strength: <span className="font-semibold text-[#181C1A]">{strengthLabel}</span>
                   </p>
                 </div>
               )}
@@ -1914,8 +2061,8 @@ function ForgotPage({ go }) {
 
             {/* Confirm New Password Input */}
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 tracking-wider uppercase mb-1.5">
-                CONFIRM NEW PASSWORD <span className="text-[#ea580c]">*</span>
+              <label className="block text-[11px] font-semibold text-[#575B56] tracking-wider uppercase mb-1.5">
+                CONFIRM NEW PASSWORD <span className="text-[#A95335]">*</span>
               </label>
               <div className="relative">
                 <input 
@@ -1925,22 +2072,23 @@ function ForgotPage({ go }) {
                   value={confirmPassword} 
                   onChange={e => setConfirmPassword(e.target.value)} 
                   required
-                  className="w-full px-4 py-3 pr-10 rounded-xl bg-[#fffef0] border border-[#fde68a] text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f59e0b]/30 focus:border-[#f59e0b] transition-all"
+                  className="w-full px-4 py-3 pr-10 rounded-xl bg-[#FCFBF8] border border-[#DFD9CE] text-[#181C1A] text-sm placeholder:text-[#8A8D86] focus:outline-none focus:ring-2 focus:ring-[#9A6B42]/20 focus:border-[#9A6B42] transition-all"
                 />
                 <button 
                   type="button" 
                   onClick={() => setShowConfirmPassword(s => !s)} 
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A8D86] hover:text-[#181C1A] transition-colors cursor-pointer"
                 >
-                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showConfirmPassword ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
                 </button>
               </div>
             </div>
 
-            <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl flex items-start gap-2.5">
-              <ShieldCheck size={16} className="text-amber-600 shrink-0 mt-0.5" />
-              <p className="text-[11px] text-amber-900 leading-relaxed font-medium">
-                Upon saving, your old password will be <b>erased forever</b> and replaced with your new secure password in our database.
+            <div className="p-3.5 bg-[#EDE8DF]/65 border border-[#DFD9CE] rounded-xl flex items-start gap-2.5">
+              <ShieldCheck size={16} strokeWidth={1.5} className="text-[#9A6B42] shrink-0 mt-0.5" />
+              <p className="text-[11px] text-[#575B56] leading-relaxed font-medium">
+                Upon saving, your old password will be <b className="text-[#181C1A]">erased forever</b> and replaced with your new secure password in our database.
               </p>
             </div>
 
@@ -1949,7 +2097,7 @@ function ForgotPage({ go }) {
             <button 
               type="submit" 
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#d97706] hover:to-[#c2410c] text-white text-sm font-bold shadow-md shadow-orange-500/20 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs sm:text-sm font-semibold tracking-wide active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
             >
               {loading ? (
                 <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
@@ -1957,7 +2105,7 @@ function ForgotPage({ go }) {
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                 </svg>
               ) : (
-                <>Save New Password <Check size={16} /></>
+                <>Save New Password <Check size={15} strokeWidth={1.5} /></>
               )}
             </button>
           </form>
@@ -1966,21 +2114,21 @@ function ForgotPage({ go }) {
 
       {step === 3 && (
         <div className="text-center space-y-5 py-4">
-          <div className="h-16 w-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
-            <CheckCircle2 size={36} />
+          <div className="h-14 w-14 rounded-2xl bg-[#E3ECE8] border border-[#2F5D50]/20 text-[#2F5D50] flex items-center justify-center mx-auto">
+            <CheckCircle2 size={30} strokeWidth={1.5} />
           </div>
           <div>
-            <h2 className="text-xl font-black text-slate-900">Password Reset Successfully!</h2>
-            <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+            <h2 className="mv-serif text-2xl font-semibold text-[#181C1A]">Password Reset Successfully!</h2>
+            <p className="text-xs text-[#575B56] mt-2 leading-relaxed">
               Your old password has been permanently erased from our dataset. Your new password has been securely saved.
             </p>
           </div>
           <button 
             type="button"
             onClick={() => go("login")} 
-            className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#d97706] hover:to-[#c2410c] text-white text-sm font-bold shadow-md shadow-orange-500/20 active:scale-[0.99] transition-all cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs sm:text-sm font-semibold tracking-wide active:scale-[0.99] transition-all cursor-pointer"
           >
-            Sign In with New Password <ArrowRight size={16} />
+            Sign In with New Password <ArrowRight size={15} strokeWidth={1.5} />
           </button>
         </div>
       )}
@@ -2048,12 +2196,12 @@ function OtpVerificationPage({ context, go }) {
   return (
     <AuthShell onBack={() => go("login")}>
       <div className="text-center mb-6">
-        <div className="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
-          <KeyRound size={24} />
+        <div className="h-12 w-12 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center mx-auto mb-3">
+          <KeyRound size={22} strokeWidth={1.35} />
         </div>
-        <h2 className="text-xl font-black text-slate-900 tracking-tight">Security Verification</h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Enter the 6-digit verification code sent to <b className="text-slate-800">{email}</b>
+        <h2 className="mv-serif text-2xl font-semibold text-[#181C1A] tracking-tight">Security Verification</h2>
+        <p className="text-xs text-[#575B56] mt-1">
+          Enter the 6-digit verification code sent to <b className="text-[#181C1A]">{email}</b>
         </p>
       </div>
 
@@ -2061,19 +2209,19 @@ function OtpVerificationPage({ context, go }) {
 
       <div className="space-y-4 mt-4">
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1.5">6-Digit One-Time Code</label>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575B56] mb-1.5">6-Digit One-Time Code</label>
           <input 
             type="text" 
             maxLength={6} 
             placeholder="• • • • • •" 
             value={emailOtp} 
             onChange={e => setEmailOtp(e.target.value.replace(/[^0-9]/g, ''))} 
-            className="w-full text-center text-xl font-mono tracking-widest py-3 border border-slate-300 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" 
+            className="w-full text-center text-xl mv-mono tracking-widest py-3 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl text-[#181C1A] outline-none focus:border-[#9A6B42] focus:ring-2 focus:ring-[#9A6B42]/20" 
           />
         </div>
 
         <PrimaryBtn onClick={verifyEmail} loading={loading}>
-          Verify & Sign In <ArrowRight size={16} />
+          Verify & Sign In <ArrowRight size={15} strokeWidth={1.5} />
         </PrimaryBtn>
 
         <div className="text-center pt-2">
@@ -2081,7 +2229,7 @@ function OtpVerificationPage({ context, go }) {
             type="button" 
             onClick={resendEmail} 
             disabled={emailCooldown > 0} 
-            className="text-xs font-bold text-blue-600 hover:text-blue-800 disabled:text-slate-400 cursor-pointer"
+            className="text-xs font-semibold text-[#9A6B42] hover:text-[#181C1A] disabled:text-[#8A8D86] cursor-pointer transition-colors"
           >
             {emailCooldown > 0 ? `Resend OTP in ${emailCooldown}s` : "Didn't receive code? Resend OTP"}
           </button>

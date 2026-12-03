@@ -54,7 +54,7 @@ export default function MedicalReports({ currentStore }) {
                 dateFilter === filter ? "bg-amber-100 text-amber-950 border border-amber-300 font-bold" : "text-slate-500 hover:bg-slate-50"
               }`}
             >
-              {filter === "all" ? "All Time" : `This ${filter}`}
+              {filter === "all" ? "All Time" : filter === "today" ? "Today" : `This ${filter}`}
             </button>
           ))}
         </div>
@@ -129,9 +129,9 @@ export default function MedicalReports({ currentStore }) {
                       <td className="px-5 py-3 text-xs font-bold text-amber-800">{sale.id}</td>
                       <td className="px-5 py-3 text-xs font-semibold text-slate-700">{sale.customerName || sale.patient || "Walk-in Customer"}</td>
                       <td className="px-5 py-3 text-xs font-semibold text-slate-600">
-                        {Array.isArray(sale.items) 
-                          ? `${sale.items.length} items (${sale.items.map(i=>i.name).join(', ').substring(0, 30)}${sale.items.map(i=>i.name).join(', ').length > 30 ? '...' : ''})`
-                          : (typeof sale.items === 'string' ? sale.items.substring(0, 40) + (sale.items.length > 40 ? '...' : '') : "Unknown")}
+                        {Array.isArray(sale.items) && sale.items.length > 0
+                          ? `${sale.items.length} items (${sale.items.map(it => it.name).join(', ').substring(0, 30)}${sale.items.map(it => it.name).join(', ').length > 30 ? '...' : ''})`
+                          : (typeof sale.items === 'string' && sale.items.trim() ? sale.items.substring(0, 40) + (sale.items.length > 40 ? '...' : '') : "Counter Sale")}
                       </td>
                       <td className="px-5 py-3 text-sm font-black text-slate-800 text-right">₹{sale.total}</td>
                     </tr>

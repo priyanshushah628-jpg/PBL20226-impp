@@ -11,6 +11,7 @@
     { "source": "/medical", "destination": "/medical.html" },
     { "source": "/auth", "destination": "/auth.html" },
     { "source": "/bloodbank", "destination": "/bloodbank.html" },
-    { "source": "/payment", "destination": "/payment.html" }
+    { "source": "/payment", "destination": "/payment.html" },
+    { "source": "/admin", "destination": "/admin.html" }
   ]
 }

@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Search, Plus, Trash2, CheckCircle2, AlertTriangle, User, Receipt, Barcode, Loader2 } from "lucide-react";
+import { BACKEND_URL } from "./apiConfig";
 
 const searchCache = {};
+const FALLBACK_CATALOG = [
+  "Paracetamol 500mg", "Dolo 650", "Crocin Advance", "Calpol 650", "Augmentin 625",
+  "Amoxicillin 250mg", "Azithromycin 500mg", "Cetirizine 10mg", "Pantoprazole 40mg",
+  "Pan-D Capsule", "Combiflam", "Zerodol-P", "Neurobion Forte", "Metformin 500mg"
+];
 
 export default function MedicalBilling({ currentStore, setStoresData, selectedStoreId }) {
   const [cart, setCart] = useState([]);
@@ -79,7 +85,6 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
         }));
 
       if (searchCache[query]) {
-        // If we have cached openFDA results, merge them with local matches
         setSuggestions([...localMatches, ...searchCache[query]]);
         setShowSuggestions(true);
         setActiveSuggestionIndex(-1);
@@ -87,31 +92,58 @@ export default function MedicalBilling({ currentStore, setStoresData, selectedSt
         return;
       }
 
+      const controller = new AbortController();
+      const abortTimer = setTimeout(() => controller.abort(), 3000);
       try {
-        const res = await fetch(`https://api.fda.gov/drug/label.json?search=openfda.brand_name:${query}*&limit=5`);
-        if (!res.ok) throw new Error("No medicines found");
-        const data = await res.json();
-        
-        const openFdaResults = data.results.map(r => ({
-          name: r.openfda?.brand_name?.[0] || "Unknown",
-          generic: r.openfda?.generic_name?.[0] || "",
-          form: r.openfda?.route?.[0] || "",
-          manufacturer: r.openfda?.manufacturer_name?.[0] || "",
-          isLocal: false
-        })).filter(r => r.name !== "Unknown");
+        const res = await fetch(`${BACKEND_URL}/api/medicines/search?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal
+        });
+        const data = await res.json().catch(() => null);
+        let backendResults = [];
+        if (res.ok && data?.success && data.medicine) {
+          const m = data.medicine;
+          backendResults = [{
+            name: m.name || m.brandName || query,
+            generic: m.composition || "",
+            form: m.form || m.strength || "",
+            manufacturer: m.manufacturer || "",
+            isLocal: false
+          }];
+        } else if (Array.isArray(data?.medicines)) {
+          backendResults = data.medicines.map(m => ({
+            name: m.name || m.brandName || "",
+            generic: m.composition || "",
+            form: m.form || "",
+            manufacturer: m.manufacturer || "",
+            isLocal: false
+          })).filter(m => m.name);
+        }
 
-        searchCache[query] = openFdaResults;
-        setSuggestions([...localMatches, ...openFdaResults]);
-        setShowSuggestions(true);
+        const localFallback = backendResults.length === 0 ? FALLBACK_CATALOG
+          .filter(name => name.toLowerCase().includes(query.toLowerCase()) && !localMatches.some(l => l.name.toLowerCase() === name.toLowerCase()))
+          .slice(0, 5)
+          .map(name => ({ name, generic: "Catalog Suggestion", form: "Tablet / Capsule", manufacturer: "", isLocal: false })) : [];
+
+        const combinedRemote = [...backendResults, ...localFallback];
+        searchCache[query] = combinedRemote;
+        const all = [...localMatches, ...combinedRemote];
+        setSuggestions(all);
+        if (all.length === 0) setSearchError("No medicines found in database.");
+        setShowSuggestions(all.length > 0);
         setActiveSuggestionIndex(-1);
       } catch (err) {
-        // If openFDA fails, at least show local matches if any
-        setSuggestions(localMatches);
-        if (localMatches.length === 0) {
+        const offlineFallback = FALLBACK_CATALOG
+          .filter(name => name.toLowerCase().includes(query.toLowerCase()) && !localMatches.some(l => l.name.toLowerCase() === name.toLowerCase()))
+          .slice(0, 5)
+          .map(name => ({ name, generic: "Offline Catalog", form: "Stock Reference", manufacturer: "", isLocal: false }));
+        const combined = [...localMatches, ...offlineFallback];
+        setSuggestions(combined);
+        if (combined.length === 0) {
           setSearchError("No medicines found in database.");
         }
-        setShowSuggestions(localMatches.length > 0);
+        setShowSuggestions(combined.length > 0);
       } finally {
+        clearTimeout(abortTimer);
         setIsSearching(false);
       }
     }, 300);

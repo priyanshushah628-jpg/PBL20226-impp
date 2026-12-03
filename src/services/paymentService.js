@@ -16,6 +16,20 @@
  * Currently runs in frontend mock/sandbox mode without storing sensitive card details.
  */
 
+import { BACKEND_URL } from "../../apiConfig";
+
+function getDynamicFormattedDate(offsetDays = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function getDynamicIsoDate(offsetDays = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return date.toISOString().split("T")[0];
+}
+
 export const PAYMENT_TYPES = {
   APPOINTMENT: "APPOINTMENT",
   PHARMACY_ORDER: "PHARMACY_ORDER",
@@ -86,6 +100,7 @@ export const PROMO_CODES = {
  * Creates and validates a normalized payment request payload.
  */
 export function createPaymentPayload({
+  orderId,
   paymentType = PAYMENT_TYPES.APPOINTMENT,
   customer = {},
   service = {},
@@ -95,7 +110,9 @@ export function createPaymentPayload({
   platformFee = 20,
   discount = 0,
   tax = 0,
+  total,
   currency = "INR",
+  createdAt,
   metadata = {},
 }) {
   const finalSubtotal = Number(subtotal) || 0;
@@ -104,32 +121,35 @@ export function createPaymentPayload({
   const finalDiscount = Number(discount) || 0;
   const finalTax = Number(tax) || 0;
 
-  const total = Math.max(0, finalSubtotal + finalDelivery + finalPlatform + finalTax - finalDiscount);
+  const computedTotal = Math.max(0, finalSubtotal + finalDelivery + finalPlatform + finalTax - finalDiscount);
+  const finalTotal = total !== undefined && total !== null && !Number.isNaN(Number(total))
+    ? Number(total)
+    : computedTotal;
 
   return {
-    orderId: metadata.orderId || `MV-ORD-${Date.now().toString(36).toUpperCase()}`,
+    orderId: orderId || metadata.orderId || `MV-ORD-${Date.now().toString(36).toUpperCase()}`,
     paymentType,
     customer: {
-      name: customer.name || "Priyanshu Shah",
-      email: customer.email || "priyanshu.shah@somaiya.edu",
-      phone: customer.phone || "9820913273",
-      address: customer.address || "Mumbai, Maharashtra 400067",
+      name: customer.name || "",
+      email: customer.email || "",
+      phone: customer.phone || "",
+      address: customer.address || "",
       ...customer,
     },
     service: {
       title: service.title || "Doctor Consultation",
       subtitle: service.subtitle || "Cardiology Specialist",
-      provider: service.provider || "Lilavati Hospital & Research Centre",
-      date: service.date || new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+      provider: service.provider || "Surana Hospital",
+      date: service.date || getDynamicFormattedDate(0),
       time: service.time || "10:30 AM",
       type: service.type || "In-Clinic Consultation",
       ...service,
     },
-    items: items.map((item, idx) => ({
+    items: (items || []).map((item, idx) => ({
       id: item.id || `item-${idx + 1}`,
       name: item.name || "Item",
       quantity: Number(item.quantity || item.qty || 1),
-      price: Number(item.price || 0),
+      price: Number(item.price ?? item.unitPrice ?? 0),
       image: item.image || null,
       unit: item.unit || "unit",
     })),
@@ -138,34 +158,41 @@ export function createPaymentPayload({
     platformFee: finalPlatform,
     discount: finalDiscount,
     tax: finalTax,
-    total,
+    total: finalTotal,
     currency,
-    createdAt: new Date().toISOString(),
+    createdAt: createdAt || new Date().toISOString(),
     metadata,
   };
 }
 
 /**
- * Pre-defined mock scenarios for standalone testing & evaluation.
+ * Pre-defined mock scenarios for standalone demo preview (?demo=1).
  */
 export const SAMPLE_CHECKOUTS = {
   [PAYMENT_TYPES.APPOINTMENT]: createPaymentPayload({
     paymentType: PAYMENT_TYPES.APPOINTMENT,
     customer: {
-      name: "Priyanshu Shah",
-      email: "priyanshu.shah@somaiya.edu",
-      phone: "+91 98209 13273",
-      address: "C-1, C-58, Mahavir Nagar, Kandivali West, Mumbai 400067",
+      name: "Demo Patient",
+      email: "patient.demo@mediverse.health",
+      phone: "+91 98000 00001",
+      address: "Mumbai, Maharashtra 400067",
     },
     service: {
       title: "Dr. Rohan Mehta",
       subtitle: "Senior Consultant Cardiologist (MD, DM)",
-      provider: "Lilavati Hospital & Research Centre",
+      provider: "Surana Hospital",
       facilityType: "Multi-Specialty Hospital",
-      date: "Tomorrow, 03 Oct 2026",
+      date: `Tomorrow, ${getDynamicFormattedDate(1)}`,
       time: "11:00 AM",
-      type: "In-Person Clinic Consultation",
+      type: "In-Person Hospital Consultation",
       room: "OPD Room 304, 3rd Floor",
+    },
+    metadata: {
+      facilityId: "HOSP-3",
+      facilityName: "Surana Hospital",
+      doctorId: "DR-MV-1042",
+      doctorName: "Dr. Rohan Mehta",
+      isClinic: false,
     },
     subtotal: 500,
     platformFee: 20,
@@ -177,15 +204,15 @@ export const SAMPLE_CHECKOUTS = {
   [PAYMENT_TYPES.PHARMACY_ORDER]: createPaymentPayload({
     paymentType: PAYMENT_TYPES.PHARMACY_ORDER,
     customer: {
-      name: "Priyanshu Shah",
-      email: "priyanshu.shah@somaiya.edu",
-      phone: "+91 98209 13273",
-      address: "C-1, C-58, Mahavir Nagar, Shankar Gali, Kandivali West, Mumbai 400067",
+      name: "Demo Patient",
+      email: "patient.demo@mediverse.health",
+      phone: "+91 98000 00001",
+      address: "Mumbai, Maharashtra 400067",
     },
     service: {
-      title: "Apollo Pharmacy Worli",
-      subtitle: "Licensed Express Dispensary (#AP-WOR-882)",
-      provider: "Apollo Pharmacy Network",
+      title: "Somaiya Medical Center",
+      subtitle: "Licensed Express Dispensary (#MV-MED-882)",
+      provider: "Somaiya Medical Center",
       deliveryType: "Express Delivery (Under 45 mins)",
       prescriptionVerified: true,
     },
@@ -197,23 +224,23 @@ export const SAMPLE_CHECKOUTS = {
     subtotal: 528,
     deliveryFee: 30,
     platformFee: 15,
-    discount: 50, // Applied ₹50 coupon
-    tax: 24, // 5% GST
+    discount: 50,
+    tax: 24,
   }),
 
   [PAYMENT_TYPES.LAB_TEST]: createPaymentPayload({
     paymentType: PAYMENT_TYPES.LAB_TEST,
     customer: {
-      name: "Priyanshu Shah",
-      email: "priyanshu.shah@somaiya.edu",
-      phone: "+91 98209 13273",
-      address: "C-1, C-58, Mahavir Nagar, Kandivali West, Mumbai 400067",
+      name: "Demo Patient",
+      email: "patient.demo@mediverse.health",
+      phone: "+91 98000 00001",
+      address: "Mumbai, Maharashtra 400067",
     },
     service: {
       title: "Comprehensive Health & Lipid Profile (74 Parameters)",
       subtitle: "NABL Certified Diagnostic Lab",
-      provider: "Thyrocare & Metropolis Labs Grid",
-      date: "04 Oct 2026",
+      provider: "Surana Hospital Diagnostics Grid",
+      date: getDynamicFormattedDate(1),
       time: "07:30 AM (Fasting Sample Collection)",
       type: "Home Sample Phlebotomy Collection",
     },
@@ -223,7 +250,7 @@ export const SAMPLE_CHECKOUTS = {
       { id: "test-3", name: "Vitamin D3 (25-OH) & B12 Screening", quantity: 1, price: 600 },
     ],
     subtotal: 1400,
-    deliveryFee: 0, // Free home collection
+    deliveryFee: 0,
     platformFee: 20,
     discount: 200,
     tax: 0,
@@ -234,6 +261,17 @@ export const SAMPLE_CHECKOUTS = {
  * Storage helpers to bridge checkout across pages & portals.
  */
 const STORAGE_KEY = "mediverse_checkout_payload";
+
+export function hasActiveCheckoutPayload() {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    return Boolean(parsed && (parsed.paymentType || parsed.subtotal !== undefined || parsed.total !== undefined));
+  } catch {
+    return false;
+  }
+}
 
 export function setCheckoutPayload(payload) {
   try {
@@ -249,8 +287,8 @@ export function getCheckoutPayload(fallbackType = PAYMENT_TYPES.APPOINTMENT) {
     const raw = sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.total !== undefined) {
-        return parsed;
+      if (parsed && (parsed.total !== undefined || parsed.paymentType || parsed.subtotal !== undefined)) {
+        return createPaymentPayload(parsed);
       }
     }
   } catch (e) {
@@ -303,9 +341,33 @@ export async function processPayment(paymentRequest) {
   };
 
   // Synchronize transaction back into MediVerse local database & patient ledgers
-  recordCompletedPayment(result, paymentRequest);
+  await recordCompletedPayment(result, paymentRequest);
 
   return result;
+}
+
+async function postAppointmentSafely(url, body, token) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 3000);
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) return null;
+    return await res.json().catch(() => null);
+  } catch (err) {
+    clearTimeout(timeoutId);
+    console.warn("Backend appointment persistence fallback (offline or unreachable):", err?.message || err);
+    return null;
+  }
 }
 
 /**
@@ -313,10 +375,12 @@ export async function processPayment(paymentRequest) {
  * - mediverse_txns_<email>
  * - mediverse_upcoming_<email> (if APPOINTMENT)
  * - mediverse_orders_<email> (if PHARMACY_ORDER)
+ * And persists both Clinic and Hospital Doctor appointments to backend when available.
  */
-export function recordCompletedPayment(result, originalPayload) {
+export async function recordCompletedPayment(result, originalPayload) {
   try {
     const session = JSON.parse(localStorage.getItem("mediverse_session")) || {};
+    const token = localStorage.getItem("mediverse_token") || session.token || "";
     const userSuffix = session.email ? `_${session.email}` : session.id ? `_${session.id}` : "";
 
     // 1. Record Transaction in Transactions Ledger
@@ -327,8 +391,8 @@ export function recordCompletedPayment(result, originalPayload) {
       date: result.timestamp,
       amount: result.amount,
       recipient: originalPayload.service?.provider || originalPayload.service?.title || "MediVerse Health Provider",
-      type: originalPayload.paymentType === PAYMENT_TYPES.PHARMACY_ORDER 
-        ? "Medicine Delivery" 
+      type: originalPayload.paymentType === PAYMENT_TYPES.PHARMACY_ORDER
+        ? "Medicine Delivery"
         : originalPayload.paymentType === PAYMENT_TYPES.LAB_TEST
         ? "Diagnostic Lab Screening"
         : "Doctor Consultation",
@@ -338,75 +402,118 @@ export function recordCompletedPayment(result, originalPayload) {
     };
     localStorage.setItem(txnsKey, JSON.stringify([newTxn, ...existingTxns]));
 
-    // 2. If Appointment, register in upcoming appointments
+    // 2. If Appointment, register in upcoming appointments & persist to backend
     if (originalPayload.paymentType === PAYMENT_TYPES.APPOINTMENT) {
       const isClinic = Boolean(
-        originalPayload.metadata?.isClinic || 
+        originalPayload.metadata?.isClinic ||
         (originalPayload.service?.provider || "").toLowerCase().includes("clinic") ||
         (originalPayload.service?.title || "").toLowerCase().includes("clinic") ||
         (originalPayload.service?.type || "").toLowerCase().includes("clinic")
       );
       const assignedQueue = isClinic ? `Q${Math.floor(Math.random() * 4) + 1}` : undefined;
+      const facilityName = originalPayload.service?.provider || (isClinic ? "Bhavya Clinic" : "Surana Hospital");
+      const doctorName = originalPayload.service?.title || originalPayload.metadata?.doctorName || "Dr. Rohan Mehta";
+      const appointmentDate = originalPayload.service?.date || getDynamicFormattedDate(0);
+      const appointmentIsoDate = originalPayload.metadata?.isoDate || getDynamicIsoDate(0);
+      const appointmentTime = originalPayload.service?.time || (isClinic ? "09:00 AM - 10:00 AM" : "10:30 AM");
 
       const apptsKey = `mediverse_upcoming${userSuffix}`;
       const existingAppts = JSON.parse(localStorage.getItem(apptsKey)) || [];
       const newAppt = {
         id: `APT-${Math.floor(1000 + Math.random() * 9000)}`,
-        doctor: originalPayload.service?.title || "Dr. Rohan Mehta",
-        specialty: originalPayload.service?.subtitle || "General Physician",
-        facility: originalPayload.service?.provider || "CarePlus Clinic",
-        date: originalPayload.service?.date || "Today",
-        time: originalPayload.service?.time || (isClinic ? "09:00 AM - 10:00 AM" : "10:30 AM"),
+        doctor: doctorName,
+        specialty: originalPayload.service?.subtitle || originalPayload.metadata?.doctorSpecialty || "General Physician",
+        facility: facilityName,
+        date: appointmentDate,
+        time: appointmentTime,
         status: "CONFIRMED",
-        type: originalPayload.service?.type || (isClinic ? "In-Clinic Consultation" : "In-Person Consultation"),
+        type: originalPayload.service?.type || (isClinic ? "In-Clinic Consultation" : "In-Person Hospital Consultation"),
         txnId: result.transactionId,
         isClinic,
         queueNumber: assignedQueue,
+        syncedToBackend: false,
       };
-      localStorage.setItem(apptsKey, JSON.stringify([newAppt, ...existingAppts]));
 
-      // If Clinic, synchronously register in backend live queue and store live queue ticket
+      const patientName = originalPayload.customer?.name || session.name || "Patient";
+      const patientPhone = originalPayload.customer?.phone || session.phone || "";
+      const patientEmail = originalPayload.customer?.email || session.email || "";
+
       if (isClinic) {
         const liveTicket = {
           queueNumber: assignedQueue,
-          clinicName: originalPayload.service?.provider || "Clinic",
-          doctorName: originalPayload.service?.title || "Doctor",
-          date: originalPayload.service?.date || "Today",
-          time: originalPayload.service?.time || "09:00 AM - 10:00 AM",
+          clinicName: facilityName,
+          doctorName,
+          date: appointmentDate,
+          time: appointmentTime,
           patientsAhead: 1,
           estimatedWait: "15-20 mins",
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         };
-        try {
-          localStorage.setItem("mediverse_live_queue", JSON.stringify(liveTicket));
-          fetch("http://localhost:5000/api/clinic/appointments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              clinicId: originalPayload.metadata?.facilityId || "CLINIC-1",
-              doctorId: originalPayload.metadata?.doctorId || "DOC-202",
-              date: originalPayload.service?.date || new Date().toISOString().split("T")[0],
-              startTime: originalPayload.service?.time || "09:00 AM - 10:00 AM",
-              patientName: originalPayload.customer?.name || "Patient",
-              patientPhone: originalPayload.customer?.phone || "+91 98200 00000",
-              patientEmail: originalPayload.customer?.email || "patient@mediverse.com",
-              notes: `Universal Payment Checkout Booking (${result.transactionId})`
-            })
-          }).then(res => res.json()).then(qData => {
-            if (qData && (qData.queueNumber || qData.queueEntry)) {
-              const qNum = qData.queueNumber || (qData.queueEntry && qData.queueEntry.queueNumber) || assignedQueue;
-              localStorage.setItem("mediverse_live_queue", JSON.stringify({
+        localStorage.setItem("mediverse_live_queue", JSON.stringify(liveTicket));
+
+        const qData = await postAppointmentSafely(
+          `${BACKEND_URL}/api/clinic/appointments`,
+          {
+            clinicId: originalPayload.metadata?.facilityId || "CLINIC-15",
+            doctorId: originalPayload.metadata?.doctorId || "DOC-202",
+            date: appointmentIsoDate,
+            startTime: appointmentTime,
+            patientName,
+            patientPhone,
+            patientEmail,
+            notes: `Universal Payment Checkout Booking (${result.transactionId})`,
+          },
+          token
+        );
+
+        if (qData) {
+          newAppt.syncedToBackend = true;
+          if (qData.queueNumber || qData.queueEntry) {
+            const qNum = qData.queueNumber || (qData.queueEntry && qData.queueEntry.queueNumber) || assignedQueue;
+            newAppt.queueNumber = qNum;
+            localStorage.setItem(
+              "mediverse_live_queue",
+              JSON.stringify({
                 ...liveTicket,
                 queueNumber: qNum,
                 patientsAhead: qData.patientsAhead !== undefined ? qData.patientsAhead : 1,
-                estimatedWait: qData.estimatedWait || "15 mins"
-              }));
-            }
-          }).catch(() => {});
-        } catch (e) {
-          console.warn("Clinic queue sync notice:", e);
+                estimatedWait: qData.estimatedWait || "15 mins",
+              })
+            );
+          }
+        }
+      } else {
+        // Hospital Doctor appointment persistence via unified endpoint
+        const hData = await postAppointmentSafely(
+          `${BACKEND_URL}/api/appointments`,
+          {
+            hospitalId: originalPayload.metadata?.facilityId || originalPayload.metadata?.hospitalId || "HOSP-3",
+            clinicId: originalPayload.metadata?.facilityId || originalPayload.metadata?.hospitalId || "HOSP-3",
+            facilityName,
+            doctorId: originalPayload.metadata?.doctorId || "DR-MV-1042",
+            doctorName,
+            specialty: newAppt.specialty,
+            date: appointmentIsoDate,
+            startTime: appointmentTime,
+            time: appointmentTime,
+            patientName,
+            patientPhone,
+            patientEmail,
+            type: newAppt.type,
+            status: "scheduled",
+            paymentStatus: "paid",
+            transactionId: result.transactionId,
+            notes: `Universal Payment Checkout Hospital Booking (${result.transactionId})`,
+          },
+          token
+        );
+
+        if (hData) {
+          newAppt.syncedToBackend = true;
         }
       }
+
+      localStorage.setItem(apptsKey, JSON.stringify([newAppt, ...existingAppts]));
     }
 
     // 3. If Pharmacy Order, register in medicine orders
@@ -417,7 +524,7 @@ export function recordCompletedPayment(result, originalPayload) {
       const newOrder = {
         id: `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
         date: result.timestamp,
-        facility: originalPayload.service?.provider || "Apollo Pharmacy",
+        facility: originalPayload.service?.provider || "Somaiya Medical Center",
         items: itemNames,
         total: result.amount,
         status: "Processing",

@@ -6,7 +6,7 @@ import {
   Phone, Shield, ShieldCheck, Sparkles, Stethoscope, Edit, Eye, EyeOff, MoreVertical, Filter,
   ArrowRight, ClipboardList, CreditCard, LogOut, Home, Check, Info, Building2,
   Syringe, CalendarDays, Pill, Clock, FileBarChart, Trash2, Send, MessageSquare, Map, Boxes,
-  Truck, Ambulance, Zap, BadgeCheck, QrCode, Copy, Lock, RefreshCw
+  Truck, Ambulance, Zap, BadgeCheck, QrCode, Copy, Lock, RefreshCw, Paperclip, FileCheck, CheckCheck
 } from "lucide-react";
 import QRCode from "qrcode";
 import { io } from "socket.io-client";
@@ -19,30 +19,35 @@ import { BACKEND_URL } from "./apiConfig";
 /* DESIGN TOKENS                                                       */
 /* ------------------------------------------------------------------ */
 const FONTS = `
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap');
-.mv-root { font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif; }
-.mv-display { font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif; }
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+.mv-root { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif; color: #181C1A; }
+.mv-serif { font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: -0.015em; }
+.mv-display { font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: -0.015em; }
+.mv-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
 .mv-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-.mv-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+.mv-scroll::-webkit-scrollbar-thumb { background: #CFC7B8; border-radius: 9999px; }
+.mv-scroll::-webkit-scrollbar-thumb:hover { background: #9A6B42; }
 @keyframes mv-pulse-line { 0% { stroke-dashoffset: 240; } 100% { stroke-dashoffset: 0; } }
 .mv-pulse-path { stroke-dasharray: 240; animation: mv-pulse-line 2.6s linear infinite; }
-@keyframes mv-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-.mv-fade-up { animation: mv-fade-up 0.35s ease both; }
+@keyframes mv-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.mv-fade-up { animation: mv-fade-up 0.35s ease; }
 .mv-select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23575B56' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1rem;
   padding-right: 2.25rem !important;
 }
 .mv-select:hover {
-  border-color: #f59e0b;
-  background-color: #f8fafc;
+  border-color: #9A6B42;
+  background-color: #EDE8DF;
 }
 .mv-select:focus {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 2px #fef3c7;
+  border-color: #2F5D50;
+  box-shadow: 0 0 0 2px #E3ECE8;
 }
 /* Mobile safe-area support for iPhone notch & home indicator */
 .mv-root {
@@ -56,13 +61,13 @@ const FONTS = `
 html { scroll-behavior: smooth; }
 /* Prevent iOS text size inflation */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Sidebar matching bg */
+.mv-sidebar-matching { background: #FCFBF8; border-right: 1px solid #DFD9CE; }
 /* Better touch targets on mobile */
 @media (max-width: 640px) {
   button, a, [role="button"] { min-height: 36px; }
   input, select, textarea { font-size: 16px !important; }
 }
-/* Sidebar matching bg */
-.mv-sidebar-matching { background: #ffffff; border-right: 1px solid #e2e8f0; }
 /* Orb decorations hide on mobile to save paint */
 @media (max-width: 640px) {
   .mv-orb-hide { display: none; }
@@ -286,10 +291,147 @@ export const DEFAULT_MEDICAL_REPORTS = [
   { id: "rep-5", name: "Chest X-Ray PA View", lab: "Lilavati Imaging & Radiology", date: "14 Jan 2026", status: "Normal" },
 ];
 
+const ROLE_PORTAL = {
+  patient: "/patient.html",
+  medical: "/medical.html",
+  clinic: "/clinic.html",
+  hospital: "/hospital.html",
+  doctor: "/doctor.html",
+  bloodbank: "/bloodbank.html",
+};
+
+function getPatientAuthToken() {
+  try {
+    const s = JSON.parse(localStorage.getItem("mediverse_session"));
+    return (
+      s?.token ||
+      localStorage.getItem("mediverse_token") ||
+      (s?.email ? localStorage.getItem(`token_${s.email}`) : "") ||
+      ""
+    );
+  } catch {
+    return localStorage.getItem("mediverse_token") || "";
+  }
+}
+
+function getAuthHeaders(includeJson = false) {
+  const token = getPatientAuthToken();
+  return {
+    ...(includeJson ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+async function syncPatientRecordToBackend(recordType, title, data, recordedDate) {
+  if (!getPatientAuthToken()) return null;
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/patient/records`, {
+      method: "POST",
+      headers: getAuthHeaders(true),
+      body: JSON.stringify({
+        recordType,
+        title,
+        data,
+        recordedDate: recordedDate || new Date().toISOString().split("T")[0]
+      })
+    });
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return null;
+}
+
+async function updatePatientRecordOnBackend(backendId, payload) {
+  if (!backendId || !getPatientAuthToken()) return null;
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/patient/records/${backendId}`, {
+      method: "PUT",
+      headers: getAuthHeaders(true),
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return null;
+}
+
+async function deletePatientRecordFromBackend(backendId) {
+  if (!backendId || !getPatientAuthToken()) return false;
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/patient/records/${backendId}`, {
+      method: "DELETE",
+      headers: getAuthHeaders()
+    });
+    return res.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+function normalizePatientChatMessage(m, fallbackRoom = "") {
+  if (!m || typeof m !== "object") return null;
+  const role = m.senderRole || m.sender || "doctor";
+  const isPat = String(role).toLowerCase() === "patient";
+  const ts = m.timestamp || m.createdAt || new Date().toISOString();
+  return {
+    id: m.id || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    roomId: m.roomId || m.conversationId || fallbackRoom,
+    conversationId: m.conversationId || m.roomId || fallbackRoom,
+    sender: isPat ? "patient" : "doctor",
+    senderRole: isPat ? "patient" : "doctor",
+    senderName: m.senderName || (isPat ? "Patient" : "Doctor"),
+    recipientName: m.recipientName || "",
+    doctorId: m.doctorId ? String(m.doctorId) : "",
+    doctorName: m.doctorName || (!isPat ? m.senderName : m.recipientName) || "",
+    text: m.text || m.message || m.content || "",
+    messageType: m.messageType || (m.attachmentUrl && String(m.attachmentMime || "").startsWith("image/") ? "image" : m.reportData ? "report" : "text"),
+    attachmentName: m.attachmentName || m.fileName || "",
+    attachmentUrl: m.attachmentUrl || m.dataUrl || "",
+    attachmentMime: m.attachmentMime || m.mimeType || "",
+    reportData: m.reportData || null,
+    timestamp: ts,
+    time: m.time || new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    read: Boolean(m.read || m.isRead || m.status === "Read" || m.readAt),
+    readAt: m.readAt || null,
+    status: m.read || m.isRead || m.status === "Read" ? "Read" : "Sent"
+  };
+}
+
+function normalizeEhrDoc(doc) {
+  const category = doc?.category || doc?.type || "Clinical Document";
+  const type = doc?.type || doc?.category || "Clinical Document";
+  return {
+    ...doc,
+    id: doc?.id || `ehr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: doc?.name || doc?.fileName || "Clinical Document",
+    type,
+    category,
+    doctor: doc?.doctor || doc?.facility || "MediVerse Care",
+    date: doc?.date || new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+  };
+}
+
+function normalizeReminder(r) {
+  const medName = r?.name || r?.medicine || r?.medicineName || "Medication";
+  return {
+    ...r,
+    name: medName,
+    medicine: r?.medicine || medName,
+    taken: Boolean(r?.taken),
+  };
+}
+
+function normalizeVaccination(v) {
+  const vacName = v?.name || v?.vaccine || "Vaccination";
+  return {
+    ...v,
+    name: vacName,
+    vaccine: v?.vaccine || vacName,
+  };
+}
+
 export const DEFAULT_EHR_DOCS = [
-  { id: "ehr-1", name: "Discharge Summary — Acute Bronchitis", category: "Hospital Records", doctor: "Dr. Rohan Mehta", date: "14 Jul 2026", facility: "Apollo Hospital Bandra" },
-  { id: "ehr-2", name: "Cardiology Consultation Note & ECG", category: "Consultations", doctor: "Dr. Rohan Mehta", date: "02 Jul 2026", facility: "Apollo Hospital Bandra" },
-  { id: "ehr-3", name: "Annual Health Checkup Summary", category: "Preventive Care", doctor: "Dr. Sneha Patil", date: "15 Jan 2026", facility: "Bandra Wellness Clinic" },
+  { id: "ehr-1", name: "Discharge Summary — Acute Bronchitis", type: "Hospital Records", category: "Hospital Records", doctor: "Dr. Rohan Mehta", date: "14 Jul 2026", facility: "Apollo Hospital Bandra" },
+  { id: "ehr-2", name: "Cardiology Consultation Note & ECG", type: "Consultations", category: "Consultations", doctor: "Dr. Rohan Mehta", date: "02 Jul 2026", facility: "Apollo Hospital Bandra" },
+  { id: "ehr-3", name: "Annual Health Checkup Summary", type: "Preventive Care", category: "Preventive Care", doctor: "Dr. Sneha Patil", date: "15 Jan 2026", facility: "Bandra Wellness Clinic" },
 ];
 
 export const DEFAULT_MEDICAL_HISTORY = [
@@ -299,14 +441,14 @@ export const DEFAULT_MEDICAL_HISTORY = [
 ];
 
 export const DEFAULT_REMINDERS = [
-  { id: "rem-1", medicine: "Dolo 650", dosage: "1 tablet after meals", frequency: "Twice daily (Morning & Night)", time: "09:00 AM, 09:00 PM", status: "Active" },
-  { id: "rem-2", medicine: "Cetirizine 10mg", dosage: "1 tablet before sleep", frequency: "Once daily (Bedtime)", time: "10:00 PM", status: "Active" },
+  { id: "rem-1", name: "Dolo 650", medicine: "Dolo 650", dosage: "1 tablet after meals", frequency: "Twice daily (Morning & Night)", time: "09:00 AM, 09:00 PM", status: "Active", taken: false },
+  { id: "rem-2", name: "Cetirizine 10mg", medicine: "Cetirizine 10mg", dosage: "1 tablet before sleep", frequency: "Once daily (Bedtime)", time: "10:00 PM", status: "Active", taken: false },
 ];
 
 export const DEFAULT_VACCINATIONS = [
-  { id: "vac-1", vaccine: "COVID-19 Booster (Covishield)", date: "15 Dec 2023", center: "KEM Government Hospital", batch: "COV-9921", status: "Completed" },
-  { id: "vac-2", vaccine: "Influenza / Flu Quadrivalent", date: "10 Oct 2025", center: "Apollo Hospital Bandra", batch: "FLU-4412", status: "Completed" },
-  { id: "vac-3", vaccine: "Hepatitis B Booster Dose", date: "04 May 2024", center: "Bandra Wellness Clinic", batch: "HEP-1102", status: "Completed" },
+  { id: "vac-1", name: "COVID-19 Booster (Covishield)", vaccine: "COVID-19 Booster (Covishield)", date: "15 Dec 2023", center: "KEM Government Hospital", batch: "COV-9921", status: "Completed" },
+  { id: "vac-2", name: "Influenza / Flu Quadrivalent", vaccine: "Influenza / Flu Quadrivalent", date: "10 Oct 2025", center: "Apollo Hospital Bandra", batch: "FLU-4412", status: "Completed" },
+  { id: "vac-3", name: "Hepatitis B Booster Dose", vaccine: "Hepatitis B Booster Dose", date: "04 May 2024", center: "Bandra Wellness Clinic", batch: "HEP-1102", status: "Completed" },
 ];
 
 export const DEFAULT_ALLERGIES = [
@@ -412,6 +554,7 @@ const NAV = [
     group: "Care",
     items: [
       { id: "appointments", label: "Appointments & Pharmacy", icon: CalendarDays },
+      { id: "doctor_chat", label: "Doctor Chat", icon: MessageSquare },
       { id: "reminders", label: "Medicine Reminder", icon: Pill },
       { id: "meds_ai", label: "Medicine Info AI", icon: Sparkles },
     ],
@@ -450,7 +593,7 @@ function ToastContainer() {
   
   if (!toast) return null;
   return (
-    <div className={`fixed bottom-4 right-4 px-4 py-3 rounded-xl shadow-xl text-white font-medium text-sm flex items-center gap-2 z-[9999] animate-fade-up ${toast.type === 'error' ? 'bg-red-500' : 'bg-slate-800'}`}>
+    <div className={`fixed bottom-4 right-4 px-4 py-3 rounded-xl border shadow-lg font-medium text-sm flex items-center gap-2 z-[9999] animate-fade-up ${toast.type === 'error' ? 'bg-[#A95335] border-[#8E432A] text-[#FCFBF8]' : 'bg-[#181C1A] border-[#2F5D50]/50 text-[#FCFBF8]'}`}>
       {toast.message}
     </div>
   );
@@ -459,15 +602,15 @@ function ToastContainer() {
 
 function Badge({ children, tone = "amber" }) {
   const tones = {
-    blue: "bg-amber-50 text-amber-700 border-amber-200",
-    emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    amber: "bg-amber-50 text-amber-700 border-amber-200",
-    red: "bg-rose-50 text-rose-700 border-rose-200",
-    slate: "bg-slate-100 text-slate-600 border-slate-200",
-    cyan: "bg-amber-50 text-amber-700 border-amber-200",
+    blue: "bg-[#EDE8DF] text-[#181C1A] border-[#DFD9CE]",
+    emerald: "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]",
+    amber: "bg-[#F5EFE6] text-[#9A6B42] border-[#E4D5C1]",
+    red: "bg-[#F7ECE8] text-[#A95335] border-[#E8CFC6]",
+    slate: "bg-[#EDE8DF] text-[#575B56] border-[#DFD9CE]",
+    cyan: "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]",
   };
   return (
-    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${tones[tone] || tones.amber}`}>
+    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${tones[tone] || tones.amber}`}>
       {children}
     </span>
   );
@@ -477,15 +620,15 @@ function statusTone(status) {
   const map = {
     Confirmed: "emerald", Pending: "amber", Completed: "slate", Active: "emerald",
     "Up to date": "emerald", "Due soon": "amber", Managed: "amber", Resolved: "slate",
-    Reviewed: "emerald", Severe: "red", Moderate: "amber", Mild: "amber", Paid: "emerald",
-    Success: "emerald"
+    Reviewed: "emerald", Severe: "red", High: "red", Moderate: "amber", Mild: "amber",
+    Unknown: "slate", Paid: "emerald", Success: "emerald", Normal: "emerald", Review: "amber"
   };
   return map[status] || "amber";
 }
 
 function Card({ children, className = "" }) {
   return (
-    <div className={`bg-white rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all duration-300 ${className}`}>
+    <div className={`bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] shadow-[0_1px_2px_rgba(24,28,26,0.03)] hover:border-[#CFC7B8] transition-all duration-300 ${className}`}>
       {children}
     </div>
   );
@@ -495,15 +638,16 @@ function SectionCard({ title, subtitle, icon: Icon, action, children, className 
   return (
     <Card className={`p-5 sm:p-6 mv-fade-up ${className}`}>
       {(title || action) && (
-        <div className="flex items-start justify-between mb-5">
+        <div className="flex items-start justify-between gap-3 mb-5 pb-3.5 border-b border-[#EDE8DF]">
           <div className="flex items-center gap-3">
             {Icon && (
-              <div className="h-10 w-10 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0 shadow-2xs">
-                <Icon size={18} />
+              <div className="h-10 w-10 rounded-xl bg-[#EDE8DF] text-[#9A6B42] border border-[#DFD9CE] flex items-center justify-center shrink-0">
+                <Icon size={18} strokeWidth={1.6} />
               </div>
             )}
             <div>
-              <h3 className="font-black text-slate-900 text-base">{title}</h3>
+              <h3 className="mv-serif font-semibold text-[#181C1A] text-xl leading-tight">{title}</h3>
+              {subtitle && <p className="text-xs text-[#575B56] mt-0.5">{subtitle}</p>}
             </div>
           </div>
           {action}
@@ -515,28 +659,27 @@ function SectionCard({ title, subtitle, icon: Icon, action, children, className 
 }
 
 function StatCard({ icon: Icon, label, value, sub, trend, tone = "amber" }) {
-  const tones = {
-    blue: "from-amber-500 to-orange-500",
-    cyan: "from-amber-500 to-orange-500",
-    emerald: "from-emerald-500 to-emerald-600",
-    amber: "from-amber-500 to-orange-500",
+  const iconTones = {
+    blue: "bg-[#EDE8DF] text-[#181C1A] border-[#DFD9CE]",
+    cyan: "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]",
+    emerald: "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]",
+    amber: "bg-[#F5EFE6] text-[#9A6B42] border-[#E4D5C1]",
   };
   return (
     <Card className="p-5 relative overflow-hidden mv-fade-up">
-      <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br ${tones[tone] || tones.amber} opacity-10`} />
       <div className="flex items-center justify-between">
-        <div className={`h-10 w-10 rounded-xl bg-gradient-to-br ${tones[tone] || tones.amber} text-white flex items-center justify-center shadow-sm`}>
-          <Icon size={18} />
+        <div className={`h-10 w-10 rounded-xl border flex items-center justify-center ${iconTones[tone] || iconTones.amber}`}>
+          <Icon size={18} strokeWidth={1.6} />
         </div>
         {trend && (
-          <span className={`text-xs font-semibold flex items-center gap-0.5 ${trend > 0 ? "text-emerald-600" : "text-red-500"}`}>
+          <span className={`mv-mono text-xs font-semibold flex items-center gap-0.5 ${trend > 0 ? "text-[#2F5D50]" : "text-[#A95335]"}`}>
             {trend > 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />} {Math.abs(trend)}%
           </span>
         )}
       </div>
-      <p className="text-2xl font-bold text-slate-800 mt-3 mv-display">{value}</p>
-      <p className="text-xs text-slate-500 mt-1">{label}</p>
-      {sub && <p className="text-[11px] text-slate-400 mt-1">{sub}</p>}
+      <p className="mv-mono text-2xl font-semibold text-[#181C1A] mt-3.5">{value}</p>
+      <p className="text-xs font-semibold text-[#575B56] mt-1">{label}</p>
+      {sub && <p className="text-[11px] text-[#8A8D86] mt-1">{sub}</p>}
     </Card>
   );
 }
@@ -544,11 +687,11 @@ function StatCard({ icon: Icon, label, value, sub, trend, tone = "amber" }) {
 function EmptyState({ icon: Icon = Info, title, detail }) {
   return (
     <div className="flex flex-col items-center justify-center text-center py-12 px-4">
-      <div className="h-12 w-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-        <Icon size={20} />
+      <div className="h-12 w-12 rounded-full bg-[#EDE8DF] border border-[#DFD9CE] text-[#8A8D86] flex items-center justify-center mb-3">
+        <Icon size={20} strokeWidth={1.5} />
       </div>
-      <p className="text-sm font-semibold text-slate-600">{title}</p>
-      {detail && <p className="text-xs text-slate-400 mt-1 max-w-xs">{detail}</p>}
+      <p className="text-sm font-semibold text-[#181C1A]">{title}</p>
+      {detail && <p className="text-xs text-[#575B56] mt-1 max-w-xs">{detail}</p>}
     </div>
   );
 }
@@ -559,13 +702,13 @@ function Table({ columns, rows, renderRow }) {
     <div className="overflow-x-auto mv-scroll -mx-1">
       <table className="w-full text-sm min-w-[560px]">
         <thead>
-          <tr className="text-left text-slate-400 text-xs uppercase tracking-wide border-b border-slate-100">
+          <tr className="text-left text-[#8A8D86] text-[11px] uppercase tracking-[0.1em] border-b border-[#DFD9CE]">
             {columns.map((c) => (
-              <th key={c} className="py-2 px-3 font-semibold">{c}</th>
+              <th key={c} className="py-2.5 px-3 font-semibold">{c}</th>
             ))}
           </tr>
         </thead>
-        <tbody>{rows.map((row, i) => renderRow(row, i))}</tbody>
+        <tbody className="divide-y divide-[#EDE8DF]">{rows.map((row, i) => renderRow(row, i))}</tbody>
       </table>
     </div>
   );
@@ -578,9 +721,9 @@ function PrimaryButton({ children, icon: Icon, onClick, className = "", type = "
       disabled={disabled}
       type={type}
       onClick={onClick}
-      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-semibold shadow-sm shadow-amber-500/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs sm:text-sm font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
     >
-      {Icon && <Icon size={16} />} {children}
+      {Icon && <Icon size={15} strokeWidth={1.75} />} {children}
     </button>
   );
 }
@@ -590,18 +733,19 @@ function GhostButton({ children, icon: Icon, onClick, className = "", type = "bu
     <button
       type={type}
       onClick={onClick}
-      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] transition-all cursor-pointer ${className}`}
+      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] text-xs sm:text-sm font-medium hover:bg-[#EDE8DF] hover:border-[#CFC7B8] active:scale-[0.98] transition-all cursor-pointer ${className}`}
     >
-      {Icon && <Icon size={15} />} {children}
+      {Icon && <Icon size={15} strokeWidth={1.6} />} {children}
     </button>
   );
 }
 
 function PageHeader({ title, subtitle, action }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/60 mb-8 mv-fade-up">
+    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#DFD9CE] mb-7 mv-fade-up">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{title}</h1>
+        <h1 className="mv-serif text-3xl sm:text-4xl font-semibold text-[#181C1A] tracking-tight leading-tight">{title}</h1>
+        {subtitle && <p className="text-xs sm:text-sm text-[#575B56] mt-1">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -612,20 +756,21 @@ function PasswordInput({ value, onChange, placeholder, required = false, label }
   const [show, setShow] = useState(false);
   return (
     <div className="space-y-1">
-      {label && <label className="block text-xs font-semibold text-slate-500 mb-1">{label}</label>}
-      <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
+      {label && <label className="block text-xs font-semibold text-[#575B56] mb-1">{label}</label>}
+      <div className="relative flex items-center bg-[#FCFBF8] rounded-xl border border-[#DFD9CE] focus-within:ring-2 focus-within:ring-[#E3ECE8] focus-within:border-[#2F5D50] transition-all">
         <input
           required={required}
           type={show ? "text" : "password"}
           placeholder={placeholder}
-          className="w-full text-sm px-3 py-2 bg-transparent outline-none pr-10 text-slate-700"
+          className="w-full text-sm px-3 py-2 bg-transparent outline-none pr-10 text-[#181C1A] placeholder:text-[#8A8D86]"
           value={value}
           onChange={onChange}
         />
         <button
           type="button"
           onClick={() => setShow(!show)}
-          className="absolute right-3 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
+          aria-label={show ? "Hide password" : "Show password"}
+          className="absolute right-3 text-[#8A8D86] hover:text-[#181C1A] focus:outline-none cursor-pointer"
         >
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
@@ -649,13 +794,25 @@ function getGoogleMapsLink(name, address) {
 }
 
 // PDF Document Generation/Download Simulator
-function simulatePDFDownload(reportName) {
-  const dummyPDF = `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << >> >>\nendobj\n4 0 obj\n<< /Length 75 >>\nstream\nBT /F1 20 Tf 50 700 Td (MediVerse Diagnostics Laboratory Record) Tj ET\nBT /F1 12 Tf 50 670 Td (Patient: Ananya Sharma   ID: MV-PT-208471) Tj ET\nBT /F1 14 Tf 50 630 Td (Diagnostic Report: ${reportName}) Tj ET\nendstream\nendobj\nxref\n0 5\n0000000000 65535 f\n0000000010 00000 n\n0000000059 00000 n\n0000000118 00000 n\n0000000222 00000 n\ntrailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n346\n%%EOF`;
+function simulatePDFDownload(reportName, patientObj = null, dataUrl = null) {
+  if (dataUrl) {
+    const link = document.createElement("a");
+    link.href = dataUrl;
+    link.download = reportName.replace(/\s+/g, "_");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return;
+  }
+  const pName = (patientObj?.name || "Patient").replace(/[()]/g, "");
+  const pId = (patientObj?.id || "MV-PT").replace(/[()]/g, "");
+  const safeReport = String(reportName || "Clinical Report").replace(/[()]/g, "");
+  const dummyPDF = `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << >> >>\nendobj\n4 0 obj\n<< /Length 140 >>\nstream\nBT /F1 20 Tf 50 700 Td (MediVerse Diagnostics Laboratory Record) Tj ET\nBT /F1 12 Tf 50 670 Td (Patient: ${pName}   ID: ${pId}) Tj ET\nBT /F1 14 Tf 50 630 Td (Diagnostic Report: ${safeReport}) Tj ET\nendstream\nendobj\nxref\n0 5\n0000000000 65535 f\n0000000010 00000 n\n0000000059 00000 n\n0000000118 00000 n\n0000000222 00000 n\ntrailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n411\n%%EOF`;
   const blob = new Blob([dummyPDF], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
   const tempLink = document.createElement("a");
   tempLink.href = url;
-  tempLink.download = `${reportName.replace(/\s+/g, "_")}_Record.pdf`;
+  tempLink.download = `${safeReport.replace(/\s+/g, "_")}_Record.pdf`;
   document.body.appendChild(tempLink);
   tempLink.click();
   document.body.removeChild(tempLink);
@@ -702,39 +859,57 @@ function DashboardPage({
 
   return (
     <div className="space-y-8 animate-fade-up">
-      {/* Hero Welcome Command Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white p-7 sm:p-9 shadow-lg shadow-amber-500/15">
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-white/20 via-amber-200/10 to-transparent rounded-full blur-[90px] pointer-events-none -translate-y-1/2 translate-x-1/3" />
-        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-orange-400/20 rounded-full blur-[80px] pointer-events-none translate-y-1/3" />
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 border border-white/30 text-white text-xs font-bold backdrop-blur-sm">
-                <Heart size={12} className="text-rose-200 fill-rose-200" /> Blood Group: {patient.bloodGroup || "O+"}
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 border border-white/30 text-white text-xs font-bold backdrop-blur-sm">
-                Age: {patient.age ? `${patient.age} yrs` : "—"}{patient.gender ? ` (${patient.gender})` : ""}
-              </span>
-            </div>
-
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-              Welcome back, {patient.name ? patient.name.split(" ")[0] : "Patient"} 👋
+      {/* Warm Ivory Editorial Suite Header */}
+      <div className="rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] p-6 sm:p-8 shadow-[0_1px_3px_rgba(24,28,26,0.03)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9A6B42]">
+              PATIENT HEALTH SUITE
+            </p>
+            <h1 className="mv-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#181C1A] leading-tight">
+              Good day, {patient.name ? patient.name.split(" ")[0] : "Patient"}
             </h1>
+
+            <div className="pt-3.5 mt-3 border-t border-[#DFD9CE] flex flex-wrap items-center gap-y-2 text-xs">
+              <div className="flex items-center gap-1.5 pr-4 border-r border-[#DFD9CE]">
+                <span className="text-[#8A8D86]">Blood Group</span>
+                <span className="mv-mono font-medium text-[#181C1A]">{patient.bloodGroup || "O+"}</span>
+              </div>
+              <div className="flex items-center gap-1.5 px-4 border-r border-[#DFD9CE]">
+                <span className="text-[#8A8D86]">Age</span>
+                <span className="mv-mono font-medium text-[#181C1A]">
+                  {patient.age ? `${patient.age} yrs` : "—"}{patient.gender ? ` · ${patient.gender}` : ""}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 px-4 border-r border-[#DFD9CE]">
+                <span className="text-[#8A8D86]">Vault:</span>
+                <span className="inline-flex items-center gap-1 mv-mono font-medium text-[#2F5D50]">
+                  <ShieldCheck size={13} strokeWidth={1.6} /> ABDM Verified
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 pl-4">
+                <span className="text-[#8A8D86]">Sync:</span>
+                <span className="inline-flex items-center gap-1.5 mv-mono font-medium text-[#2F5D50]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#2F5D50]" /> Live
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap gap-3 shrink-0">
             <button
-              onClick={onStartBooking}
-              className="px-5 py-3 rounded-2xl bg-white text-amber-700 hover:bg-amber-50 text-xs sm:text-sm font-extrabold shadow-md active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+              type="button"
+              onClick={() => onStartBooking("All")}
+              className="px-5 py-2.5 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs sm:text-sm font-semibold shadow-xs active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
             >
-              <CalendarDays size={16} /> Book / Order Care
+              <CalendarDays size={15} strokeWidth={1.6} /> Book Visit
             </button>
             <button
+              type="button"
               onClick={() => go("meds_ai")}
-              className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-bold active:scale-95 transition-all flex items-center gap-2 cursor-pointer backdrop-blur-sm"
+              className="px-5 py-2.5 rounded-full bg-[#FCFBF8] hover:bg-[#EDE8DF] border border-[#DFD9CE] text-[#181C1A] text-xs sm:text-sm font-semibold active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
             >
-              <Sparkles size={15} className="text-amber-200" /> Medicine AI
+              <Sparkles size={15} strokeWidth={1.6} className="text-[#9A6B42]" /> Medicine AI
             </button>
           </div>
         </div>
@@ -742,46 +917,46 @@ function DashboardPage({
 
       {/* Live Active Queue Card */}
       {liveQueueTicket && (
-        <div className="p-6 rounded-3xl bg-gradient-to-br from-amber-500/10 via-orange-500/10 to-amber-500/5 border-2 border-amber-300 shadow-md animate-fade-up space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-amber-200/70">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping"></span>
-              <span className="text-xs font-bold text-slate-700">
-                Doctor: <strong className="text-slate-950 font-black">{liveQueueTicket.doctorName || "OPD Specialist"}</strong>
+        <div className="p-6 rounded-2xl bg-[#FCFBF8] border border-[#2F5D50]/35 shadow-[0_2px_12px_rgba(47,93,80,0.06)] animate-fade-up space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#DFD9CE]">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#2F5D50] animate-ping"></span>
+              <span className="text-xs font-medium text-[#575B56]">
+                Doctor: <strong className="text-[#181C1A] font-semibold">{liveQueueTicket.doctorName || "OPD Specialist"}</strong>
               </span>
             </div>
             {liveQueueTicket.timeStatus && (
-              <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-md">
+              <span className="mv-mono text-[11px] font-medium text-[#2F5D50] bg-[#E3ECE8] border border-[#C5D9D2] px-2.5 py-0.5 rounded-full">
                 {liveQueueTicket.timeStatus}
               </span>
             )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-            <div className="p-3.5 bg-white/95 rounded-2xl border border-amber-200/80 shadow-2xs">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Your Queue #</p>
-              <p className="text-2xl sm:text-3xl font-black text-amber-600 mt-0.5">{liveQueueTicket.queueNumber || "Q-1"}</p>
+            <div className="p-3.5 bg-[#F6F3EC] rounded-xl border border-[#DFD9CE]">
+              <p className="text-[10px] font-semibold text-[#8A8D86] uppercase tracking-[0.12em]">Your Queue #</p>
+              <p className="mv-mono text-2xl sm:text-3xl font-semibold text-[#9A6B42] mt-1">{liveQueueTicket.queueNumber || "Q-1"}</p>
             </div>
-            <div className="p-3.5 bg-white/95 rounded-2xl border border-amber-200/80 shadow-2xs">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Now Serving</p>
-              <p className="text-2xl sm:text-3xl font-black text-emerald-600 mt-0.5">{liveQueueTicket.nowServing || nowServingNumber || "Q-1"}</p>
+            <div className="p-3.5 bg-[#F6F3EC] rounded-xl border border-[#DFD9CE]">
+              <p className="text-[10px] font-semibold text-[#8A8D86] uppercase tracking-[0.12em]">Now Serving</p>
+              <p className="mv-mono text-2xl sm:text-3xl font-semibold text-[#2F5D50] mt-1">{liveQueueTicket.nowServing || nowServingNumber || "Q-1"}</p>
             </div>
-            <div className="p-3.5 bg-white/95 rounded-2xl border border-amber-200/80 shadow-2xs">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">People Ahead</p>
-              <p className="text-2xl sm:text-3xl font-black text-slate-800 mt-0.5">{liveQueueTicket.patientsAhead ?? 0}</p>
+            <div className="p-3.5 bg-[#F6F3EC] rounded-xl border border-[#DFD9CE]">
+              <p className="text-[10px] font-semibold text-[#8A8D86] uppercase tracking-[0.12em]">People Ahead</p>
+              <p className="mv-mono text-2xl sm:text-3xl font-semibold text-[#181C1A] mt-1">{liveQueueTicket.patientsAhead ?? 0}</p>
             </div>
-            <div className="p-3.5 bg-white/95 rounded-2xl border border-amber-200/80 shadow-2xs">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Estimated Wait</p>
-              <p className="text-lg sm:text-xl font-black text-amber-700 mt-1">{liveQueueTicket.estimatedWait || "~15 mins"}</p>
+            <div className="p-3.5 bg-[#F6F3EC] rounded-xl border border-[#DFD9CE]">
+              <p className="text-[10px] font-semibold text-[#8A8D86] uppercase tracking-[0.12em]">Estimated Wait</p>
+              <p className="mv-mono text-lg sm:text-xl font-semibold text-[#181C1A] mt-1.5">{liveQueueTicket.estimatedWait || "~15 mins"}</p>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2">
-            <div className="text-xs text-slate-600">
-              <span className="font-semibold text-slate-500">Appointment:</span>{" "}
-              <strong className="text-slate-900">{liveQueueTicket.time || liveQueueTicket.appointmentSlot || "Immediate / Walk-in QR Entry"}</strong>
+            <div className="text-xs text-[#575B56]">
+              <span className="font-medium text-[#8A8D86]">Appointment:</span>{" "}
+              <strong className="mv-mono text-[#181C1A] font-medium">{liveQueueTicket.time || liveQueueTicket.appointmentSlot || "Immediate / Walk-in QR Entry"}</strong>
               {liveQueueTicket.timeStatus && (
-                <span className="ml-2 text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
+                <span className="ml-2 mv-mono text-[11px] font-medium text-[#9A6B42] bg-[#F5EFE6] border border-[#E4D5C1] px-2 py-0.5 rounded-full">
                   {liveQueueTicket.timeStatus}
                 </span>
               )}
@@ -791,16 +966,16 @@ function DashboardPage({
               <button
                 type="button"
                 onClick={() => onViewQueue ? onViewQueue(liveQueueTicket) : go("appointments")}
-                className="flex-1 sm:flex-none px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                className="flex-1 sm:flex-none px-4 py-2 bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs font-semibold rounded-full cursor-pointer flex items-center justify-center gap-1.5 transition-all"
               >
-                <Eye size={14} /> View Queue
+                <Eye size={14} strokeWidth={1.6} /> View Queue
               </button>
               <button
                 type="button"
                 onClick={() => onCancelQueueTicket ? onCancelQueueTicket(liveQueueTicket) : null}
-                className="flex-1 sm:flex-none px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                className="flex-1 sm:flex-none px-4 py-2 bg-[#F7ECE8] hover:bg-[#E8CFC6]/50 text-[#A95335] border border-[#E8CFC6] text-xs font-semibold rounded-full cursor-pointer flex items-center justify-center gap-1.5 transition-all"
               >
-                <X size={14} /> Cancel
+                <X size={14} strokeWidth={1.6} /> Cancel
               </button>
             </div>
           </div>
@@ -812,20 +987,20 @@ function DashboardPage({
         {/* Card 1: Upcoming Consultations */}
         <div 
           onClick={() => go("appointments")}
-          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group relative overflow-hidden"
+          className="p-5 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#9A6B42]/60 shadow-[0_1px_2px_rgba(24,28,26,0.03)] transition-all cursor-pointer group relative overflow-hidden"
         >
           <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <CalendarDays size={20} />
+            <div className="h-10 w-10 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#9A6B42] flex items-center justify-center group-hover:bg-[#181C1A] group-hover:text-[#FCFBF8] transition-colors">
+              <CalendarDays size={18} strokeWidth={1.6} />
             </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 uppercase tracking-wider">
+            <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-[#EDE8DF] border border-[#DFD9CE] text-[#575B56] uppercase tracking-[0.12em]">
               Appointments
             </span>
           </div>
           <div className="mt-4">
-            <p className="text-3xl font-black text-slate-900 tracking-tight">{upcomingAppointments.length}</p>
-            <p className="text-xs font-bold text-slate-500 mt-1">Upcoming Consultations</p>
-            <p className="text-[11px] font-medium text-slate-400 mt-1.5 truncate">
+            <p className="mv-mono text-3xl font-semibold text-[#181C1A] tracking-tight">{upcomingAppointments.length}</p>
+            <p className="text-xs font-semibold text-[#575B56] mt-1">Upcoming Consultations</p>
+            <p className="text-[11px] text-[#8A8D86] mt-1.5 truncate">
               {nextApp ? `Next: ${nextApp.doctor} (${nextApp.date})` : "No visits scheduled"}
             </p>
           </div>
@@ -834,22 +1009,24 @@ function DashboardPage({
         {/* Card 2: Medicines Adherence */}
         <div 
           onClick={() => go("reminders")}
-          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-emerald-300 transition-all cursor-pointer group relative overflow-hidden"
+          className="p-5 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#2F5D50]/60 shadow-[0_1px_2px_rgba(24,28,26,0.03)] transition-all cursor-pointer group relative overflow-hidden"
         >
           <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Pill size={20} />
+            <div className="h-10 w-10 rounded-xl bg-[#E3ECE8] border border-[#C5D9D2] text-[#2F5D50] flex items-center justify-center group-hover:bg-[#2F5D50] group-hover:text-[#FCFBF8] transition-colors">
+              <Pill size={18} strokeWidth={1.6} />
             </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 uppercase tracking-wider">
+            <span className="mv-mono text-[10px] font-semibold px-2.5 py-1 rounded-full bg-[#E3ECE8] border border-[#C5D9D2] text-[#2F5D50] uppercase tracking-[0.1em]">
               {adherencePercent}% Taken
             </span>
           </div>
           <div className="mt-4">
-            <p className="text-3xl font-black text-slate-900 tracking-tight">{takenCount} <span className="text-lg text-slate-400 font-semibold">/ {totalCount}</span></p>
-            <p className="text-xs font-bold text-slate-500 mt-1">Daily Medicine Schedule</p>
-            <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
+            <p className="mv-mono text-3xl font-semibold text-[#181C1A] tracking-tight">
+              {takenCount} <span className="text-lg text-[#8A8D86] font-normal">/ {totalCount}</span>
+            </p>
+            <p className="text-xs font-semibold text-[#575B56] mt-1">Daily Medicine Schedule</p>
+            <div className="w-full bg-[#EDE8DF] rounded-full h-1.5 mt-2.5 overflow-hidden">
               <div 
-                className="bg-emerald-500 h-full rounded-full transition-all duration-500" 
+                className="bg-[#2F5D50] h-full rounded-full transition-all duration-500" 
                 style={{ width: `${adherencePercent}%` }} 
               />
             </div>
@@ -859,20 +1036,20 @@ function DashboardPage({
         {/* Card 3: Health Records Vault */}
         <div 
           onClick={() => go("reports")}
-          className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group relative overflow-hidden"
+          className="p-5 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#2F5D50]/60 shadow-[0_1px_2px_rgba(24,28,26,0.03)] transition-all cursor-pointer group relative overflow-hidden"
         >
           <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <FileBarChart size={20} />
+            <div className="h-10 w-10 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#181C1A] flex items-center justify-center group-hover:bg-[#181C1A] group-hover:text-[#FCFBF8] transition-colors">
+              <FileBarChart size={18} strokeWidth={1.6} />
             </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 uppercase tracking-wider">
+            <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-[#E3ECE8] border border-[#C5D9D2] text-[#2F5D50] uppercase tracking-[0.1em]">
               Encrypted Vault
             </span>
           </div>
           <div className="mt-4">
-            <p className="text-3xl font-black text-slate-900 tracking-tight">Verified</p>
-            <p className="text-xs font-bold text-slate-500 mt-1">PDF Reports & Lab EHR</p>
-            <p className="text-[11px] font-medium text-slate-400 mt-1.5 truncate">
+            <p className="mv-serif text-3xl font-semibold text-[#181C1A] tracking-tight">Verified</p>
+            <p className="text-xs font-semibold text-[#575B56] mt-1">PDF Reports & Lab EHR</p>
+            <p className="text-[11px] text-[#8A8D86] mt-1.5 truncate">
               Ready for 1-Click Download
             </p>
           </div>
@@ -884,18 +1061,18 @@ function DashboardPage({
         
         {/* Left Column (8 cols): Upcoming Appointments */}
         <div className="lg:col-span-8 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between pb-2 border-b border-[#DFD9CE]">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <CalendarDays size={18} />
+              <div className="h-9 w-9 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#9A6B42] flex items-center justify-center">
+                <CalendarDays size={17} strokeWidth={1.6} />
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-slate-900">Upcoming Appointments</h3>
+                <h3 className="mv-serif text-xl font-semibold text-[#181C1A]">Upcoming Appointments</h3>
               </div>
             </div>
             <button 
               onClick={() => go("appointments")} 
-              className="text-xs font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-xs font-semibold text-[#9A6B42] hover:text-[#181C1A] flex items-center gap-1 cursor-pointer transition-colors"
             >
               View All Appointments <ArrowRight size={14} />
             </button>
@@ -903,14 +1080,15 @@ function DashboardPage({
 
           <div className="space-y-3.5">
             {upcomingAppointments.length === 0 ? (
-              <div className="p-10 rounded-2xl bg-white border border-slate-200/90 text-center space-y-3">
-                <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                  <CalendarDays size={24} />
+              <div className="p-10 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] text-center space-y-3">
+                <div className="h-12 w-12 rounded-full bg-[#EDE8DF] border border-[#DFD9CE] text-[#8A8D86] flex items-center justify-center mx-auto">
+                  <CalendarDays size={22} strokeWidth={1.5} />
                 </div>
-                <p className="text-sm font-bold text-slate-700">No appointments scheduled</p>
+                <p className="text-sm font-semibold text-[#181C1A]">No appointments scheduled</p>
                 <button 
-                  onClick={onStartBooking} 
-                  className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl text-xs font-bold hover:from-amber-600 hover:to-orange-600 cursor-pointer shadow-sm shadow-amber-500/20"
+                  type="button"
+                  onClick={() => onStartBooking("All")} 
+                  className="px-5 py-2 bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] rounded-full text-xs font-semibold cursor-pointer transition-all"
                 >
                   Schedule Appointment
                 </button>
@@ -919,47 +1097,47 @@ function DashboardPage({
               upcomingAppointments.slice(0, 3).map((a) => (
                 <div 
                   key={a.id} 
-                  className="p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-200 hover:shadow-md transition-all space-y-4 shadow-2xs"
+                  className="p-5 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#CFC7B8] transition-all space-y-4"
                 >
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div className="flex items-center gap-3.5">
-                      <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center font-black text-sm shadow-sm">
+                      <div className="h-12 w-12 rounded-xl bg-[#181C1A] text-[#FCFBF8] flex items-center justify-center font-semibold text-sm mv-serif">
                         {a.doctor.split(" ").slice(-1)[0][0]}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-extrabold text-slate-900">{a.doctor}</h4>
-                          <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="text-sm font-semibold text-[#181C1A]">{a.doctor}</h4>
+                          <span className="text-[10px] font-semibold text-[#2F5D50] bg-[#E3ECE8] px-2.5 py-0.5 rounded-full border border-[#C5D9D2]">
                             {a.specialty}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {a.facility} • <span className="font-semibold text-slate-700">{a.mode}</span>
+                        <p className="text-xs text-[#575B56] mt-0.5">
+                          {a.facility} · <span className="font-semibold text-[#181C1A]">{a.mode}</span>
                         </p>
                       </div>
                     </div>
 
-                    <div className="sm:text-right bg-slate-50 sm:bg-transparent p-2 sm:p-0 rounded-xl w-full sm:w-auto">
-                      <p className="text-xs font-extrabold text-slate-800">{a.date}</p>
-                      <p className="text-xs font-bold text-amber-600">{a.time}</p>
+                    <div className="sm:text-right bg-[#F6F3EC] sm:bg-transparent p-2.5 sm:p-0 rounded-xl w-full sm:w-auto">
+                      <p className="mv-mono text-xs font-semibold text-[#181C1A]">{a.date}</p>
+                      <p className="mv-mono text-xs font-medium text-[#9A6B42]">{a.time}</p>
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <div className="pt-3 border-t border-[#EDE8DF] flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-4 text-xs">
                       <a 
                         href={`tel:${a.phone}`} 
-                        className="flex items-center gap-1.5 font-bold text-slate-600 hover:text-amber-600 transition-colors"
+                        className="mv-mono flex items-center gap-1.5 font-medium text-[#575B56] hover:text-[#181C1A] transition-colors"
                       >
-                        <Phone size={13} className="text-amber-500" /> {a.phone}
+                        <Phone size={13} strokeWidth={1.6} className="text-[#9A6B42]" /> {a.phone}
                       </a>
                       <a 
                         href={getGoogleMapsLink(a.facility, "")} 
                         target="_blank" 
                         rel="noreferrer" 
-                        className="flex items-center gap-1 font-bold text-amber-600 hover:underline"
+                        className="flex items-center gap-1 font-semibold text-[#2F5D50] hover:underline"
                       >
-                        <Map size={13} className="text-amber-500" /> Directions on Maps
+                        <Map size={13} strokeWidth={1.6} className="text-[#2F5D50]" /> Directions on Maps
                       </a>
                     </div>
 
@@ -967,18 +1145,18 @@ function DashboardPage({
                       <button 
                         type="button" 
                         onClick={() => onOpenChat(a.doctor)} 
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/50 text-xs font-extrabold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#2F5D50] hover:bg-[#E3ECE8]/50 text-xs font-semibold text-[#181C1A] flex items-center gap-1.5 transition-all cursor-pointer"
                       >
-                        <MessageSquare size={13} className="text-amber-600" /> Chat Doctor
+                        <MessageSquare size={13} strokeWidth={1.6} className="text-[#2F5D50]" /> Chat Doctor
                       </button>
                       <button 
                         type="button" 
                         onClick={() => {
                           showToast(`Alert dispatched to ${a.doctor}: "Patient is running 15 min late."`);
                         }} 
-                        className="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50/50 hover:bg-amber-100/60 text-xs font-extrabold text-amber-700 flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full border border-[#E4D5C1] bg-[#F5EFE6] hover:bg-[#EDE8DF] text-xs font-semibold text-[#9A6B42] flex items-center gap-1.5 transition-all cursor-pointer"
                       >
-                        <Clock size={13} className="text-amber-600" /> Running 15m Late
+                        <Clock size={13} strokeWidth={1.6} className="text-[#9A6B42]" /> Running 15m Late
                       </button>
                     </div>
                   </div>
@@ -986,51 +1164,49 @@ function DashboardPage({
               ))
             )}
           </div>
-
-
         </div>
 
         {/* Right Column (4 cols): Medicine Reminders & Quick Care */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between pb-2 border-b border-[#DFD9CE]">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <Pill size={18} />
+              <div className="h-9 w-9 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center">
+                <Pill size={17} strokeWidth={1.6} />
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-slate-900">Today's Medicines</h3>
+                <h3 className="mv-serif text-xl font-semibold text-[#181C1A]">Today's Medicines</h3>
               </div>
             </div>
             <button 
               onClick={() => go("reminders")} 
-              className="text-xs font-bold text-amber-600 hover:text-amber-800 cursor-pointer transition-colors"
+              className="text-xs font-semibold text-[#9A6B42] hover:text-[#181C1A] cursor-pointer transition-colors"
             >
               Manage →
             </button>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3.5">
+          <div className="p-5 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] space-y-3.5">
             {reminders.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-6">No medicine reminders configured.</p>
+              <p className="text-xs text-[#8A8D86] text-center py-6">No medicine reminders configured.</p>
             ) : (
               reminders.map((r) => (
                 <div 
                   key={r.id} 
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50/70 border border-slate-100 hover:bg-slate-100/60 transition-colors"
+                  className="flex items-center justify-between p-3 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] hover:bg-[#EDE8DF]/70 transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-black ${
-                      r.taken ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                    <div className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-semibold ${
+                      r.taken ? "bg-[#E3ECE8] text-[#2F5D50]" : "bg-[#F5EFE6] text-[#9A6B42]"
                     }`}>
-                      {r.taken ? <CheckCircle2 size={16} /> : <Clock size={16} />}
+                      {r.taken ? <CheckCircle2 size={16} strokeWidth={1.6} /> : <Clock size={16} strokeWidth={1.6} />}
                     </div>
                     <div>
-                      <p className="text-xs font-extrabold text-slate-900 leading-tight">{r.name}</p>
-                      <p className="text-[10px] font-medium text-slate-500 mt-0.5">{r.dosage} • {r.time}</p>
+                      <p className="text-xs font-semibold text-[#181C1A] leading-tight">{r.name || r.medicine || r.medicineName || "Medication"}</p>
+                      <p className="mv-mono text-[10px] text-[#575B56] mt-0.5">{r.dosage} · {r.time}</p>
                     </div>
                   </div>
-                  <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
-                    r.taken ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                  <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                    r.taken ? "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]" : "bg-[#F5EFE6] text-[#9A6B42] border-[#E4D5C1]"
                   }`}>
                     {r.taken ? "Completed" : "Scheduled"}
                   </span>
@@ -1039,14 +1215,13 @@ function DashboardPage({
             )}
 
             <button 
-              onClick={onStartBooking}
-              className="w-full mt-2 py-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-xs font-extrabold text-slate-700 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              type="button"
+              onClick={() => onStartBooking("Medical Center")}
+              className="w-full mt-2 py-2.5 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#2F5D50] hover:bg-[#E3ECE8]/60 text-xs font-semibold text-[#181C1A] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
-              <Pill size={13} className="text-emerald-600" /> Order Pharmacy Refill
+              <Pill size={13} strokeWidth={1.6} className="text-[#2F5D50]" /> Order Pharmacy Refill
             </button>
           </div>
-
-
         </div>
 
       </div>
@@ -1056,9 +1231,17 @@ function DashboardPage({
 
 function ProfilePage({ patient, onOpenEditModal }) {
   const formatDob = () => {
-    if (patient.dob && patient.age) return `${patient.dob} (${patient.age} yrs)`;
     if (patient.dob) return patient.dob;
+    return "Not set";
+  };
+
+  const formatAge = () => {
     if (patient.age) return `${patient.age} yrs`;
+    if (patient.dob) {
+      const y = new Date(patient.dob).getFullYear();
+      const curY = new Date().getFullYear();
+      if (!isNaN(y) && curY >= y) return `${curY - y} yrs`;
+    }
     return "Not set";
   };
 
@@ -1070,40 +1253,42 @@ function ProfilePage({ patient, onOpenEditModal }) {
   };
 
   const rows = [
-    { label: "Full name", value: patient.name || "—", icon: User },
-    { label: "Patient ID", value: patient.id || "—", icon: ClipboardList },
-    { label: "Date of birth", value: formatDob(), icon: CalendarDays },
-    { label: "Gender", value: patient.gender || "Not set", icon: User },
-    { label: "Blood group", value: patient.bloodGroup || "Not set", icon: Droplet },
-    { label: "Height / Weight", value: formatHeightWeight(), icon: Activity },
-    { label: "Phone", value: patient.phone || "—", icon: Phone },
-    { label: "Email", value: patient.email || "—", icon: Mail },
-    { label: "Address", value: patient.address || "—", icon: MapPin },
+    { label: "Full name", value: patient.name || "—", icon: User, mono: false },
+    { label: "Patient ID", value: patient.id || "—", icon: ClipboardList, mono: true },
+    { label: "Date of birth", value: formatDob(), icon: CalendarDays, mono: true },
+    { label: "Age", value: formatAge(), icon: Clock, mono: true },
+    { label: "Gender", value: patient.gender || "Not set", icon: User, mono: false },
+    { label: "Blood group", value: patient.bloodGroup || "Not set", icon: Droplet, mono: true },
+    { label: "Height / Weight", value: formatHeightWeight(), icon: Activity, mono: true },
+    { label: "Phone", value: patient.phone || "—", icon: Phone, mono: true },
+    { label: "Email", value: patient.email || "—", icon: Mail, mono: false },
+    { label: "Address", value: patient.address || "—", icon: MapPin, mono: false },
   ];
+  const initials = (patient.name || "PT").split(" ").filter(Boolean).map((n) => n[0]).join("").slice(0, 2).toUpperCase() || "PT";
   return (
     <div className="space-y-6">
       <PageHeader title="Profile" subtitle="Your personal and contact information" action={<GhostButton icon={Edit} onClick={onOpenEditModal}>Edit profile</GhostButton>} />
-      <Card className="p-6 sm:p-8 mv-fade-up bg-white">
-        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-slate-100">
-          <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center text-2xl font-bold mv-display shadow-md shadow-amber-500/20">
-            {patient.name.split(" ").map((n) => n[0]).join("")}
+      <Card className="p-6 sm:p-8 mv-fade-up">
+        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-[#DFD9CE]">
+          <div className="h-20 w-20 rounded-2xl bg-[#181C1A] text-[#FCFBF8] flex items-center justify-center text-3xl font-semibold mv-serif">
+            {initials}
           </div>
           <div className="text-center sm:text-left flex-1">
-            <h2 className="mv-display text-xl font-bold text-slate-800">{patient.name}</h2>
-            <p className="text-sm text-slate-500 mt-0.5">{patient.id}</p>
+            <h2 className="mv-serif text-2xl font-semibold text-[#181C1A]">{patient.name || "Patient"}</h2>
+            <p className="mv-mono text-xs text-[#575B56] mt-0.5">{patient.id || "—"}</p>
             <div className="flex gap-2 mt-3 justify-center sm:justify-start">
               <Badge tone="emerald"><ShieldCheck size={12} /> Verified patient</Badge>
-              <Badge tone="blue">{patient.bloodGroup}</Badge>
+              {patient.bloodGroup && <Badge tone="amber"><span className="mv-mono">{patient.bloodGroup}</span></Badge>}
             </div>
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5 pt-6">
           {rows.map((r) => (
             <div key={r.label} className="flex items-start gap-3">
-              <div className="h-8 w-8 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center shrink-0"><r.icon size={15} /></div>
+              <div className="h-8 w-8 rounded-lg bg-[#EDE8DF] border border-[#DFD9CE] text-[#9A6B42] flex items-center justify-center shrink-0"><r.icon size={15} strokeWidth={1.6} /></div>
               <div>
-                <p className="text-[11px] text-slate-400 uppercase tracking-wide font-semibold">{r.label}</p>
-                <p className="text-sm text-slate-700 font-medium mt-0.5">{r.value}</p>
+                <p className="text-[11px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold">{r.label}</p>
+                <p className={`text-sm text-[#181C1A] font-medium mt-0.5 ${r.mono ? "mv-mono" : ""}`}>{r.value}</p>
               </div>
             </div>
           ))}
@@ -1118,10 +1303,10 @@ function MedicalHistoryPage({ medicalHistory }) {
     return (
       <div className="space-y-6">
         <PageHeader title="Medical History" subtitle="Diagnosed conditions and their status over time" />
-        <Card className="p-12 flex flex-col items-center justify-center text-center bg-slate-50/50 border-dashed border-2 border-slate-200">
-          <ClipboardList size={40} className="text-slate-300 mb-4" />
-          <h3 className="font-bold text-slate-700">No Medical History Found</h3>
-          <p className="text-sm text-slate-500 mt-1 max-w-sm">There are no diagnosed conditions recorded in your medical history yet. They will appear here once added by a doctor.</p>
+        <Card className="p-12 flex flex-col items-center justify-center text-center bg-[#FCFBF8] border-dashed border border-[#DFD9CE]">
+          <ClipboardList size={38} strokeWidth={1.4} className="text-[#8A8D86] mb-4" />
+          <h3 className="mv-serif text-xl font-semibold text-[#181C1A]">No Medical History Found</h3>
+          <p className="text-sm text-[#575B56] mt-1 max-w-sm">There are no diagnosed conditions recorded in your medical history yet. They will appear here once added by a doctor.</p>
         </Card>
       </div>
     );
@@ -1132,11 +1317,11 @@ function MedicalHistoryPage({ medicalHistory }) {
       <PageHeader title="Medical History" subtitle="Diagnosed conditions and their status over time" />
       <SectionCard title="Conditions" icon={ClipboardList}>
         <Table columns={["Condition", "Diagnosed", "Doctor", "Status"]} rows={medicalHistory} renderRow={(r, i) => (
-          <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-            <td className="py-3 px-3 font-medium text-slate-700">{r.condition}</td>
-            <td className="py-3 px-3 text-slate-500">{r.diagnosed}</td>
-            <td className="py-3 px-3 text-slate-500">{r.doctor}</td>
-            <td className="py-3 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
+          <tr key={i} className="hover:bg-[#EDE8DF]/40 transition-colors">
+            <td className="py-3.5 px-3 font-semibold text-[#181C1A]">{r.condition}</td>
+            <td className="py-3.5 px-3 mv-mono text-xs text-[#575B56]">{r.diagnosed}</td>
+            <td className="py-3.5 px-3 text-[#575B56]">{r.doctor}</td>
+            <td className="py-3.5 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
           </tr>
         )} />
       </SectionCard>
@@ -1144,45 +1329,111 @@ function MedicalHistoryPage({ medicalHistory }) {
   );
 }
 
-function EHRPage({ globalSearch = "", ehrDocs }) {
+function EHRPage({ globalSearch = "", ehrDocs = [], setEhrDocs, patient }) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [previewDoc, setPreviewDoc] = useState(null);
   const fileInputRef = React.useRef(null);
-  
-  if (!ehrDocs || ehrDocs.length === 0) {
+
+  const normalizedDocs = useMemo(
+    () => (Array.isArray(ehrDocs) ? ehrDocs.map(normalizeEhrDoc) : []),
+    [ehrDocs]
+  );
+
+  const filteredDocs = useMemo(() => {
+    const finalSearch = (globalSearch || searchTerm || "").toLowerCase().trim();
+    if (!finalSearch) return normalizedDocs;
+    return normalizedDocs.filter((d) =>
+      (d.name || "").toLowerCase().includes(finalSearch) ||
+      (d.doctor || "").toLowerCase().includes(finalSearch) ||
+      (d.type || d.category || "").toLowerCase().includes(finalSearch) ||
+      (d.facility || "").toLowerCase().includes(finalSearch)
+    );
+  }, [searchTerm, globalSearch, normalizedDocs]);
+
+  const handleUploadFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const cleanTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
+      const todayStr = new Date().toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+      const newDoc = normalizeEhrDoc({
+        id: `ehr-${Date.now()}`,
+        name: cleanTitle || file.name,
+        fileName: file.name,
+        type: "Uploaded Record",
+        category: "Uploaded Record",
+        doctor: patient?.name || "Patient Upload",
+        facility: "Personal Health Vault",
+        date: todayStr,
+        mimeType: file.type || "application/octet-stream",
+        size: file.size,
+        dataUrl: typeof reader.result === "string" ? reader.result : null,
+      });
+      if (setEhrDocs) {
+        setEhrDocs((prev) => [newDoc, ...(Array.isArray(prev) ? prev : [])]);
+      }
+      showToast(`Health record "${file.name}" uploaded and saved!`);
+      const saved = await syncPatientRecordToBackend("ehr", newDoc.name, newDoc, new Date().toISOString().split("T")[0]);
+      if (saved && saved.id && setEhrDocs) {
+        setEhrDocs((prev) => prev.map((d) => (d.id === newDoc.id ? { ...d, backendId: saved.id } : d)));
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleDeleteEhr = async (doc) => {
+    if (setEhrDocs) {
+      setEhrDocs((prev) => prev.filter((d) => d.id !== doc.id));
+    }
+    if (doc.backendId || /^\d+$/.test(String(doc.id))) {
+      await deletePatientRecordFromBackend(doc.backendId || doc.id);
+    }
+    showToast("Health record removed.");
+  };
+
+  if (normalizedDocs.length === 0) {
     return (
       <div className="space-y-6">
         <PageHeader title="Electronic Health Records" subtitle="All your documents, reports and prescriptions in one place" />
-        <Card className="p-12 flex flex-col items-center justify-center text-center bg-slate-50/50 border-dashed border-2 border-slate-200">
-          <FileText size={40} className="text-slate-300 mb-4" />
-          <h3 className="font-bold text-slate-700">No Health Records Found</h3>
-          <p className="text-sm text-slate-500 mt-1 max-w-sm mb-6">Your Electronic Health Records (EHR) folder is empty. Records uploaded by your doctors or hospital will appear here.</p>
-          <input type="file" className="hidden" ref={fileInputRef} onChange={(e) => { if(e.target.files[0]) showToast('EHR Document uploaded: ' + e.target.files[0].name); }} />
-          <button onClick={() => fileInputRef.current?.click()} className="px-6 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl transition shadow-lg shadow-amber-500/20">
-            Upload Document
-          </button>
+        <Card className="p-12 flex flex-col items-center justify-center text-center bg-[#FCFBF8] border-dashed border border-[#DFD9CE]">
+          <FileText size={38} strokeWidth={1.4} className="text-[#8A8D86] mb-4" />
+          <h3 className="mv-serif text-xl font-semibold text-[#181C1A]">No Health Records Found</h3>
+          <p className="text-sm text-[#575B56] mt-1 max-w-sm mb-6">Your Electronic Health Records (EHR) folder is empty. Records uploaded by you or your care team will appear here.</p>
+          <input type="file" accept=".pdf,image/*,.txt,.doc,.docx" className="hidden" ref={fileInputRef} onChange={handleUploadFile} />
+          <PrimaryButton icon={Plus} onClick={() => fileInputRef.current?.click()}>
+            Upload Record
+          </PrimaryButton>
         </Card>
       </div>
     );
   }
 
-  const filteredDocs = useMemo(() => {
-    const finalSearch = (globalSearch || searchTerm).toLowerCase();
-    return ehrDocs.filter(d => 
-      d.name.toLowerCase().includes(finalSearch) ||
-      d.doctor.toLowerCase().includes(finalSearch) ||
-      d.type.toLowerCase().includes(finalSearch)
-    );
-  }, [searchTerm, globalSearch, ehrDocs]);
-
   return (
     <div className="space-y-6">
-      <PageHeader title="Electronic Health Records" subtitle="All your documents, reports and prescriptions in one place" />
-      
-      <div className="flex items-center relative max-w-md bg-white rounded-xl border border-slate-200 px-3 py-2.5 shadow-sm">
-        <Search size={16} className="text-slate-400 mr-2" />
-        <input 
+      <PageHeader
+        title="Electronic Health Records"
+        subtitle="All your documents, reports and prescriptions in one place"
+        action={
+          <>
+            <input type="file" accept=".pdf,image/*,.txt,.doc,.docx" className="hidden" ref={fileInputRef} onChange={handleUploadFile} />
+            <PrimaryButton icon={Plus} onClick={() => fileInputRef.current?.click()}>
+              Upload Record
+            </PrimaryButton>
+          </>
+        }
+      />
+
+      <div className="flex items-center relative max-w-md bg-[#FCFBF8] rounded-full border border-[#DFD9CE] px-4 py-2.5 focus-within:border-[#2F5D50] focus-within:ring-2 focus-within:ring-[#E3ECE8] transition-all">
+        <Search size={16} className="text-[#8A8D86] mr-2 shrink-0" />
+        <input
           placeholder="Filter records by name, doctor or type..."
-          className="w-full text-sm text-slate-700 focus:outline-none placeholder:text-slate-400"
+          className="w-full text-sm text-[#181C1A] bg-transparent focus:outline-none placeholder:text-[#8A8D86]"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
@@ -1190,33 +1441,121 @@ function EHRPage({ globalSearch = "", ehrDocs }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {filteredDocs.length === 0 ? (
-          <div className="sm:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-8 text-center">
+          <div className="sm:col-span-2 bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] p-8 text-center">
             <EmptyState icon={FileText} title="No records match your filter" detail="Try searching for a different keyword." />
           </div>
         ) : (
           filteredDocs.map((d) => (
-            <Card key={d.name} className="p-5 flex items-center justify-between mv-fade-up">
-              <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0"><FileText size={18} /></div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-700">{d.name}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">{d.type} · {d.date} · {d.doctor}</p>
+            <Card key={d.id || d.name} className="p-5 flex items-center justify-between gap-3 mv-fade-up">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-11 w-11 rounded-xl bg-[#EDE8DF] text-[#9A6B42] border border-[#DFD9CE] flex items-center justify-center shrink-0"><FileText size={18} strokeWidth={1.6} /></div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#181C1A] truncate">{d.name}</p>
+                  <p className="text-xs text-[#575B56] mt-0.5 truncate">{d.type || d.category || "Clinical Record"} · <span className="mv-mono">{d.date}</span> · {d.doctor}</p>
                 </div>
               </div>
               <div className="flex gap-1.5 shrink-0">
-                <button onClick={() => simulatePDFDownload(d.name)} className="h-8 w-8 rounded-lg border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-50 cursor-pointer"><Eye size={14} /></button>
-                <button 
-                  onClick={() => simulatePDFDownload(d.name)} 
-                  className="h-8 w-8 rounded-lg border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(d)}
+                  aria-label="Preview document"
+                  title="Preview document"
+                  className="h-8 w-8 rounded-full border border-[#DFD9CE] text-[#575B56] flex items-center justify-center hover:bg-[#EDE8DF] hover:text-[#181C1A] cursor-pointer transition-colors"
+                >
+                  <Eye size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => simulatePDFDownload(d.name, patient, d.dataUrl)}
+                  aria-label="Download document"
+                  className="h-8 w-8 rounded-full border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center hover:bg-[#E3ECE8] cursor-pointer transition-colors"
                   title="Download report PDF"
                 >
                   <Download size={14} />
                 </button>
+                {d.backendId && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteEhr(d)}
+                    aria-label="Delete uploaded record"
+                    className="h-8 w-8 rounded-full border border-[#DFD9CE] text-[#8A8D86] hover:text-[#A95335] flex items-center justify-center hover:bg-[#F7ECE8] cursor-pointer transition-colors"
+                    title="Delete record"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
             </Card>
           ))
         )}
       </div>
+
+      {previewDoc && (
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-[#FCFBF8] rounded-2xl shadow-2xl border border-[#DFD9CE] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden mv-fade-up">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#DFD9CE]">
+              <div className="min-w-0 pr-3">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A6B42]">{previewDoc.type || previewDoc.category}</span>
+                <h3 className="mv-serif font-semibold text-[#181C1A] text-xl truncate">{previewDoc.name}</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close document preview"
+                onClick={() => setPreviewDoc(null)}
+                className="p-1.5 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-[#F6F3EC] mv-scroll">
+              {previewDoc.dataUrl && previewDoc.mimeType?.startsWith("image/") ? (
+                <img src={previewDoc.dataUrl} alt={previewDoc.name} className="w-full max-h-[55vh] object-contain rounded-xl border border-[#DFD9CE] bg-[#FCFBF8]" />
+              ) : previewDoc.dataUrl && previewDoc.mimeType === "application/pdf" ? (
+                <iframe src={previewDoc.dataUrl} title={previewDoc.name} className="w-full h-[55vh] rounded-xl border border-[#DFD9CE] bg-[#FCFBF8]" />
+              ) : (
+                <div className="bg-[#FCFBF8] rounded-xl border border-[#DFD9CE] p-6 space-y-4">
+                  <div className="flex items-center justify-between border-b border-[#EDE8DF] pb-3">
+                    <div>
+                      <p className="text-[11px] font-semibold text-[#8A8D86] uppercase tracking-[0.14em]">MediVerse Verified Clinical Record</p>
+                      <p className="mv-serif text-lg font-semibold text-[#181C1A] mt-0.5">{previewDoc.name}</p>
+                    </div>
+                    <Badge tone="emerald"><ShieldCheck size={12} /> Verified</Badge>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE]">
+                      <span className="text-[#8A8D86] font-semibold block">Patient</span>
+                      <span className="text-[#181C1A] font-semibold">{patient?.name || "Patient"} (<span className="mv-mono">{patient?.id || "MV-PT"}</span>)</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE]">
+                      <span className="text-[#8A8D86] font-semibold block">Document Category</span>
+                      <span className="text-[#181C1A] font-semibold">{previewDoc.type || previewDoc.category}</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE]">
+                      <span className="text-[#8A8D86] font-semibold block">Clinician / Source</span>
+                      <span className="text-[#181C1A] font-semibold">{previewDoc.doctor || "MediVerse Care Team"}</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE]">
+                      <span className="text-[#8A8D86] font-semibold block">Facility & Date</span>
+                      <span className="text-[#181C1A] font-semibold">{previewDoc.facility || "MediVerse Partner"} · <span className="mv-mono">{previewDoc.date}</span></span>
+                    </div>
+                  </div>
+                  {previewDoc.fileName && (
+                    <p className="text-xs text-[#575B56]">Original File: <strong className="mv-mono text-[#181C1A]">{previewDoc.fileName}</strong></p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-[#DFD9CE] bg-[#FCFBF8] flex justify-end gap-2.5">
+              <GhostButton onClick={() => setPreviewDoc(null)}>Close</GhostButton>
+              <PrimaryButton icon={Download} onClick={() => simulatePDFDownload(previewDoc.name, patient, previewDoc.dataUrl)}>
+                Download Document
+              </PrimaryButton>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1226,22 +1565,43 @@ function VaccinationPage({ vaccinations, setVaccinations }) {
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [due, setDue] = useState("");
+  const [center, setCenter] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !date) return;
-    setVaccinations(prev => [
-      { id: Date.now(), name, date, due: due || null },
-      ...prev
-    ]);
+    const trimmedName = name.trim();
+    if (!trimmedName || !date) {
+      showToast("Please enter vaccine name and administered date.", "error");
+      return;
+    }
+    const newVac = {
+      id: Date.now(),
+      name: trimmedName,
+      vaccine: trimmedName,
+      date,
+      due: due || null,
+      center: center.trim() || "MediVerse Partner Clinic",
+      status: "Completed",
+    };
+    setVaccinations(prev => [newVac, ...(Array.isArray(prev) ? prev : [])]);
     setModalOpen(false);
     setName("");
     setDate("");
     setDue("");
+    setCenter("");
+    showToast(`Vaccination "${trimmedName}" saved!`);
+    const saved = await syncPatientRecordToBackend("vaccination", trimmedName, newVac, date);
+    if (saved && saved.id) {
+      setVaccinations(prev => prev.map(v => v.id === newVac.id ? { ...v, backendId: saved.id } : v));
+    }
   };
 
-  const handleDeleteVac = (id) => {
+  const handleDeleteVac = async (id) => {
+    const target = vaccinations.find(v => v.id === id);
     setVaccinations(prev => prev.filter(v => v.id !== id));
+    if (target?.backendId || /^\d+$/.test(String(id))) {
+      await deletePatientRecordFromBackend(target?.backendId || id);
+    }
   };
 
   return (
@@ -1253,15 +1613,16 @@ function VaccinationPage({ vaccinations, setVaccinations }) {
       />
       <SectionCard title="Immunization history" icon={Syringe}>
         <Table columns={["Vaccine", "Last dose", "Next due", "Action"]} rows={vaccinations} renderRow={(r, i) => (
-          <tr key={r.id || i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-            <td className="py-3.5 px-3 font-semibold text-slate-700">{r.name}</td>
-            <td className="py-3.5 px-3 text-slate-500 font-medium">{r.date}</td>
-            <td className="py-3.5 px-3 text-slate-500 font-medium">{r.due || "—"}</td>
+          <tr key={r.id || i} className="hover:bg-[#EDE8DF]/40 transition-colors">
+            <td className="py-3.5 px-3 font-semibold text-[#181C1A]">{r.name || r.vaccine || "Vaccination"}</td>
+            <td className="py-3.5 px-3 mv-mono text-xs text-[#575B56]">{r.date}</td>
+            <td className="py-3.5 px-3 mv-mono text-xs text-[#575B56]">{r.due || "—"}</td>
             <td className="py-3.5 px-3">
               <button 
                 type="button" 
                 onClick={() => handleDeleteVac(r.id)}
-                className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                aria-label="Delete vaccination record"
+                className="p-1.5 text-[#8A8D86] hover:text-[#A95335] rounded-full hover:bg-[#F7ECE8] transition-colors cursor-pointer"
                 title="Delete record"
               >
                 <Trash2 size={14} />
@@ -1272,67 +1633,76 @@ function VaccinationPage({ vaccinations, setVaccinations }) {
       </SectionCard>
 
       {modalOpen && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-md mv-fade-up overflow-hidden">
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-[#FCFBF8] rounded-2xl shadow-2xl border border-[#DFD9CE] w-full max-w-md mv-fade-up overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center gap-4 px-7 pt-7 pb-5 border-b border-slate-100">
-              <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0 shadow-xs">
-                <Syringe size={22} />
+            <div className="flex items-center justify-between gap-4 px-7 pt-7 pb-5 border-b border-[#DFD9CE]">
+              <div className="flex items-center gap-4">
+                <div className="h-11 w-11 rounded-xl bg-[#EDE8DF] text-[#9A6B42] border border-[#DFD9CE] flex items-center justify-center shrink-0">
+                  <Syringe size={20} strokeWidth={1.6} />
+                </div>
+                <div>
+                  <h3 className="mv-serif font-semibold text-[#181C1A] text-xl leading-tight">Add Vaccination Record</h3>
+                  <p className="text-xs text-[#575B56] mt-0.5">Track your immunization history</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-extrabold text-slate-800 text-lg leading-tight">Add Vaccination Record</h3>
-                <p className="text-xs text-slate-400 mt-0.5 font-medium">Track your immunization history</p>
-              </div>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
             </div>
             {/* Modal Body */}
             <form onSubmit={handleSubmit} className="px-7 py-6 space-y-5">
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1.5">Vaccine Name</label>
+                <label className="block text-xs font-semibold text-[#575B56] mb-1.5">Vaccine Name</label>
                 <input
                   required
                   type="text"
                   placeholder="e.g. Hepatitis B Dose 2"
-                  className="w-full text-sm border border-slate-200 rounded-2xl px-4 py-3 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white transition-all"
+                  className="w-full text-sm border border-[#DFD9CE] rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8] transition-all"
                   value={name}
                   onChange={e => setName(e.target.value)}
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1.5">Administered Date</label>
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1.5">Administered Date</label>
                   <input
                     required
                     type="date"
-                    className="w-full text-sm border border-slate-200 rounded-2xl px-4 py-3 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white transition-all"
+                    className="w-full text-sm border border-[#DFD9CE] rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8] transition-all"
                     value={date}
                     onChange={e => setDate(e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1.5">Next Due Date <span className="font-normal text-slate-400">(Optional)</span></label>
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1.5">Next Due Date <span className="font-normal text-[#8A8D86]">(Optional)</span></label>
                   <input
                     type="date"
-                    className="w-full text-sm border border-slate-200 rounded-2xl px-4 py-3 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white transition-all"
+                    className="w-full text-sm border border-[#DFD9CE] rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8] transition-all"
                     value={due}
                     onChange={e => setDue(e.target.value)}
                   />
                 </div>
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#575B56] mb-1.5">Center / Clinic <span className="font-normal text-[#8A8D86]">(Optional)</span></label>
+                <input
+                  type="text"
+                  placeholder="e.g. Apollo Hospital Bandra"
+                  className="w-full text-sm border border-[#DFD9CE] rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8] transition-all"
+                  value={center}
+                  onChange={e => setCenter(e.target.value)}
+                />
+              </div>
               {/* Footer */}
               <div className="flex gap-3 pt-2 justify-end">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-bold text-slate-600 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-extrabold shadow-md shadow-amber-500/20 transition-all cursor-pointer"
-                >
-                  Save Record
-                </button>
+                <GhostButton onClick={() => setModalOpen(false)}>Cancel</GhostButton>
+                <PrimaryButton type="submit">Save Record</PrimaryButton>
               </div>
             </form>
           </div>
@@ -1348,25 +1718,41 @@ function AllergiesPage({ allergies, setAllergies }) {
   const [severity, setSeverity] = useState("Mild");
   const [reaction, setReaction] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleAddAllergy = async (e) => {
     e.preventDefault();
-    if (!name || !reaction) return;
-    setAllergies(prev => [
-      { id: Date.now(), name, severity, reaction },
-      ...prev
-    ]);
+    const trimmedName = name.trim();
+    const trimmedReaction = reaction.trim();
+    if (!trimmedName || !trimmedReaction) {
+      showToast("Please enter both allergen and reaction symptoms.", "error");
+      return;
+    }
+    const newAllergy = { id: Date.now(), name: trimmedName, severity: severity || "Mild", reaction: trimmedReaction };
+    setAllergies(prev => [newAllergy, ...(Array.isArray(prev) ? prev : [])]);
     setModalOpen(false);
     setName("");
     setSeverity("Mild");
     setReaction("");
+    showToast(`Allergy "${trimmedName}" added!`);
+    const saved = await syncPatientRecordToBackend("allergy", trimmedName, newAllergy);
+    if (saved && saved.id) {
+      setAllergies(prev => prev.map(a => a.id === newAllergy.id ? { ...a, backendId: saved.id } : a));
+    }
   };
 
-  const handleDeleteAllergy = (id) => {
+  const handleDeleteAllergy = async (id) => {
+    const target = allergies.find(a => a.id === id);
     setAllergies(prev => prev.filter(a => a.id !== id));
+    if (target?.backendId) {
+      await deletePatientRecordFromBackend(target.backendId);
+    }
   };
 
-  const handleChangeSeverity = (id, newSeverity) => {
+  const handleChangeSeverity = async (id, newSeverity) => {
+    const target = allergies.find(a => a.id === id);
     setAllergies(prev => prev.map(a => a.id === id ? { ...a, severity: newSeverity } : a));
+    if (target?.backendId) {
+      await updatePatientRecordOnBackend(target.backendId, { data: { ...target, severity: newSeverity } });
+    }
   };
 
   return (
@@ -1378,30 +1764,32 @@ function AllergiesPage({ allergies, setAllergies }) {
       />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {allergies.map((a) => (
-          <Card key={a.id || a.name} className="p-5 mv-fade-up flex flex-col justify-between min-h-[160px] bg-white">
+          <Card key={a.id || a.name} className="p-5 mv-fade-up flex flex-col justify-between min-h-[160px]">
             <div>
               <div className="flex items-center justify-between mb-2">
-                <div className="h-9 w-9 rounded-xl bg-red-50 text-red-500 flex items-center justify-center"><AlertTriangle size={16} /></div>
+                <div className="h-9 w-9 rounded-xl bg-[#F7ECE8] border border-[#E8CFC6] text-[#A95335] flex items-center justify-center"><AlertTriangle size={16} strokeWidth={1.6} /></div>
                 
                 <select 
-                  value={a.severity}
+                  aria-label={`Severity for ${a.name}`}
+                  value={a.severity || "Mild"}
                   onChange={(e) => handleChangeSeverity(a.id, e.target.value)}
-                  className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none text-slate-700 cursor-pointer mv-select transition-all"
+                  className="text-xs font-semibold bg-[#F6F3EC] border border-[#DFD9CE] rounded-lg px-2.5 py-1.5 outline-none text-[#181C1A] cursor-pointer mv-select appearance-none transition-all"
                 >
                   <option value="Mild">Mild</option>
                   <option value="Moderate">Moderate</option>
                   <option value="Severe">Severe</option>
+                  <option value="High">High</option>
                 </select>
               </div>
-              <p className="text-sm font-semibold text-slate-700 mt-2">{a.name}</p>
-              <p className="text-xs text-slate-400 mt-1">{a.reaction}</p>
+              <p className="text-sm font-semibold text-[#181C1A] mt-2">{a.name}</p>
+              <p className="text-xs text-[#575B56] mt-1">{a.reaction}</p>
             </div>
 
-            <div className="flex justify-end pt-3 mt-2 border-t border-slate-50">
+            <div className="flex justify-end pt-3 mt-2 border-t border-[#EDE8DF]">
               <button 
                 type="button" 
                 onClick={() => handleDeleteAllergy(a.id)}
-                className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors flex items-center gap-1 text-xs font-bold cursor-pointer"
+                className="p-1.5 text-[#8A8D86] hover:text-[#A95335] rounded-full hover:bg-[#F7ECE8] transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer"
               >
                 <Trash2 size={13} /> Remove Allergy
               </button>
@@ -1411,28 +1799,29 @@ function AllergiesPage({ allergies, setAllergies }) {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <Card className="p-6 max-w-md w-full mv-fade-up bg-white">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="mv-display font-bold text-slate-800 text-lg">Add Allergy</h3>
-              <button className="text-slate-400 hover:text-slate-600 cursor-pointer" type="button" onClick={() => setModalOpen(false)}><X size={18} /></button>
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <Card className="p-6 max-w-md w-full mv-fade-up">
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-[#EDE8DF]">
+              <h3 className="mv-serif font-semibold text-[#181C1A] text-xl">Add Allergy</h3>
+              <button className="p-1 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer" aria-label="Close modal" type="button" onClick={() => setModalOpen(false)}><X size={18} /></button>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleAddAllergy} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Allergen / Substance</label>
-                <input required type="text" placeholder="e.g. Shellfish, Latex" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Allergen / Substance</label>
+                <input required type="text" placeholder="e.g. Shellfish, Latex" className="w-full text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={name} onChange={e => setName(e.target.value)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Severity</label>
-                <select className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={severity} onChange={e => setSeverity(e.target.value)}>
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Severity</label>
+                <select className="w-full text-sm border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#FCFBF8] mv-select appearance-none cursor-pointer" value={severity} onChange={e => setSeverity(e.target.value)}>
                   <option value="Mild">Mild</option>
                   <option value="Moderate">Moderate</option>
                   <option value="Severe">Severe</option>
+                  <option value="High">High</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Reaction Symptoms</label>
-                <input required type="text" placeholder="e.g. Hives, shortness of breath" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={reaction} onChange={e => setReaction(e.target.value)} />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Reaction Symptoms</label>
+                <input required type="text" placeholder="e.g. Hives, shortness of breath" className="w-full text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={reaction} onChange={e => setReaction(e.target.value)} />
               </div>
               <div className="flex gap-2 pt-2 justify-end">
                 <GhostButton onClick={() => setModalOpen(false)}>Cancel</GhostButton>
@@ -1452,9 +1841,10 @@ const DEFAULT_INSURANCE_CLAIMS = [
   { id: "CLM-7120", date: "18 Oct 2025", facility: "Metropolis Diagnostic Labs", treatment: "HbA1c & Lipid Profile", amount: "₹1,200", status: "Paid" },
 ];
 
-function InsurancePage({ patient, insurance: propInsurance }) {
+function InsurancePage({ patient, insurance: propInsurance, uploadedPolicy, setUploadedPolicy }) {
   const fileInputRef = React.useRef(null);
-  const [activeInsurance, setActiveInsurance] = useState(propInsurance || {
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [activeInsurance] = useState(propInsurance || {
     provider: "Star Health Comprehensive",
     policyNo: "POL-STAR-8829-MH",
     plan: "Family Health Optima Platinum",
@@ -1464,13 +1854,88 @@ function InsurancePage({ patient, insurance: propInsurance }) {
     status: "Active & Cashless"
   });
 
+  const handlePolicyUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const policyMeta = {
+        name: file.name,
+        size: file.size,
+        mimeType: file.type || "application/pdf",
+        uploadedAt: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+        dataUrl: typeof reader.result === "string" ? reader.result : null,
+      };
+      if (setUploadedPolicy) {
+        setUploadedPolicy(policyMeta);
+      }
+      showToast(`Insurance policy "${file.name}" uploaded and saved!`);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleDownloadECard = () => {
+    const holder = patient?.name || "Verified Patient";
+    const holderId = patient?.id || "MV-PT";
+    const blood = patient?.bloodGroup || "—";
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>MediVerse Digital Health Insurance E-Card</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #F6F3EC; margin: 0; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .card { width: 540px; max-width: 100%; border-radius: 18px; background: #121716; color: #FCFBF8; padding: 28px; border: 1px solid rgba(154,107,66,0.4); box-shadow: 0 20px 40px rgba(18,23,22,0.18); }
+  .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(252,251,248,0.16); padding-bottom: 14px; margin-bottom: 18px; }
+  .brand { font-size: 18px; font-weight: 700; }
+  .badge { background: rgba(227,236,232,0.16); border: 1px solid rgba(227,236,232,0.35); color: #E3ECE8; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; font-size: 13px; }
+  .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #CFC7B8; display: block; margin-bottom: 2px; }
+  .val { font-weight: 600; color: #FCFBF8; }
+  .btn { padding: 10px 20px; border-radius: 999px; border: none; background: #181C1A; color: #FCFBF8; font-weight: 600; cursor: pointer; }
+  @media print { .btn { display: none; } body { background: #fff; padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div class="brand">MediVerse Ai · Digital Health E-Card</div>
+      <div class="badge">${activeInsurance.status}</div>
+    </div>
+    <div class="grid">
+      <div><span class="lbl">Card Holder</span><span class="val">${holder}</span></div>
+      <div><span class="lbl">Patient ID</span><span class="val">${holderId} · Blood: ${blood}</span></div>
+      <div><span class="lbl">Insurer</span><span class="val">${activeInsurance.provider}</span></div>
+      <div><span class="lbl">Policy Number</span><span class="val">${activeInsurance.policyNo}</span></div>
+      <div><span class="lbl">Plan Type</span><span class="val">${activeInsurance.plan}</span></div>
+      <div><span class="lbl">Valid Until</span><span class="val">${activeInsurance.validity}</span></div>
+      <div><span class="lbl">Total Sum Insured</span><span class="val">${activeInsurance.coverage}</span></div>
+      <div><span class="lbl">Cashless Balance</span><span class="val">${activeInsurance.balance}</span></div>
+    </div>
+  </div>
+  <button class="btn" onclick="window.print()">Print / Save as PDF</button>
+</body>
+</html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `MediVerse_E_Card_${activeInsurance.policyNo}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast("Digital Insurance E-Card downloaded!");
+  };
+
   const rows = [
-    { label: "Insurer", value: activeInsurance.provider },
-    { label: "Policy Number", value: activeInsurance.policyNo },
-    { label: "Plan Type", value: activeInsurance.plan },
-    { label: "Valid Until", value: activeInsurance.validity },
-    { label: "Total Sum Insured", value: activeInsurance.coverage },
-    { label: "Cashless Balance", value: activeInsurance.balance },
+    { label: "Insurer", value: activeInsurance.provider, mono: false },
+    { label: "Policy Number", value: activeInsurance.policyNo, mono: true },
+    { label: "Plan Type", value: activeInsurance.plan, mono: false },
+    { label: "Valid Until", value: activeInsurance.validity, mono: true },
+    { label: "Total Sum Insured", value: activeInsurance.coverage, mono: true },
+    { label: "Cashless Balance", value: activeInsurance.balance, mono: true },
   ];
 
   return (
@@ -1479,59 +1944,107 @@ function InsurancePage({ patient, insurance: propInsurance }) {
         title="Digital Insurance & Health Card" 
         subtitle="Cashless medical coverage and claims ledger" 
         action={
-          <div className="flex gap-2.5">
+          <div className="flex flex-wrap gap-2.5">
             <input 
               type="file" 
               accept="image/*,.pdf" 
               className="hidden" 
               ref={fileInputRef} 
-              onChange={(e) => { 
-                if(e.target.files[0]) showToast('Insurance policy uploaded: ' + e.target.files[0].name); 
-              }} 
+              onChange={handlePolicyUpload} 
             />
-            <button 
-              onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-2xs transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <Download size={14} /> Upload Policy PDF
-            </button>
-            <button 
-              onClick={() => showToast("Digital Insurance Card downloaded to device as PDF.")}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <CreditCard size={14} /> Download E-Card
-            </button>
+            <GhostButton icon={Download} onClick={() => fileInputRef.current?.click()}>
+              Upload Policy PDF
+            </GhostButton>
+            <PrimaryButton icon={CreditCard} onClick={handleDownloadECard}>
+              Download E-Card
+            </PrimaryButton>
           </div>
         }
       />
 
       <div className="space-y-6">
+        {/* Digital Health Insurance E-Card */}
+        <div className="rounded-2xl bg-[#121716] text-[#FCFBF8] border border-[#9A6B42]/40 p-6 sm:p-7 shadow-[0_12px_32px_-12px_rgba(18,23,22,0.28)] space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/15">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C9966B]">Digital Health E-Card</p>
+              <h3 className="mv-serif text-2xl font-semibold mt-0.5">{patient?.name || "Verified Patient"}</h3>
+              <p className="mv-mono text-xs text-[#CFC7B8] mt-0.5">{patient?.id || "MV-PT"} · Blood Group: {patient?.bloodGroup || "—"}</p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#E3ECE8]/15 border border-[#E3ECE8]/30 text-[#E3ECE8] text-xs font-semibold">
+              {activeInsurance.status}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+            {rows.map((r) => (
+              <div key={r.label}>
+                <p className="text-[10px] uppercase tracking-[0.12em] text-[#CFC7B8] font-semibold">{r.label}</p>
+                <p className={`font-semibold text-[#FCFBF8] mt-0.5 ${r.mono ? "mv-mono" : ""}`}>{r.value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Uploaded Policy Preview Card */}
+        {uploadedPolicy && (
+          <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-11 w-11 rounded-xl bg-[#EDE8DF] text-[#9A6B42] border border-[#DFD9CE] flex items-center justify-center shrink-0">
+                <FileText size={18} strokeWidth={1.6} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#181C1A] truncate">{uploadedPolicy.name}</p>
+                <p className="text-xs text-[#575B56] mt-0.5">
+                  Uploaded <span className="mv-mono">{uploadedPolicy.uploadedAt}</span> · <span className="mv-mono">{uploadedPolicy.size ? `${Math.max(1, Math.round(uploadedPolicy.size / 1024))} KB` : "Policy Document"}</span>
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <GhostButton icon={Eye} onClick={() => setPreviewOpen(true)}>Preview</GhostButton>
+              {uploadedPolicy.dataUrl && (
+                <GhostButton icon={Download} onClick={() => simulatePDFDownload(uploadedPolicy.name, patient, uploadedPolicy.dataUrl)}>Download</GhostButton>
+              )}
+              <button
+                type="button"
+                aria-label="Remove uploaded policy"
+                onClick={() => {
+                  if (setUploadedPolicy) setUploadedPolicy(null);
+                  showToast("Uploaded policy removed.");
+                }}
+                className="p-2 rounded-full border border-[#E8CFC6] text-[#A95335] hover:bg-[#F7ECE8] cursor-pointer"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          </Card>
+        )}
+
         {/* Coverage Details & Claims Table */}
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-              <p className="text-xs font-bold text-slate-400">Total Sum Insured</p>
-              <p className="text-2xl font-black text-slate-900 mt-1">{activeInsurance.coverage}</p>
-              <span className="text-[10px] font-semibold text-emerald-600 mt-1 inline-block">Platinum Tier</span>
+            <div className="p-5 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE]">
+              <p className="text-xs font-semibold text-[#8A8D86] uppercase tracking-[0.1em]">Total Sum Insured</p>
+              <p className="mv-mono text-2xl font-semibold text-[#181C1A] mt-1.5">{activeInsurance.coverage}</p>
+              <span className="text-[11px] font-semibold text-[#2F5D50] mt-1 inline-block">Platinum Tier</span>
             </div>
-            <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-              <p className="text-xs font-bold text-slate-400">Remaining Cashless Balance</p>
-              <p className="text-2xl font-black text-amber-600 mt-1">{activeInsurance.balance}</p>
-              <span className="text-[10px] font-semibold text-slate-500 mt-1 inline-block">Zero Co-pay</span>
+            <div className="p-5 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE]">
+              <p className="text-xs font-semibold text-[#8A8D86] uppercase tracking-[0.1em]">Remaining Cashless Balance</p>
+              <p className="mv-mono text-2xl font-semibold text-[#9A6B42] mt-1.5">{activeInsurance.balance}</p>
+              <span className="text-[11px] font-semibold text-[#575B56] mt-1 inline-block">Zero Co-pay</span>
             </div>
           </div>
 
-          <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="p-6 rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EDE8DF]">
               <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center">
-                  <FileBarChart size={18} />
+                <div className="h-9 w-9 rounded-xl bg-[#EDE8DF] text-[#9A6B42] border border-[#DFD9CE] flex items-center justify-center">
+                  <FileBarChart size={17} strokeWidth={1.6} />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">Recent Insurance Claims</h3>
+                  <h3 className="mv-serif text-xl font-semibold text-[#181C1A]">Recent Insurance Claims</h3>
                 </div>
               </div>
-              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
+              <span className="mv-mono text-xs font-semibold text-[#2F5D50] bg-[#E3ECE8] border border-[#C5D9D2] px-3 py-1 rounded-full">
                 3 Claims Processed
               </span>
             </div>
@@ -1539,7 +2052,7 @@ function InsurancePage({ patient, insurance: propInsurance }) {
             <div className="overflow-x-auto mv-scroll -mx-2">
               <table className="w-full text-left text-xs min-w-[500px]">
                 <thead>
-                  <tr className="border-b border-slate-100 text-slate-400 font-extrabold uppercase text-[10px] tracking-wider">
+                  <tr className="border-b border-[#DFD9CE] text-[#8A8D86] font-semibold uppercase text-[10px] tracking-[0.12em]">
                     <th className="py-2.5 px-3">Claim ID</th>
                     <th className="py-2.5 px-3">Date</th>
                     <th className="py-2.5 px-3">Facility</th>
@@ -1548,16 +2061,16 @@ function InsurancePage({ patient, insurance: propInsurance }) {
                     <th className="py-2.5 px-3 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#EDE8DF]">
                   {DEFAULT_INSURANCE_CLAIMS.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-3 font-mono font-bold text-slate-800">{c.id}</td>
-                      <td className="py-3 px-3 text-slate-500 font-medium">{c.date}</td>
-                      <td className="py-3 px-3 text-slate-700 font-semibold">{c.facility}</td>
-                      <td className="py-3 px-3 text-slate-600">{c.treatment}</td>
-                      <td className="py-3 px-3 font-extrabold text-slate-900">{c.amount}</td>
+                    <tr key={c.id} className="hover:bg-[#EDE8DF]/40 transition-colors">
+                      <td className="py-3 px-3 mv-mono font-semibold text-[#181C1A]">{c.id}</td>
+                      <td className="py-3 px-3 mv-mono text-[#575B56]">{c.date}</td>
+                      <td className="py-3 px-3 text-[#181C1A] font-medium">{c.facility}</td>
+                      <td className="py-3 px-3 text-[#575B56]">{c.treatment}</td>
+                      <td className="py-3 px-3 mv-mono font-semibold text-[#181C1A]">{c.amount}</td>
                       <td className="py-3 px-3 text-right">
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#E3ECE8] text-[#2F5D50] border border-[#C5D9D2] text-[10px] font-semibold">
                           {c.status}
                         </span>
                       </td>
@@ -1569,54 +2082,219 @@ function InsurancePage({ patient, insurance: propInsurance }) {
           </div>
         </div>
       </div>
+
+      {previewOpen && uploadedPolicy && (
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-[#FCFBF8] rounded-2xl shadow-2xl border border-[#DFD9CE] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden mv-fade-up">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#DFD9CE]">
+              <div className="min-w-0 pr-3">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A6B42]">Uploaded Insurance Policy</span>
+                <h3 className="mv-serif font-semibold text-[#181C1A] text-xl truncate">{uploadedPolicy.name}</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close policy preview"
+                onClick={() => setPreviewOpen(false)}
+                className="p-1.5 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 bg-[#F6F3EC]">
+              {uploadedPolicy.dataUrl && uploadedPolicy.mimeType?.startsWith("image/") ? (
+                <img src={uploadedPolicy.dataUrl} alt={uploadedPolicy.name} className="w-full max-h-[60vh] object-contain rounded-xl border border-[#DFD9CE] bg-[#FCFBF8]" />
+              ) : uploadedPolicy.dataUrl && uploadedPolicy.mimeType === "application/pdf" ? (
+                <iframe src={uploadedPolicy.dataUrl} title={uploadedPolicy.name} className="w-full h-[60vh] rounded-xl border border-[#DFD9CE] bg-[#FCFBF8]" />
+              ) : (
+                <div className="bg-[#FCFBF8] rounded-xl border border-[#DFD9CE] p-6 text-sm text-[#181C1A]">
+                  Policy file <strong>{uploadedPolicy.name}</strong> uploaded on <span className="mv-mono">{uploadedPolicy.uploadedAt}</span>.
+                </div>
+              )}
+            </div>
+            <div className="px-6 py-4 border-t border-[#DFD9CE] bg-[#FCFBF8] flex justify-end gap-2">
+              <GhostButton onClick={() => setPreviewOpen(false)}>Close</GhostButton>
+              {uploadedPolicy.dataUrl && (
+                <PrimaryButton icon={Download} onClick={() => simulatePDFDownload(uploadedPolicy.name, patient, uploadedPolicy.dataUrl)}>
+                  Download Policy
+                </PrimaryButton>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function ReportsPage({ reports, setReports, globalSearch = "" }) {
+function ReportsPage({ reports, setReports, globalSearch = "", patient }) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [previewReport, setPreviewReport] = useState(null);
+  const fileInputRef = React.useRef(null);
+
   const filteredReports = useMemo(() => {
-    const finalSearch = (globalSearch || searchTerm).toLowerCase();
-    return reports.filter(r => 
-      r.name.toLowerCase().includes(finalSearch) ||
-      r.lab.toLowerCase().includes(finalSearch)
+    const finalSearch = (globalSearch || searchTerm || "").toLowerCase();
+    return (reports || []).filter(r =>
+      (r.name || "").toLowerCase().includes(finalSearch) ||
+      (r.lab || "").toLowerCase().includes(finalSearch)
     );
   }, [reports, searchTerm, globalSearch]);
 
+  const handleUploadReport = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
+      const todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+      const newReport = {
+        id: `rep-${Date.now()}`,
+        name: cleanName || file.name,
+        fileName: file.name,
+        lab: "Patient Uploaded",
+        date: todayStr,
+        status: "Reviewed",
+        mimeType: file.type || "application/pdf",
+        dataUrl: typeof reader.result === "string" ? reader.result : null,
+      };
+      if (setReports) {
+        setReports(prev => [newReport, ...(Array.isArray(prev) ? prev : [])]);
+      }
+      showToast(`Report "${file.name}" uploaded and saved!`);
+      const saved = await syncPatientRecordToBackend("report", newReport.name, newReport, new Date().toISOString().split("T")[0]);
+      if (saved && saved.id && setReports) {
+        setReports(prev => prev.map(r => r.id === newReport.id ? { ...r, backendId: saved.id } : r));
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleDeleteReport = async (rep) => {
+    if (setReports) {
+      setReports(prev => prev.filter(r => r.id !== rep.id));
+    }
+    if (rep.backendId) {
+      await deletePatientRecordFromBackend(rep.backendId);
+    }
+    showToast("Report removed.");
+  };
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Medical Reports" subtitle="Lab and diagnostic reports from your care team" />
-      
-      <div className="flex items-center relative max-w-md bg-white rounded-xl border border-slate-200 px-3 py-2.5 shadow-sm">
-        <Search size={16} className="text-slate-400 mr-2" />
+      <PageHeader
+        title="Medical Reports"
+        subtitle="Lab and diagnostic reports from your care team"
+        action={
+          <>
+            <input
+              type="file"
+              accept=".pdf,image/*,.txt,.csv"
+              className="hidden"
+              ref={fileInputRef}
+              onChange={handleUploadReport}
+            />
+            <PrimaryButton icon={Plus} onClick={() => fileInputRef.current?.click()}>
+              Upload Report
+            </PrimaryButton>
+          </>
+        }
+      />
+
+      <div className="flex items-center relative max-w-md bg-[#FCFBF8] rounded-full border border-[#DFD9CE] px-4 py-2.5 focus-within:border-[#2F5D50] focus-within:ring-2 focus-within:ring-[#E3ECE8] transition-all">
+        <Search size={16} className="text-[#8A8D86] mr-2 shrink-0" />
         <input 
           placeholder="Filter reports by name or lab..."
-          className="w-full text-sm text-slate-700 focus:outline-none placeholder:text-slate-400"
+          className="w-full text-sm text-[#181C1A] bg-transparent focus:outline-none placeholder:text-[#8A8D86]"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
       </div>
 
       <SectionCard title="All reports" icon={FileBarChart}>
-        <Table columns={["Report", "Lab", "Date", "Status", "Download"]} rows={filteredReports} renderRow={(r, i) => (
-          <tr key={r.id || i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-            <td className="py-3.5 px-3 font-semibold text-slate-700">{r.name}</td>
-            <td className="py-3.5 px-3 text-slate-500 font-medium">{r.lab}</td>
-            <td className="py-3.5 px-3 text-slate-500 font-medium">{r.date}</td>
+        <Table columns={["Report", "Lab", "Date", "Status", "Actions"]} rows={filteredReports} renderRow={(r, i) => (
+          <tr key={r.id || i} className="hover:bg-[#EDE8DF]/40 transition-colors">
+            <td className="py-3.5 px-3 font-semibold text-[#181C1A]">{r.name}</td>
+            <td className="py-3.5 px-3 text-[#575B56]">{r.lab}</td>
+            <td className="py-3.5 px-3 mv-mono text-xs text-[#575B56]">{r.date}</td>
             <td className="py-3.5 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
             <td className="py-3.5 px-3">
-              <button 
-                type="button" 
-                onClick={() => simulatePDFDownload(r.name)} 
-                className="text-amber-600 hover:text-amber-800 hover:bg-amber-50 p-2 rounded-xl transition-all cursor-pointer flex items-center justify-center"
-                title={`Download ${r.name} Report (PDF)`}
-              >
-                <Download size={16} />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPreviewReport(r)}
+                  aria-label="Preview document"
+                  title="Preview report"
+                  className="text-[#575B56] hover:text-[#181C1A] hover:bg-[#EDE8DF] p-2 rounded-full transition-all cursor-pointer flex items-center justify-center"
+                >
+                  <Eye size={16} />
+                </button>
+                <button 
+                  type="button" 
+                  onClick={() => simulatePDFDownload(r.name, patient, r.dataUrl)} 
+                  aria-label="Download report"
+                  className="text-[#2F5D50] hover:bg-[#E3ECE8] p-2 rounded-full transition-all cursor-pointer flex items-center justify-center"
+                  title={`Download ${r.name} Report (PDF)`}
+                >
+                  <Download size={16} />
+                </button>
+                {r.backendId && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteReport(r)}
+                    aria-label="Delete report"
+                    className="text-[#8A8D86] hover:text-[#A95335] hover:bg-[#F7ECE8] p-2 rounded-full transition-all cursor-pointer flex items-center justify-center"
+                    title="Delete uploaded report"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+              </div>
             </td>
           </tr>
         )} />
       </SectionCard>
+
+      {previewReport && (
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-[#FCFBF8] rounded-2xl shadow-2xl border border-[#DFD9CE] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden mv-fade-up">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#DFD9CE]">
+              <div className="min-w-0 pr-3">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A6B42]">{previewReport.lab}</span>
+                <h3 className="mv-serif font-semibold text-[#181C1A] text-xl truncate">{previewReport.name}</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close report preview"
+                onClick={() => setPreviewReport(null)}
+                className="p-1.5 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 bg-[#F6F3EC]">
+              {previewReport.dataUrl && previewReport.mimeType?.startsWith("image/") ? (
+                <img src={previewReport.dataUrl} alt={previewReport.name} className="w-full max-h-[55vh] object-contain rounded-xl border border-[#DFD9CE] bg-[#FCFBF8]" />
+              ) : previewReport.dataUrl && previewReport.mimeType === "application/pdf" ? (
+                <iframe src={previewReport.dataUrl} title={previewReport.name} className="w-full h-[55vh] rounded-xl border border-[#DFD9CE] bg-[#FCFBF8]" />
+              ) : (
+                <div className="bg-[#FCFBF8] rounded-xl border border-[#DFD9CE] p-6 space-y-3 text-xs">
+                  <p className="mv-serif text-lg font-semibold text-[#181C1A]">{previewReport.name}</p>
+                  <p className="text-[#575B56]">Patient: <strong className="text-[#181C1A]">{patient?.name || "Patient"}</strong> (<span className="mv-mono">{patient?.id || "MV-PT"}</span>)</p>
+                  <p className="text-[#575B56]">Diagnostic Lab: <strong className="text-[#181C1A]">{previewReport.lab}</strong></p>
+                  <p className="text-[#575B56]">Report Date: <strong className="mv-mono text-[#181C1A]">{previewReport.date}</strong></p>
+                  <p className="text-[#575B56]">Status: <Badge tone={statusTone(previewReport.status)}>{previewReport.status}</Badge></p>
+                </div>
+              )}
+            </div>
+            <div className="px-6 py-4 border-t border-[#DFD9CE] bg-[#FCFBF8] flex justify-end gap-2">
+              <GhostButton onClick={() => setPreviewReport(null)}>Close</GhostButton>
+              <PrimaryButton icon={Download} onClick={() => simulatePDFDownload(previewReport.name, patient, previewReport.dataUrl)}>
+                Download Report
+              </PrimaryButton>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1718,32 +2396,32 @@ function MedicineInfoAIPage() {
         subtitle="Search Indian & global medicine registries for verified composition, strength, and clinical dosage profiles" 
       />
       
-      <Card className="p-6 bg-white">
-        <form onSubmit={handleSearch} className="flex gap-2">
-          <div className="flex-1 flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 focus-within:bg-white transition-all">
-            <Search size={18} className="text-slate-400 mr-2 shrink-0" />
+      <Card className="p-6">
+        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2.5">
+          <div className="flex-1 flex items-center bg-[#F6F3EC] border border-[#DFD9CE] rounded-full px-4 py-2.5 focus-within:ring-2 focus-within:ring-[#E3ECE8] focus-within:border-[#2F5D50] focus-within:bg-[#FCFBF8] transition-all">
+            <Search size={18} className="text-[#8A8D86] mr-2.5 shrink-0" />
             <input 
               required
               type="text" 
               placeholder="Enter brand or medicine name (e.g. Neurobion Forte, Dolo 650, Crocin, Calpol, Zerodol-P)..." 
-              className="w-full text-sm bg-transparent outline-none text-slate-700"
+              className="w-full text-sm bg-transparent outline-none text-[#181C1A] placeholder:text-[#8A8D86]"
               value={query}
               onChange={e => setQuery(e.target.value)}
             />
           </div>
-          <PrimaryButton id="medSearchBtn" type="submit" icon={Sparkles} disabled={loading}>
+          <PrimaryButton id="medSearchBtn" type="submit" icon={Sparkles} disabled={loading} className="justify-center">
             {loading ? "Searching..." : "Search Medicine"}
           </PrimaryButton>
         </form>
 
         <div className="flex flex-wrap items-center gap-2 mt-4">
-          <span className="text-xs font-semibold text-slate-400 uppercase">Try Examples:</span>
+          <span className="text-[11px] font-semibold text-[#8A8D86] uppercase tracking-[0.1em]">Try Examples:</span>
           {["Neurobion Forte", "Dolo 650", "Crocin", "Calpol", "Zerodol-P", "Paracetamol", "Pred Forte"].map((ex) => (
             <button 
               key={ex}
               type="button" 
               onClick={() => loadExample(ex)}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 text-xs font-medium text-slate-600 hover:text-amber-700 transition-colors cursor-pointer"
+              className="px-3 py-1 rounded-full bg-[#EDE8DF] hover:bg-[#E3ECE8] border border-[#DFD9CE] text-xs font-medium text-[#575B56] hover:text-[#2F5D50] transition-colors cursor-pointer"
             >
               {ex}
             </button>
@@ -1752,61 +2430,61 @@ function MedicineInfoAIPage() {
       </Card>
 
       {loading && (
-        <Card className="p-8 text-center bg-white flex flex-col items-center justify-center">
-          <svg className="animate-spin h-8 w-8 text-amber-500 mb-3" fill="none" viewBox="0 0 24 24">
+        <Card className="p-8 text-center flex flex-col items-center justify-center">
+          <svg className="animate-spin h-8 w-8 text-[#2F5D50] mb-3" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          <p className="text-sm font-semibold text-slate-600">Querying Indian Medicine Database...</p>
+          <p className="text-sm font-semibold text-[#575B56]">Querying Indian Medicine Database...</p>
         </Card>
       )}
 
       {error && (
-        <div className="p-5 bg-amber-50/60 border border-amber-200 text-amber-900 rounded-2xl text-sm font-medium flex items-center gap-3">
-          <AlertCircle size={20} className="shrink-0 text-amber-600" />
+        <div className="p-5 bg-[#F5EFE6] border border-[#E4D5C1] text-[#181C1A] rounded-2xl text-sm font-medium flex items-center gap-3">
+          <AlertCircle size={20} className="shrink-0 text-[#9A6B42]" />
           <div>
-            <p className="font-bold">{error}</p>
-            <p className="text-xs text-amber-700/80 mt-0.5">Please check spelling or search with an Indian brand name like Neurobion Forte, Dolo 650, or Crocin.</p>
+            <p className="font-semibold">{error}</p>
+            <p className="text-xs text-[#575B56] mt-0.5">Please check spelling or search with an Indian brand name like Neurobion Forte, Dolo 650, or Crocin.</p>
           </div>
         </div>
       )}
 
       {result && (
-        <Card className="p-6 sm:p-7 bg-white space-y-6 mv-fade-up border-l-4 border-l-amber-500 shadow-md">
+        <Card className="p-6 sm:p-7 space-y-6 mv-fade-up border-l-4 border-l-[#2F5D50]">
           {/* Header & Source Badge */}
-          <div className="border-b border-slate-100 pb-5">
+          <div className="border-b border-[#EDE8DF] pb-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className={`text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md border ${
+              <span className={`text-[10px] font-semibold uppercase tracking-[0.14em] px-3 py-1 rounded-full border ${
                 resultSource === "indian_medicine_api"
-                  ? "bg-amber-50 text-amber-800 border-amber-300"
-                  : "bg-slate-100 text-slate-700 border-slate-300"
+                  ? "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]"
+                  : "bg-[#EDE8DF] text-[#575B56] border-[#DFD9CE]"
               }`}>
                 {resultSource === "indian_medicine_api" ? "Source: Indian Medicine Database" : "Source: FDA"}
               </span>
               {result.form && (
-                <span className="text-[11px] font-bold text-slate-500 bg-slate-50 px-2.5 py-0.5 rounded-full border border-slate-200">
+                <span className="text-[11px] font-semibold text-[#575B56] bg-[#F6F3EC] px-3 py-0.5 rounded-full border border-[#DFD9CE]">
                   Dosage Form: {result.form}
                 </span>
               )}
             </div>
             
-            <h3 className="mv-display font-black text-slate-900 text-2xl mt-3 capitalize">{result.name}</h3>
+            <h3 className="mv-serif font-semibold text-[#181C1A] text-3xl mt-3 capitalize">{result.name}</h3>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 mt-3 pt-3 border-t border-slate-50 text-xs">
-              <p className="text-slate-500 font-medium">
-                <span className="font-bold text-slate-700">Brand Name:</span> {result.brandName || result.name}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 mt-3 pt-3 border-t border-[#EDE8DF] text-xs">
+              <p className="text-[#575B56]">
+                <span className="font-semibold text-[#181C1A]">Brand Name:</span> {result.brandName || result.name}
               </p>
-              <p className="text-slate-500 font-medium">
-                <span className="font-bold text-slate-700">Manufacturer:</span> {result.manufacturer}
+              <p className="text-[#575B56]">
+                <span className="font-semibold text-[#181C1A]">Manufacturer:</span> {result.manufacturer}
               </p>
               {result.strength && (
-                <p className="text-slate-500 font-medium">
-                  <span className="font-bold text-slate-700">Strength:</span> {result.strength}
+                <p className="text-[#575B56]">
+                  <span className="font-semibold text-[#181C1A]">Strength:</span> <span className="mv-mono">{result.strength}</span>
                 </p>
               )}
               {result.package && (
-                <p className="text-slate-500 font-medium">
-                  <span className="font-bold text-slate-700">Package Information:</span> {result.package}
+                <p className="text-[#575B56]">
+                  <span className="font-semibold text-[#181C1A]">Package Information:</span> {result.package}
                 </p>
               )}
             </div>
@@ -1816,19 +2494,19 @@ function MedicineInfoAIPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
               <div>
-                <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Pill size={14} className="text-amber-500" /> Composition / Active Ingredients
+                <h4 className="text-xs font-semibold text-[#181C1A] uppercase tracking-[0.12em] flex items-center gap-1.5">
+                  <Pill size={14} className="text-[#2F5D50]" /> Composition / Active Ingredients
                 </h4>
-                <div className="text-xs text-slate-700 font-semibold mt-1.5 leading-relaxed bg-amber-50/40 p-3.5 rounded-xl border border-amber-100/70">
+                <div className="text-xs text-[#181C1A] font-medium mt-1.5 leading-relaxed bg-[#E3ECE8]/60 p-3.5 rounded-xl border border-[#C5D9D2]">
                   {result.composition || "Active pharmaceutical ingredients conforming to standard pharmacopeia."}
                 </div>
               </div>
 
               <div>
-                <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Activity size={14} className="text-amber-500" /> Purpose & Indications
+                <h4 className="text-xs font-semibold text-[#181C1A] uppercase tracking-[0.12em] flex items-center gap-1.5">
+                  <Activity size={14} className="text-[#9A6B42]" /> Purpose & Indications
                 </h4>
-                <div className="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 max-h-48 overflow-y-auto mv-scroll">
+                <div className="text-xs text-[#575B56] mt-1.5 leading-relaxed bg-[#F6F3EC] p-3.5 rounded-xl border border-[#DFD9CE] max-h-48 overflow-y-auto mv-scroll">
                   {result.purpose || "Prescribed for therapeutic healthcare management under medical supervision."}
                 </div>
               </div>
@@ -1836,19 +2514,19 @@ function MedicineInfoAIPage() {
 
             <div className="space-y-4">
               <div>
-                <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Clock size={14} className="text-amber-500" /> Dosage & Administration
+                <h4 className="text-xs font-semibold text-[#181C1A] uppercase tracking-[0.12em] flex items-center gap-1.5">
+                  <Clock size={14} className="text-[#9A6B42]" /> Dosage & Administration
                 </h4>
-                <div className="text-xs text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 max-h-48 overflow-y-auto mv-scroll">
+                <div className="text-xs text-[#575B56] mt-1.5 leading-relaxed bg-[#F6F3EC] p-3.5 rounded-xl border border-[#DFD9CE] max-h-48 overflow-y-auto mv-scroll">
                   {result.dosage || "Administer strictly as instructed by your prescribing doctor or clinical label."}
                 </div>
               </div>
 
               <div>
-                <h4 className="text-xs font-extrabold text-red-600 uppercase tracking-wider flex items-center gap-1.5">
-                  <AlertTriangle size={14} className="text-red-500" /> Warnings & Precautions
+                <h4 className="text-xs font-semibold text-[#A95335] uppercase tracking-[0.12em] flex items-center gap-1.5">
+                  <AlertTriangle size={14} className="text-[#A95335]" /> Warnings & Precautions
                 </h4>
-                <div className="text-xs text-red-700 mt-1.5 leading-relaxed bg-red-50/40 p-3.5 rounded-xl border border-red-100/60 max-h-48 overflow-y-auto mv-scroll">
+                <div className="text-xs text-[#A95335] mt-1.5 leading-relaxed bg-[#F7ECE8] p-3.5 rounded-xl border border-[#E8CFC6] max-h-48 overflow-y-auto mv-scroll">
                   {result.warnings || "Consult a licensed healthcare professional before starting or changing medication. Keep out of reach of children."}
                 </div>
               </div>
@@ -1960,13 +2638,13 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
 
   return (
     <div className="relative">
-      <div className="relative flex items-center bg-white rounded-xl border border-slate-200 focus-within:ring-2 focus-within:ring-amber-200 focus-within:border-amber-400 transition-all">
-        <Pill size={14} className="absolute left-3 text-slate-400" />
+      <div className="relative flex items-center bg-[#F6F3EC] rounded-xl border border-[#DFD9CE] focus-within:ring-2 focus-within:ring-[#E3ECE8] focus-within:border-[#2F5D50] focus-within:bg-[#FCFBF8] transition-all">
+        <Pill size={14} className="absolute left-3 text-[#8A8D86]" />
         <input
           required
           type="text"
           placeholder={placeholder}
-          className="w-full text-xs pl-9 pr-8 py-2.5 bg-transparent border-0 outline-none text-slate-700 focus:ring-0"
+          className="w-full text-xs pl-9 pr-8 py-2.5 bg-transparent border-0 outline-none text-[#181C1A] placeholder:text-[#8A8D86] focus:ring-0"
           value={value}
           onChange={(e) => {
             onChange(e.target.value);
@@ -1977,7 +2655,7 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
         />
         {loadingSuggest && (
           <div className="absolute right-3 flex items-center justify-center">
-            <svg className="animate-spin h-3.5 w-3.5 text-amber-500" fill="none" viewBox="0 0 24 24">
+            <svg className="animate-spin h-3.5 w-3.5 text-[#2F5D50]" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
@@ -1986,9 +2664,9 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
       </div>
       
       {showSuggest && (value.length >= 1) && (suggestions.length > 0 || loadingSuggest) && (
-        <div className="absolute z-[9999] w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto mv-scroll py-1.5">
+        <div className="absolute z-[9999] w-full mt-1 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl shadow-lg max-h-48 overflow-y-auto mv-scroll py-1.5">
           {loadingSuggest && suggestions.length === 0 ? (
-            <p className="px-3 py-1.5 text-[10px] text-slate-400 animate-pulse">Loading suggestions...</p>
+            <p className="px-3 py-1.5 text-[10px] text-[#8A8D86] animate-pulse">Loading suggestions...</p>
           ) : (
             suggestions.map((item, idx) => (
               <button
@@ -1998,7 +2676,7 @@ function RxTermsAutocompleteInput({ value, onChange, placeholder, onSelectSugges
                   onSelectSuggestion(item);
                   setShowSuggest(false);
                 }}
-                className="w-full text-left px-3.5 py-2 text-xs text-slate-600 hover:bg-amber-50/70 hover:text-amber-800 transition-colors font-medium cursor-pointer"
+                className="w-full text-left px-3.5 py-2 text-xs text-[#575B56] hover:bg-[#EDE8DF] hover:text-[#181C1A] transition-colors font-medium cursor-pointer"
               >
                 {item}
               </button>
@@ -2059,14 +2737,14 @@ function BillingTransactionsPage({ transactions }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <PageHeader 
-          title="Billing & Transactions" 
-          subtitle="Track securely settled payments to clinics, consultation fees, and pharmacy medical centers" 
-        />
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#DFD9CE] mb-7 mv-fade-up">
+        <div>
+          <h1 className="mv-serif text-3xl sm:text-4xl font-semibold text-[#181C1A] tracking-tight leading-tight">Billing & Transactions</h1>
+          <p className="text-xs sm:text-sm text-[#575B56] mt-1">Track securely settled payments to clinics, consultation fees, and pharmacy medical centers</p>
+        </div>
         <a
           href="/payment.html"
-          className="self-start sm:self-auto py-2.5 px-4 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+          className="self-start sm:self-auto py-2.5 px-5 rounded-full text-xs font-semibold bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] flex items-center gap-2 transition-all cursor-pointer shrink-0"
         >
           <CreditCard size={14} /> Open Universal Checkout Gateway →
         </a>
@@ -2078,14 +2756,14 @@ function BillingTransactionsPage({ transactions }) {
         <StatCard icon={Pill} label="Pharmacy Payments" value={`₹${filteredTxns.filter(t => t.type.includes("Medicine")).reduce((a,b)=>a+b.amount,0)}`} sub="Medicine Home Delivery" tone="amber" />
       </div>
 
-      <Card className="p-5 bg-white space-y-4">
+      <Card className="p-5 space-y-4">
         {/* Filters control ledger bar */}
         <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
           <div className="flex flex-wrap gap-2">
             <select 
               value={filterType} 
               onChange={e => setFilterType(e.target.value)}
-              className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 outline-none text-slate-700 cursor-pointer mv-select transition-all"
+              className="text-xs font-semibold bg-[#F6F3EC] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none text-[#181C1A] cursor-pointer mv-select appearance-none transition-all"
             >
               <option value="All">All Categories</option>
               <option value="Hospital Consultation">Hospital Consultations</option>
@@ -2096,7 +2774,7 @@ function BillingTransactionsPage({ transactions }) {
             <select 
               value={dateRangeType} 
               onChange={e => setDateRangeType(e.target.value)}
-              className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 outline-none text-slate-700 cursor-pointer mv-select transition-all"
+              className="text-xs font-semibold bg-[#F6F3EC] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none text-[#181C1A] cursor-pointer mv-select appearance-none transition-all"
             >
               <option value="All">All Dates</option>
               <option value="1 Day">Last 1 Day</option>
@@ -2111,15 +2789,15 @@ function BillingTransactionsPage({ transactions }) {
             <div className="flex items-center gap-2 flex-wrap mv-fade-up">
               <input 
                 type="date" 
-                className="text-xs font-semibold border border-slate-200 rounded-lg px-2 py-1 outline-none text-slate-600"
+                className="text-xs font-medium bg-[#F6F3EC] border border-[#DFD9CE] rounded-lg px-2.5 py-1.5 outline-none text-[#181C1A]"
                 value={customStart}
                 onChange={e => setCustomStart(e.target.value)}
                 placeholder="Start Date"
               />
-              <span className="text-xs text-slate-400">to</span>
+              <span className="text-xs text-[#8A8D86]">to</span>
               <input 
                 type="date" 
-                className="text-xs font-semibold border border-slate-200 rounded-lg px-2 py-1 outline-none text-slate-600"
+                className="text-xs font-medium bg-[#F6F3EC] border border-[#DFD9CE] rounded-lg px-2.5 py-1.5 outline-none text-[#181C1A]"
                 value={customEnd}
                 onChange={e => setCustomEnd(e.target.value)}
                 placeholder="End Date"
@@ -2134,23 +2812,23 @@ function BillingTransactionsPage({ transactions }) {
             columns={["Txn ID", "Date", "Recipient / Care Center", "Payment Type", "Paid Sum", "Receipt"]} 
             rows={filteredTxns} 
             renderRow={(txn, idx) => (
-              <tr key={txn.id || idx} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-                <td className="py-3.5 px-3 font-semibold text-slate-600">{txn.id}</td>
-                <td className="py-3.5 px-3 text-slate-500 font-medium">
+              <tr key={txn.id || idx} className="hover:bg-[#EDE8DF]/40 transition-colors">
+                <td className="py-3.5 px-3 mv-mono font-semibold text-[#181C1A]">{txn.id}</td>
+                <td className="py-3.5 px-3 mv-mono text-xs text-[#575B56]">
                   {txn.date ? (isNaN(new Date(txn.date).getTime()) ? txn.date : new Date(txn.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })) : "Recent"}
                 </td>
-                <td className="py-3.5 px-3 text-slate-700 font-semibold">{txn.recipient}</td>
+                <td className="py-3.5 px-3 text-[#181C1A] font-medium">{txn.recipient}</td>
                 <td className="py-3.5 px-3">
                   <Badge tone={txn.type.includes("Hospital") ? "emerald" : "amber"}>
                     {txn.type}
                   </Badge>
                 </td>
-                <td className="py-3.5 px-3 font-extrabold text-slate-800">₹{txn.amount}</td>
+                <td className="py-3.5 px-3 mv-mono font-semibold text-[#181C1A]">₹{txn.amount}</td>
                 <td className="py-3.5 px-3">
                   <button 
                     type="button" 
                     onClick={() => downloadTransactionReceipt(txn)}
-                    className="p-1.5 text-amber-600 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-[#2F5D50] hover:bg-[#E3ECE8] rounded-full transition-colors cursor-pointer"
                     title="Download Payment Receipt (PDF)"
                   >
                     <Download size={15} />
@@ -2183,11 +2861,13 @@ function AppointmentsPage({
   
   // Search and Category Filter
   const [searchFacility, setSearchFacility] = useState("");
-  const [facilityFilter, setFacilityFilter] = useState(bookingCategory || "All");
+  const [facilityFilter, setFacilityFilter] = useState(
+    bookingCategory === "Pharmacy Store" ? "Medical Center" : (typeof bookingCategory === "string" ? bookingCategory : "All")
+  );
 
   useEffect(() => {
-    if (bookingCategory && bookingCategory !== "All") {
-      setFacilityFilter(bookingCategory);
+    if (typeof bookingCategory === "string" && bookingCategory && bookingCategory !== "All") {
+      setFacilityFilter(bookingCategory === "Pharmacy Store" ? "Medical Center" : bookingCategory);
     }
   }, [bookingCategory]);
 
@@ -2201,9 +2881,14 @@ function AppointmentsPage({
   const [medNameInput, setMedNameInput] = useState("");
   const [medQtyInput, setMedQtyInput] = useState(1);
 
-  // Payment Form States with smart realistic defaults
+  // Payment Form States
   const [paymentMode, setPaymentMode] = useState("card");
-  const [cardHolder, setCardHolder] = useState(patient?.name || "Ananya Sharma");
+  const [cardHolder, setCardHolder] = useState(patient?.name || "");
+  useEffect(() => {
+    if (patient?.name && !cardHolder) {
+      setCardHolder(patient.name);
+    }
+  }, [patient?.name]);
   const [cardNumber, setCardNumber] = useState("4532 8820 9910 8271");
   const [expiry, setExpiry] = useState("12/28");
   const [cvv, setCvv] = useState("882");
@@ -2487,9 +3172,13 @@ function AppointmentsPage({
   const filteredFacilities = useMemo(() => {
     const finalSearch = (globalSearch || searchFacility).toLowerCase();
     let facs = facilities.filter((fac) => {
-      const matchCategory = facilityFilter === "All" || fac.type === facilityFilter;
-      const matchSearch = fac.name.toLowerCase().includes(finalSearch) || 
-                          fac.address.toLowerCase().includes(finalSearch);
+      const matchCategory =
+        facilityFilter === "All" ||
+        (facilityFilter === "Medical Center"
+          ? (fac.type === "Medical Center" || isPharmacyFacility(fac))
+          : fac.type === facilityFilter);
+      const matchSearch = (fac.name || "").toLowerCase().includes(finalSearch) || 
+                          (fac.address || "").toLowerCase().includes(finalSearch);
       return matchCategory && matchSearch;
     });
 
@@ -2715,11 +3404,11 @@ function AppointmentsPage({
     const payload = {
       paymentType: isMedicineOrder ? "PHARMACY_ORDER" : "APPOINTMENT",
       customer: {
-        id: patient?.id || "P101",
-        name: patient?.name || "Priyanshu Shah",
-        email: patient?.email || "priyanshu.shah@somaiya.edu",
-        phone: patient?.phone || "+91 98209 11022",
-        address: patient?.address || "Mumbai, India",
+        id: patient?.id || "",
+        name: patient?.name || "Patient",
+        email: patient?.email || "",
+        phone: patient?.phone || "",
+        address: patient?.address || "",
       },
       service: {
         title: isMedicineOrder ? (selectedFacility?.name || "MediVerse Pharmacy") : (selectedDoctor?.name || "Specialist Doctor"),
@@ -2776,56 +3465,93 @@ function AppointmentsPage({
     e.preventDefault();
     setIsProcessingPayment(true);
     const isClinic = isClinicFacility(selectedFacility);
+    const isMedicineOrder = isPharmacyFacility(selectedFacility) || selectedFacility?.type === "Medical Center";
 
     let queueTicket = null;
     let patientsAheadCount = 1;
     let estimatedWaitTime = "15-20 mins";
 
-    if (isClinic && selectedDoctor) {
-      try {
-        const queueRes = await fetch(`${BACKEND_URL}/api/clinic/appointments`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            clinicId: selectedFacility.id || "CLINIC-1",
-            doctorId: selectedDoctor.id || selectedDoctor.doctorId || "DOC-202",
-            date: selectedDate || todayFormatted.formatted,
-            startTime: selectedTime || "09:00 AM - 10:00 AM",
-            patientName: patient?.name || "Patient",
-            patientPhone: patient?.phone || "+91 98200 00000",
-            patientEmail: patient?.email || "patient@mediverse.com",
-            notes: `Online Clinic OPD Booking (${selectedTime})`
-          })
-        }).then(r => r.json()).catch(() => null);
+    if (!isMedicineOrder && selectedDoctor) {
+      const bookingPayload = {
+        facilityId: selectedFacility.id,
+        hospitalId: selectedFacility.id,
+        clinicId: selectedFacility.id || (isClinic ? "CLINIC-1" : "HOSP-1"),
+        facilityName: selectedFacility.name,
+        facilityType: selectedFacility.type,
+        doctorId: selectedDoctor.doctorId || selectedDoctor.id || "DOC-202",
+        doctorName: selectedDoctor.name,
+        specialty: selectedDoctor.specialty,
+        date: selectedDate || todayFormatted.formatted,
+        startTime: selectedTime || (isClinic ? "09:00 AM - 10:00 AM" : "10:30 AM"),
+        slot: selectedTime || (isClinic ? "09:00 AM - 10:00 AM" : "10:30 AM"),
+        patientId: patient?.id || "",
+        patientName: patient?.name || "Patient",
+        patientPhone: patient?.phone || "",
+        patientEmail: patient?.email || "",
+        type: isClinic ? "online" : "In-Person OPD",
+        status: "scheduled",
+        paymentStatus: "paid",
+        notes: isClinic
+          ? `Online Clinic OPD Booking (${selectedTime})`
+          : `Online Hospital OPD Booking (${selectedFacility.name} · ${selectedTime})`
+      };
 
-        if (queueRes && (queueRes.queueNumber || queueRes.queueEntry)) {
-          queueTicket = queueRes.queueNumber || (queueRes.queueEntry && queueRes.queueEntry.queueNumber);
-          patientsAheadCount = queueRes.patientsAhead !== undefined ? queueRes.patientsAhead : 1;
-          estimatedWaitTime = queueRes.estimatedWait || "15 mins";
+      if (isClinic) {
+        try {
+          const queueRes = await fetch(`${BACKEND_URL}/api/clinic/appointments`, {
+            method: "POST",
+            headers: getAuthHeaders(true),
+            body: JSON.stringify(bookingPayload)
+          }).then(r => r.ok ? r.json() : null).catch(() => null);
+
+          if (queueRes && (queueRes.queueNumber || queueRes.queueEntry)) {
+            queueTicket = queueRes.queueNumber || (queueRes.queueEntry && queueRes.queueEntry.queueNumber);
+            patientsAheadCount = queueRes.patientsAhead !== undefined ? queueRes.patientsAhead : 1;
+            estimatedWaitTime = queueRes.estimatedWait || "15 mins";
+          }
+        } catch (err) {
+          console.warn("Queue registration fallback:", err);
         }
-      } catch (err) {
-        console.warn("Queue registration fallback:", err);
-      }
-      if (!queueTicket) {
-        queueTicket = `Q${Math.floor(Math.random() * 4) + 1}`;
-      }
-      setSelectedClinicQueue({
-        queueNumber: queueTicket,
-        patientsAhead: patientsAheadCount,
-        estimatedWait: estimatedWaitTime
-      });
-      try {
-        localStorage.setItem("mediverse_live_queue", JSON.stringify({
+        if (!queueTicket) {
+          queueTicket = `Q${Math.floor(Math.random() * 4) + 1}`;
+        }
+        setSelectedClinicQueue({
           queueNumber: queueTicket,
-          doctorName: selectedDoctor.name,
-          clinicName: selectedFacility.name,
-          time: selectedTime || "09:00 AM - 10:00 AM",
-          date: selectedDate || todayFormatted.formatted,
           patientsAhead: patientsAheadCount,
-          estimatedWait: estimatedWaitTime,
-          timestamp: new Date().toISOString()
-        }));
-      } catch (e) {}
+          estimatedWait: estimatedWaitTime
+        });
+        try {
+          localStorage.setItem("mediverse_live_queue", JSON.stringify({
+            queueNumber: queueTicket,
+            doctorName: selectedDoctor.name,
+            clinicName: selectedFacility.name,
+            time: selectedTime || "09:00 AM - 10:00 AM",
+            date: selectedDate || todayFormatted.formatted,
+            patientsAhead: patientsAheadCount,
+            estimatedWait: estimatedWaitTime,
+            timestamp: new Date().toISOString()
+          }));
+        } catch (e) {}
+      } else {
+        // Hospital Doctor Booking (Private Hospital / Govt. Hospital): POST to /api/appointments
+        // with fallback to /api/clinic/appointments so Hospital Doctors receive booked patients in DB
+        try {
+          let res = await fetch(`${BACKEND_URL}/api/appointments`, {
+            method: "POST",
+            headers: getAuthHeaders(true),
+            body: JSON.stringify(bookingPayload)
+          });
+          if (!res.ok) {
+            await fetch(`${BACKEND_URL}/api/clinic/appointments`, {
+              method: "POST",
+              headers: getAuthHeaders(true),
+              body: JSON.stringify(bookingPayload)
+            }).catch(() => null);
+          }
+        } catch (err) {
+          console.warn("Hospital appointment sync warning:", err);
+        }
+      }
     }
     
     setTimeout(() => {
@@ -2846,13 +3572,48 @@ function AppointmentsPage({
       setTransactions(prev => [newTxn, ...prev]);
 
       if (isMedicineOrder) {
+        const orderPayload = {
+          items: medCart.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.price })),
+          totalAmount: cartTotalSum,
+          medicalCenterId: selectedFacility.medicalCenterId || selectedFacility.id || "MED-1",
+          medicalName: selectedFacility.name,
+          deliveryAddress: patient?.address || "",
+          paymentMethod: paymentMode === "upi" ? "UPI" : "Card",
+          paymentStatus: "Paid",
+          patientName: patient?.name || "Patient",
+          patientPhone: patient?.phone || "",
+          patientEmail: patient?.email || ""
+        };
+
+        let serverOrder = null;
+        fetch(`${BACKEND_URL}/api/medicines/orders`, {
+          method: "POST",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify(orderPayload)
+        })
+          .then(r => (r.ok ? r.json() : null))
+          .then(data => {
+            if (data?.order) {
+              serverOrder = data.order;
+              setMedicineOrders(prev =>
+                prev.map(o =>
+                  o.id === localOrderId
+                    ? { ...o, id: serverOrder.orderNumber || o.id, backendId: serverOrder.id, status: serverOrder.status || o.status }
+                    : o
+                )
+              );
+            }
+          })
+          .catch(() => {});
+
+        const localOrderId = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
         const newOrder = {
-          id: `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
+          id: localOrderId,
           date: new Date().toISOString(),
           facility: selectedFacility.name,
           items: medCart.map(i => `${i.name} (x${i.qty})`).join(", "),
           total: cartTotalSum,
-          status: "Dispatched",
+          status: "Pending",
           phone: selectedFacility.phone || "+91 98199 00881"
         };
         setMedicineOrders(prev => [newOrder, ...prev]);
@@ -2979,9 +3740,12 @@ function AppointmentsPage({
 
     return (
       <div className="space-y-6 mv-fade-up">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#DFD9CE]">
           <div>
-            <h1 className="mv-display text-2xl font-extrabold text-slate-800">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9A6B42]">
+              {isMedicineOrder ? "PHARMACY CONCIERGE" : "CLINICAL SCHEDULING"}
+            </p>
+            <h1 className="mv-serif text-3xl font-semibold text-[#181C1A] tracking-tight">
               {isMedicineOrder ? "Order Medicines" : "Book Appointment"}
             </h1>
           </div>
@@ -2999,35 +3763,35 @@ function AppointmentsPage({
         </div>
 
         {bookingStep < 5 && (
-          <div className="w-full bg-white border border-slate-100 rounded-2xl p-4 flex justify-between items-center overflow-x-auto">
-            <div className="flex items-center gap-2 shrink-0">
-              <span className={`h-8 w-8 rounded-full font-bold text-xs flex items-center justify-center transition-all ${
-                bookingStep >= 1 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm" : "bg-slate-100 text-slate-400"
+          <div className="w-full bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-4 flex justify-between items-center overflow-x-auto">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className={`mv-mono h-8 w-8 rounded-full font-semibold text-xs flex items-center justify-center transition-all ${
+                bookingStep >= 1 ? "bg-[#2F5D50] text-[#FCFBF8]" : "bg-[#EDE8DF] text-[#8A8D86]"
               }`}>1</span>
-              <span className={`text-xs font-semibold ${bookingStep >= 1 ? "text-slate-800" : "text-slate-400"}`}>Choose Facility</span>
+              <span className={`text-xs font-semibold ${bookingStep >= 1 ? "text-[#181C1A]" : "text-[#8A8D86]"}`}>Choose Facility</span>
             </div>
-            <div className="flex-1 h-[2px] bg-slate-100 mx-4 min-w-[20px]" />
-            <div className="flex items-center gap-2 shrink-0">
-              <span className={`h-8 w-8 rounded-full font-bold text-xs flex items-center justify-center transition-all ${
-                bookingStep >= 2 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm" : "bg-slate-100 text-slate-400"
+            <div className={`flex-1 h-[1px] mx-4 min-w-[20px] ${bookingStep >= 2 ? "bg-[#2F5D50]" : "bg-[#DFD9CE]"}`} />
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className={`mv-mono h-8 w-8 rounded-full font-semibold text-xs flex items-center justify-center transition-all ${
+                bookingStep >= 2 ? "bg-[#2F5D50] text-[#FCFBF8]" : "bg-[#EDE8DF] text-[#8A8D86]"
               }`}>2</span>
-              <span className={`text-xs font-semibold ${bookingStep >= 2 ? "text-slate-800" : "text-slate-400"}`}>
+              <span className={`text-xs font-semibold ${bookingStep >= 2 ? "text-[#181C1A]" : "text-[#8A8D86]"}`}>
                 {isMedicineOrder ? "Enter Medicines" : "Doctor & Schedule"}
               </span>
             </div>
-            <div className="flex-1 h-[2px] bg-slate-100 mx-4 min-w-[20px]" />
-            <div className="flex items-center gap-2 shrink-0">
-              <span className={`h-8 w-8 rounded-full font-bold text-xs flex items-center justify-center transition-all ${
-                bookingStep >= 3 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm" : "bg-slate-100 text-slate-400"
+            <div className={`flex-1 h-[1px] mx-4 min-w-[20px] ${bookingStep >= 3 ? "bg-[#2F5D50]" : "bg-[#DFD9CE]"}`} />
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className={`mv-mono h-8 w-8 rounded-full font-semibold text-xs flex items-center justify-center transition-all ${
+                bookingStep >= 3 ? "bg-[#2F5D50] text-[#FCFBF8]" : "bg-[#EDE8DF] text-[#8A8D86]"
               }`}>3</span>
-              <span className={`text-xs font-semibold ${bookingStep >= 3 ? "text-slate-800" : "text-slate-400"}`}>Confirm Details</span>
+              <span className={`text-xs font-semibold ${bookingStep >= 3 ? "text-[#181C1A]" : "text-[#8A8D86]"}`}>Confirm Details</span>
             </div>
-            <div className="flex-1 h-[2px] bg-slate-100 mx-4 min-w-[20px]" />
-            <div className="flex items-center gap-2 shrink-0">
-              <span className={`h-8 w-8 rounded-full font-bold text-xs flex items-center justify-center transition-all ${
-                bookingStep >= 4 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm" : "bg-slate-100 text-slate-400"
+            <div className={`flex-1 h-[1px] mx-4 min-w-[20px] ${bookingStep >= 4 ? "bg-[#2F5D50]" : "bg-[#DFD9CE]"}`} />
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className={`mv-mono h-8 w-8 rounded-full font-semibold text-xs flex items-center justify-center transition-all ${
+                bookingStep >= 4 ? "bg-[#2F5D50] text-[#FCFBF8]" : "bg-[#EDE8DF] text-[#8A8D86]"
               }`}>4</span>
-              <span className={`text-xs font-semibold ${bookingStep >= 4 ? "text-slate-800" : "text-slate-400"}`}>Payment</span>
+              <span className={`text-xs font-semibold ${bookingStep >= 4 ? "text-[#181C1A]" : "text-[#8A8D86]"}`}>Payment</span>
             </div>
           </div>
         )}
@@ -3035,39 +3799,47 @@ function AppointmentsPage({
         {/* STEP 1: CHOOSE FACILITY */}
         {bookingStep === 1 && (
           <div className="space-y-6 mv-fade-up">
-            <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
-              <div className="flex gap-1.5 overflow-x-auto pb-1 md:pb-0 mv-scroll shrink-0">
-                {["All", "Govt. Hospital", "Private Hospital", "Clinic", "Medical Center", "Ladies Special"].map((cat) => (
+            <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 lg:pb-0 mv-scroll shrink-0">
+                {[
+                  { label: "All", value: "All" },
+                  { label: "Govt. Hospital", value: "Govt. Hospital" },
+                  { label: "Private Hospital", value: "Private Hospital" },
+                  { label: "Clinic", value: "Clinic" },
+                  { label: "Pharmacy Store", value: "Medical Center" },
+                  { label: "Ladies Special", value: "Ladies Special" },
+                ].map((cat) => (
                   <button
-                    key={cat}
+                    key={cat.value}
                     type="button"
-                    onClick={() => setFacilityFilter(cat)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border shrink-0 cursor-pointer ${
-                      facilityFilter === cat 
-                        ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
-                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                    onClick={() => setFacilityFilter(cat.value)}
+                    className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all border shrink-0 cursor-pointer ${
+                      facilityFilter === cat.value 
+                        ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]" 
+                        : "bg-[#FCFBF8] border-[#DFD9CE] text-[#575B56] hover:bg-[#EDE8DF] hover:text-[#181C1A]"
                     }`}
                   >
-                    {cat}
+                    {cat.label}
                   </button>
                 ))}
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto max-w-md">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto lg:min-w-[400px]">
                 <select 
+                  aria-label="Sort facilities"
                   value={sortBy} 
                   onChange={e => setSortBy(e.target.value)}
-                  className="text-xs font-bold bg-white border border-slate-200 rounded-xl px-3 py-2.5 outline-none text-slate-700 cursor-pointer shadow-sm w-full sm:w-auto shrink-0 mv-select transition-all"
+                  className="text-xs font-semibold bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none text-[#181C1A] cursor-pointer w-full sm:w-auto shrink-0 mv-select appearance-none transition-all"
                 >
                   <option value="default">Default Sorting</option>
                   <option value="nearest">Sort by Nearest to Me</option>
                 </select>
                 
-                <div className="flex items-center relative flex-1 bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-sm w-full">
-                  <Search size={15} className="text-slate-400 mr-2" />
+                <div className="flex items-center relative flex-1 min-w-[220px] bg-[#FCFBF8] rounded-full border border-[#DFD9CE] px-3.5 py-2 focus-within:border-[#2F5D50] focus-within:ring-2 focus-within:ring-[#E3ECE8] w-full">
+                  <Search size={15} className="text-[#8A8D86] mr-2 shrink-0" />
                   <input 
-                    placeholder="Search name or location..."
-                    className="w-full text-xs text-slate-700 bg-transparent outline-none placeholder:text-slate-400"
+                    placeholder="Search facility or location..."
+                    className="w-full min-w-0 text-xs text-[#181C1A] bg-transparent outline-none placeholder:text-[#8A8D86]"
                     value={searchFacility}
                     onChange={(e) => setSearchFacility(e.target.value)}
                   />
@@ -3076,22 +3848,22 @@ function AppointmentsPage({
             </div>
 
             {filteredFacilities.length === 0 ? (
-              <Card className="p-12 text-center border-dashed border-2 bg-white">
-                <Building2 size={36} className="text-slate-300 mx-auto mb-2 animate-pulse" />
-                <p className="text-sm font-semibold text-slate-500">No medical centers matched your criteria</p>
-                <p className="text-xs text-slate-400 mt-1">Try resetting the filter or typing another keyword</p>
+              <Card className="p-12 text-center border-dashed border border-[#DFD9CE]">
+                <Building2 size={36} strokeWidth={1.4} className="text-[#8A8D86] mx-auto mb-2" />
+                <p className="text-sm font-semibold text-[#181C1A]">No medical centers matched your criteria</p>
+                <p className="text-xs text-[#575B56] mt-1">Try resetting the filter or typing another keyword</p>
               </Card>
             ) : (
               <div className="space-y-3">
                 {filteredFacilities.map((facility) => (
-                  <Card key={facility.id} className="p-5 hover:border-amber-400 hover:shadow-md hover:shadow-amber-50/40 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white">
+                  <Card key={facility.id} className="p-5 hover:border-[#9A6B42]/70 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-start md:items-center gap-4 flex-1">
-                      <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                        <Building2 size={20} />
+                      <div className="h-12 w-12 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#9A6B42] flex items-center justify-center shrink-0">
+                        <Building2 size={20} strokeWidth={1.6} />
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="text-base font-bold text-slate-700 truncate">{facility.name}</h4>
+                          <h4 className="mv-serif text-lg font-semibold text-[#181C1A] truncate">{facility.name}</h4>
                           <Badge tone={
                             facility.type.includes("Govt") ? "emerald" :
                             facility.type.includes("Private") ? "blue" :
@@ -3099,28 +3871,28 @@ function AppointmentsPage({
                           }>
                             {facility.type === "Medical Center" ? "Pharmacy Store" : facility.type}
                           </Badge>
-                          <span className="bg-slate-50 text-slate-500 border border-slate-200 text-[10px] px-2 py-0.5 rounded-full font-bold shadow-sm">
+                          <span className="mv-mono bg-[#F6F3EC] text-[#575B56] border border-[#DFD9CE] text-[10px] px-2.5 py-0.5 rounded-full font-medium">
                             {getHaversineDistance(PATIENT_COORDS, facility.coords).toFixed(1)} km away
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-1.5">
-                          <p className="text-xs text-slate-500 flex items-center gap-1">
-                            <MapPin size={13} className="text-slate-400 shrink-0" /> {facility.address}
+                          <p className="text-xs text-[#575B56] flex items-center gap-1">
+                            <MapPin size={13} className="text-[#8A8D86] shrink-0" /> {facility.address}
                           </p>
                           <a 
                             href={getGoogleMapsLink(facility.name, facility.address)} 
                             target="_blank" 
                             rel="noreferrer"
-                            className="text-xs text-amber-600 hover:underline flex items-center gap-0.5 font-bold cursor-pointer shrink-0"
+                            className="text-xs text-[#2F5D50] hover:underline flex items-center gap-1 font-semibold cursor-pointer shrink-0"
                           >
-                            <Map size={12} className="text-amber-500 shrink-0" /> View Map Location (Google Maps)
+                            <Map size={12} className="text-[#2F5D50] shrink-0" /> View Map Location (Google Maps)
                           </a>
                         </div>
                         {facility.doctors && facility.doctors.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mr-1">Doctors Available:</span>
+                            <span className="text-[10px] font-semibold text-[#8A8D86] uppercase tracking-[0.1em] mr-1">Doctors Available:</span>
                             {Array.from(new Set(facility.doctors.map(d => d.specialty))).map((spec, i) => (
-                              <span key={i} className="bg-slate-100/80 text-slate-600 border border-slate-200/50 text-[10px] px-2 py-0.5 rounded-md font-semibold">
+                              <span key={i} className="bg-[#EDE8DF] text-[#575B56] border border-[#DFD9CE] text-[10px] px-2 py-0.5 rounded-full font-medium">
                                 {spec}
                               </span>
                             ))}
@@ -3129,10 +3901,10 @@ function AppointmentsPage({
                       </div>
                     </div>
                     
-                    <div className="shrink-0 flex items-center justify-end w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
+                    <div className="shrink-0 flex items-center justify-end w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 border-[#EDE8DF]">
                       <PrimaryButton 
                         onClick={() => handleFacilitySelect(facility)}
-                        className="w-full md:w-auto cursor-pointer"
+                        className="w-full md:w-auto justify-center cursor-pointer"
                       >
                         {isPharmacyFacility(facility) ? "Order Medicines" : "Select & Choose Doctors"}
                       </PrimaryButton>
@@ -3147,13 +3919,13 @@ function AppointmentsPage({
         {/* STEP 2 (A): SELECT DOCTOR & SCHEDULE */}
         {bookingStep === 2 && !isMedicineOrder && (
           <div className="space-y-6 mv-fade-up">
-            <div className="p-5 bg-amber-50/60 border border-amber-200/60 rounded-2xl space-y-4">
+            <div className="p-5 bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0"><Building2 size={16} /></div>
+                  <div className="h-10 w-10 rounded-xl bg-[#181C1A] text-[#FCFBF8] flex items-center justify-center shrink-0"><Building2 size={17} strokeWidth={1.6} /></div>
                   <div>
-                    <h4 className="text-sm font-bold text-slate-800 leading-snug">{selectedFacility?.name}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">{selectedFacility?.address} · {selectedFacility?.type}</p>
+                    <h4 className="mv-serif text-lg font-semibold text-[#181C1A] leading-snug">{selectedFacility?.name}</h4>
+                    <p className="text-xs text-[#575B56] mt-0.5">{selectedFacility?.address} · {selectedFacility?.type}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 w-full sm:w-auto">
@@ -3161,33 +3933,33 @@ function AppointmentsPage({
                     href={getGoogleMapsLink(selectedFacility?.name, selectedFacility?.address)} 
                     target="_blank" 
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer flex-1 sm:flex-none"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] text-xs font-semibold text-[#2F5D50] hover:bg-[#E3ECE8] cursor-pointer flex-1 sm:flex-none transition-colors"
                   >
-                    <Map size={13} className="text-amber-500" /> Directions Map
+                    <Map size={13} className="text-[#2F5D50]" /> Directions Map
                   </a>
                   <GhostButton className="flex-1 sm:flex-none justify-center" onClick={() => setBookingStep(1)}>Change Facility</GhostButton>
                 </div>
               </div>
 
               {selectedFacility?.beds && selectedFacility.type !== "Clinic" && selectedFacility.type !== "Medical Center" && !selectedFacility.type?.toLowerCase().includes("clinic") && (
-                <div className="p-4 bg-white/80 rounded-xl border border-amber-100/50 flex flex-col md:flex-row gap-3.5">
-                  <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block md:mt-2 shrink-0">Emergency Capacity:</span>
-                  <div className="grid grid-cols-3 gap-2 w-full text-center">
-                    <div className={`p-2 rounded-lg border flex flex-col justify-center min-h-[64px] ${
-                      selectedFacility.beds.icu > 0 ? "bg-emerald-50 text-emerald-700 border-emerald-100" : "bg-red-50 text-red-700 border-red-150 animate-pulse"
+                <div className="p-4 bg-[#F6F3EC] rounded-xl border border-[#DFD9CE] flex flex-col md:flex-row gap-3.5">
+                  <span className="text-[10px] font-semibold text-[#8A8D86] uppercase tracking-[0.12em] block md:mt-2 shrink-0">Emergency Capacity:</span>
+                  <div className="grid grid-cols-3 gap-2.5 w-full text-center">
+                    <div className={`p-2.5 rounded-xl border flex flex-col justify-center min-h-[64px] ${
+                      selectedFacility.beds.icu > 0 ? "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]" : "bg-[#F7ECE8] text-[#A95335] border-[#E8CFC6]"
                     }`}>
-                      <p className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wide opacity-80">ICU Beds</p>
-                      <p className="text-xs sm:text-base font-extrabold mt-0.5">{selectedFacility.beds.icu > 0 ? `${selectedFacility.beds.icu} Free` : "Full"}</p>
+                      <p className="text-[9px] sm:text-[10px] uppercase font-semibold tracking-[0.1em] opacity-85">ICU Beds</p>
+                      <p className="mv-mono text-xs sm:text-base font-semibold mt-0.5">{selectedFacility.beds.icu > 0 ? `${selectedFacility.beds.icu} Free` : "Full"}</p>
                     </div>
-                    <div className={`p-2 rounded-lg border flex flex-col justify-center min-h-[64px] ${
-                      selectedFacility.beds.ventilator > 0 ? "bg-amber-50 text-amber-700 border-amber-100" : "bg-red-50 text-red-700 border-red-150 animate-pulse"
+                    <div className={`p-2.5 rounded-xl border flex flex-col justify-center min-h-[64px] ${
+                      selectedFacility.beds.ventilator > 0 ? "bg-[#F5EFE6] text-[#9A6B42] border-[#E4D5C1]" : "bg-[#F7ECE8] text-[#A95335] border-[#E8CFC6]"
                     }`}>
-                      <p className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wide opacity-80">Vents</p>
-                      <p className="text-xs sm:text-base font-extrabold mt-0.5">{selectedFacility.beds.ventilator > 0 ? `${selectedFacility.beds.ventilator} Free` : "None"}</p>
+                      <p className="text-[9px] sm:text-[10px] uppercase font-semibold tracking-[0.1em] opacity-85">Vents</p>
+                      <p className="mv-mono text-xs sm:text-base font-semibold mt-0.5">{selectedFacility.beds.ventilator > 0 ? `${selectedFacility.beds.ventilator} Free` : "None"}</p>
                     </div>
-                    <div className="p-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 flex flex-col justify-center min-h-[64px]">
-                      <p className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wide opacity-80">General</p>
-                      <p className="text-xs sm:text-base font-extrabold mt-0.5">{selectedFacility.beds.general} Free</p>
+                    <div className="p-2.5 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] flex flex-col justify-center min-h-[64px]">
+                      <p className="text-[9px] sm:text-[10px] uppercase font-semibold tracking-[0.1em] text-[#8A8D86]">General</p>
+                      <p className="mv-mono text-xs sm:text-base font-semibold mt-0.5">{selectedFacility.beds.general} Free</p>
                     </div>
                   </div>
                 </div>
@@ -3195,20 +3967,21 @@ function AppointmentsPage({
             </div>
 
             <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
-              <div className="flex items-center relative flex-1 bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-sm">
-                <Search size={15} className="text-slate-400 mr-2" />
+              <div className="flex items-center relative flex-1 bg-[#FCFBF8] rounded-full border border-[#DFD9CE] px-3.5 py-2 focus-within:border-[#2F5D50] focus-within:ring-2 focus-within:ring-[#E3ECE8]">
+                <Search size={15} className="text-[#8A8D86] mr-2" />
                 <input 
                   placeholder="Search doctor by name..."
-                  className="w-full text-xs text-slate-700 bg-transparent outline-none placeholder:text-slate-400"
+                  className="w-full text-xs text-[#181C1A] bg-transparent outline-none placeholder:text-[#8A8D86]"
                   value={searchDoctor}
                   onChange={(e) => setSearchDoctor(e.target.value)}
                 />
               </div>
 
               <select
+                aria-label="Filter by specialty"
                 value={doctorSpecialtyFilter}
                 onChange={(e) => setDoctorSpecialtyFilter(e.target.value)}
-                className="text-xs font-bold bg-white border border-slate-200 rounded-xl px-3 py-2.5 outline-none text-slate-700 cursor-pointer shadow-sm w-full md:w-auto min-w-[150px] mv-select transition-all animate-fade-in"
+                className="text-xs font-semibold bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none text-[#181C1A] cursor-pointer w-full md:w-auto min-w-[150px] mv-select appearance-none transition-all animate-fade-in"
               >
                 <option value="All">All Specialties</option>
                 {availableSpecialties.map((spec) => (
@@ -3217,22 +3990,23 @@ function AppointmentsPage({
               </select>
 
               <select
+                aria-label="Filter by rating"
                 value={doctorRatingFilter}
                 onChange={(e) => setDoctorRatingFilter(e.target.value)}
-                className="text-xs font-bold bg-white border border-slate-200 rounded-xl px-3 py-2.5 outline-none text-slate-700 cursor-pointer shadow-sm w-full md:w-auto min-w-[140px] mv-select transition-all"
+                className="text-xs font-semibold bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none text-[#181C1A] cursor-pointer w-full md:w-auto min-w-[140px] mv-select appearance-none transition-all"
               >
                 <option value="All">All Ratings</option>
-                <option value="4.9">4.9 ★ & Above</option>
-                <option value="4.8">4.8 ★ & Above</option>
-                <option value="4.5">4.5 ★ & Above</option>
+                <option value="4.9">4.9 & Above</option>
+                <option value="4.8">4.8 & Above</option>
+                <option value="4.5">4.5 & Above</option>
               </select>
             </div>
 
             {filteredDoctors.length === 0 ? (
-              <Card className="p-12 text-center border-dashed border-2 bg-white">
-                <User size={36} className="text-slate-300 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-slate-500">No doctors matched your criteria</p>
-                <p className="text-xs text-slate-400 mt-1">Try refining your keyword search</p>
+              <Card className="p-12 text-center border-dashed border border-[#DFD9CE]">
+                <User size={36} strokeWidth={1.4} className="text-[#8A8D86] mx-auto mb-2" />
+                <p className="text-sm font-semibold text-[#181C1A]">No doctors matched your criteria</p>
+                <p className="text-xs text-[#575B56] mt-1">Try refining your keyword search</p>
               </Card>
             ) : (
               <div className="space-y-4">
@@ -3244,54 +4018,74 @@ function AppointmentsPage({
                   const doctorSlots = getDoctorSlots(doctor, isClinic);
 
                   return (
-                    <Card key={doctor.id} className={`p-5 border transition-all bg-white ${isSelectedDoc ? "border-amber-400 shadow-sm" : ""}`}>
+                    <Card key={doctor.id} className={`p-5 border transition-all ${isSelectedDoc ? "border-[#2F5D50] ring-1 ring-[#2F5D50]/20" : ""}`}>
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-start sm:items-center gap-3">
-                          <div className="h-12 w-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center font-bold text-sm shrink-0">
+                        <div className="flex items-start sm:items-center gap-3.5">
+                          <div className="h-12 w-12 rounded-xl bg-[#181C1A] text-[#FCFBF8] flex items-center justify-center font-semibold text-base mv-serif shrink-0">
                             {doctor.name.split(" ").slice(-1)[0][0]}
                           </div>
                           <div>
-                            <p className="text-sm font-bold text-slate-700">{doctor.name}</p>
-                            <p className="text-xs text-slate-400 mt-0.5">{doctor.specialty} · Rating {doctor.rating}⭐ · Consultation Fee: {doctor.fee}</p>
+                            <p className="text-sm font-semibold text-[#181C1A]">{doctor.name}</p>
+                            <p className="text-xs text-[#575B56] mt-0.5">
+                              {doctor.specialty} · Rating <span className="mv-mono text-[#181C1A]">{doctor.rating}/5</span> · Consultation Fee: <span className="mv-mono font-semibold text-[#9A6B42]">{doctor.fee}</span>
+                            </p>
                             {isClinic && (
                               <div className="flex flex-wrap items-center gap-2 mt-2">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
-                                  <Clock size={12} className="text-emerald-600" />
+                                <span className="mv-mono inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E3ECE8] text-[#2F5D50] border border-[#C5D9D2] text-[11px] font-medium">
+                                  <Clock size={12} className="text-[#2F5D50]" />
                                   Available: {doctorWorkingHours}
                                 </span>
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
-                                  <Clock size={12} className="text-amber-600" />
+                                <span className="mv-mono inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F5EFE6] text-[#9A6B42] border border-[#E4D5C1] text-[11px] font-medium">
+                                  <Clock size={12} className="text-[#9A6B42]" />
                                   Lunch Break: {doctorLunchTime}
                                 </span>
                               </div>
                             )}
                           </div>
                         </div>
-                        <GhostButton 
-                          className={isSelectedDoc ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 border-transparent cursor-pointer shadow-sm shadow-amber-500/20" : "cursor-pointer"}
-                          onClick={() => {
-                            setSelectedDoctor(doctor);
-                            if (isClinic) {
-                              setSelectedDate(todayFormatted.formatted);
-                              setCustomFromTime("09:00");
-                              setCustomToTime("10:00");
-                              setSelectedTime("09:00 AM - 10:00 AM");
-                            } else {
-                              setSelectedDate("");
-                              setSelectedTime("");
-                            }
-                          }}
-                        >
-                          {isSelectedDoc ? "Doctor Selected" : "Select Doctor"}
-                        </GhostButton>
+                        {isSelectedDoc ? (
+                          <PrimaryButton
+                            onClick={() => {
+                              setSelectedDoctor(doctor);
+                              if (isClinic) {
+                                setSelectedDate(todayFormatted.formatted);
+                                setCustomFromTime("09:00");
+                                setCustomToTime("10:00");
+                                setSelectedTime("09:00 AM - 10:00 AM");
+                              } else {
+                                setSelectedDate("");
+                                setSelectedTime("");
+                              }
+                            }}
+                          >
+                            Doctor Selected
+                          </PrimaryButton>
+                        ) : (
+                          <GhostButton 
+                            onClick={() => {
+                              setSelectedDoctor(doctor);
+                              if (isClinic) {
+                                setSelectedDate(todayFormatted.formatted);
+                                setCustomFromTime("09:00");
+                                setCustomToTime("10:00");
+                                setSelectedTime("09:00 AM - 10:00 AM");
+                              } else {
+                                setSelectedDate("");
+                                setSelectedTime("");
+                              }
+                            }}
+                          >
+                            Select Doctor
+                          </GhostButton>
+                        )}
                       </div>
 
                       {isSelectedDoc && (
-                        <div className="mt-5 pt-5 border-t border-slate-100/80 space-y-4 mv-fade-up">
+                        <div className="mt-5 pt-5 border-t border-[#EDE8DF] space-y-4 mv-fade-up">
                           {/* DATE SELECTION: Hospital shows multi-day picker; Clinic auto-scheduled */}
                           {!isClinic && (
                             <div>
-                              <p className="text-xs font-semibold text-slate-500 mb-2">Choose Date</p>
+                              <p className="text-xs font-semibold text-[#575B56] mb-2">Choose Date</p>
                               <div className="flex gap-2 overflow-x-auto pb-1.5 mv-scroll">
                                 {dateOptions.map((opt) => {
                                   const dateSelected = selectedDate === opt.formatted;
@@ -3302,12 +4096,12 @@ function AppointmentsPage({
                                       onClick={() => setSelectedDate(opt.formatted)}
                                       className={`px-3.5 py-2 rounded-xl text-center border shrink-0 transition-all flex flex-col items-center min-w-[75px] cursor-pointer ${
                                         dateSelected 
-                                          ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
-                                          : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                                          ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]" 
+                                          : "bg-[#FCFBF8] border-[#DFD9CE] text-[#575B56] hover:border-[#9A6B42]"
                                       }`}
                                     >
                                       <span className="text-[10px] uppercase font-semibold opacity-80">{opt.dayName}</span>
-                                      <span className="text-sm font-extrabold mt-0.5">{opt.dayNum}</span>
+                                      <span className="mv-mono text-sm font-semibold mt-0.5">{opt.dayNum}</span>
                                       <span className="text-[9px] font-semibold">{opt.month}</span>
                                     </button>
                                   );
@@ -3319,29 +4113,29 @@ function AppointmentsPage({
                           {selectedDate && (
                             <div className="mv-fade-up space-y-3">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-xs font-bold text-slate-700">
+                                <p className="text-xs font-semibold text-[#181C1A]">
                                   {isClinic ? "Select Consultation Time (Custom 1-Hour Slot)" : "Available Time Slots"}
                                 </p>
                                 {isClinic && (
-                                  <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
-                                    <Clock size={12} className="text-amber-500" />
+                                  <span className="text-[11px] font-medium text-[#575B56] flex items-center gap-1.5">
+                                    <Clock size={12} className="text-[#9A6B42]" />
                                     Gap: Exactly 1 Hour · Lunch (01:00 PM – 02:00 PM) Excluded
                                   </span>
                                 )}
                               </div>
 
                               {isClinic ? (
-                                <div className="p-4 bg-slate-50/80 border border-slate-200/90 rounded-2xl space-y-3.5">
+                                <div className="p-4 bg-[#F6F3EC] border border-[#DFD9CE] rounded-2xl space-y-3.5">
                                   {/* Normal 12-Hour Clock System: From - To with AM / PM */}
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                     {/* From Time Control */}
-                                    <div className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
+                                    <div className="p-3.5 bg-[#FCFBF8] rounded-xl border border-[#DFD9CE] space-y-2">
                                       <div className="flex items-center justify-between">
-                                        <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                                          <Clock size={13} className="text-amber-500" />
+                                        <label className="text-xs font-semibold text-[#181C1A] flex items-center gap-1.5">
+                                          <Clock size={13} className="text-[#9A6B42]" />
                                           <span>From (Start Time):</span>
                                         </label>
-                                        <span className="text-xs font-black text-amber-700 font-mono bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                                        <span className="text-xs font-semibold text-[#9A6B42] mv-mono bg-[#F5EFE6] px-2 py-0.5 rounded-md border border-[#E4D5C1]">
                                           {fromParts.hour}:{fromParts.minute} {fromParts.period}
                                         </span>
                                       </div>
@@ -3349,11 +4143,12 @@ function AppointmentsPage({
                                       <div className="flex items-center gap-1.5">
                                         {/* Hour Dropdown */}
                                         <div className="flex-1">
-                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Hour</label>
+                                          <label className="block text-[10px] font-semibold text-[#8A8D86] mb-0.5">Hour</label>
                                           <select
+                                            aria-label="Start hour"
                                             value={fromParts.hour}
                                             onChange={(e) => handleUpdateFromTime(e.target.value, fromParts.minute, fromParts.period)}
-                                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-black text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] mv-mono font-semibold text-[#181C1A] text-sm focus:outline-none focus:border-[#2F5D50] cursor-pointer mv-select appearance-none"
                                           >
                                             {["01","02","03","04","05","06","07","08","09","10","11","12"].map((h) => (
                                               <option key={h} value={h}>{h}</option>
@@ -3361,15 +4156,16 @@ function AppointmentsPage({
                                           </select>
                                         </div>
 
-                                        <span className="font-black text-slate-300 text-lg self-end pb-1.5">:</span>
+                                        <span className="font-semibold text-[#8A8D86] text-lg self-end pb-1.5">:</span>
 
                                         {/* Minute Dropdown */}
                                         <div className="flex-1">
-                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Min</label>
+                                          <label className="block text-[10px] font-semibold text-[#8A8D86] mb-0.5">Min</label>
                                           <select
+                                            aria-label="Start minute"
                                             value={fromParts.minute}
                                             onChange={(e) => handleUpdateFromTime(fromParts.hour, e.target.value, fromParts.period)}
-                                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-black text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] mv-mono font-semibold text-[#181C1A] text-sm focus:outline-none focus:border-[#2F5D50] cursor-pointer mv-select appearance-none"
                                           >
                                             {["00","05","10","15","20","25","30","35","40","45","50","55"].map((m) => (
                                               <option key={m} value={m}>{m}</option>
@@ -3379,13 +4175,13 @@ function AppointmentsPage({
 
                                         {/* AM / PM Segment */}
                                         <div className="self-end">
-                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">AM / PM</label>
-                                          <div className="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                                          <label className="block text-[10px] font-semibold text-[#8A8D86] mb-0.5">AM / PM</label>
+                                          <div className="flex bg-[#EDE8DF] p-0.5 rounded-xl border border-[#DFD9CE]">
                                             <button
                                               type="button"
                                               onClick={() => handleUpdateFromTime(fromParts.hour, fromParts.minute, "AM")}
-                                              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                                                fromParts.period === "AM" ? "bg-amber-500 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                                fromParts.period === "AM" ? "bg-[#181C1A] text-[#FCFBF8]" : "text-[#575B56] hover:text-[#181C1A]"
                                               }`}
                                             >
                                               AM
@@ -3393,8 +4189,8 @@ function AppointmentsPage({
                                             <button
                                               type="button"
                                               onClick={() => handleUpdateFromTime(fromParts.hour, fromParts.minute, "PM")}
-                                              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                                                fromParts.period === "PM" ? "bg-amber-500 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                                fromParts.period === "PM" ? "bg-[#181C1A] text-[#FCFBF8]" : "text-[#575B56] hover:text-[#181C1A]"
                                               }`}
                                             >
                                               PM
@@ -3402,17 +4198,17 @@ function AppointmentsPage({
                                           </div>
                                         </div>
                                       </div>
-                                      <p className="text-[10px] text-slate-400 font-medium">Duty begins 09:00 AM</p>
+                                      <p className="text-[10px] text-[#8A8D86] font-medium">Duty begins <span className="mv-mono">09:00 AM</span></p>
                                     </div>
 
                                     {/* To Time Control */}
-                                    <div className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
+                                    <div className="p-3.5 bg-[#FCFBF8] rounded-xl border border-[#DFD9CE] space-y-2">
                                       <div className="flex items-center justify-between">
-                                        <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                                          <Clock size={13} className="text-emerald-500" />
+                                        <label className="text-xs font-semibold text-[#181C1A] flex items-center gap-1.5">
+                                          <Clock size={13} className="text-[#2F5D50]" />
                                           <span>To (End Time):</span>
                                         </label>
-                                        <span className="text-xs font-black text-emerald-700 font-mono bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                        <span className="text-xs font-semibold text-[#2F5D50] mv-mono bg-[#E3ECE8] px-2 py-0.5 rounded-md border border-[#C5D9D2]">
                                           {toParts.hour}:{toParts.minute} {toParts.period}
                                         </span>
                                       </div>
@@ -3420,11 +4216,12 @@ function AppointmentsPage({
                                       <div className="flex items-center gap-1.5">
                                         {/* Hour Dropdown */}
                                         <div className="flex-1">
-                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Hour</label>
+                                          <label className="block text-[10px] font-semibold text-[#8A8D86] mb-0.5">Hour</label>
                                           <select
+                                            aria-label="End hour"
                                             value={toParts.hour}
                                             onChange={(e) => handleUpdateToTime(e.target.value, toParts.minute, toParts.period)}
-                                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-black text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] mv-mono font-semibold text-[#181C1A] text-sm focus:outline-none focus:border-[#2F5D50] cursor-pointer mv-select appearance-none"
                                           >
                                             {["01","02","03","04","05","06","07","08","09","10","11","12"].map((h) => (
                                               <option key={h} value={h}>{h}</option>
@@ -3432,15 +4229,16 @@ function AppointmentsPage({
                                           </select>
                                         </div>
 
-                                        <span className="font-black text-slate-300 text-lg self-end pb-1.5">:</span>
+                                        <span className="font-semibold text-[#8A8D86] text-lg self-end pb-1.5">:</span>
 
                                         {/* Minute Dropdown */}
                                         <div className="flex-1">
-                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Min</label>
+                                          <label className="block text-[10px] font-semibold text-[#8A8D86] mb-0.5">Min</label>
                                           <select
+                                            aria-label="End minute"
                                             value={toParts.minute}
                                             onChange={(e) => handleUpdateToTime(toParts.hour, e.target.value, toParts.period)}
-                                            className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-black text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] mv-mono font-semibold text-[#181C1A] text-sm focus:outline-none focus:border-[#2F5D50] cursor-pointer mv-select appearance-none"
                                           >
                                             {["00","05","10","15","20","25","30","35","40","45","50","55"].map((m) => (
                                               <option key={m} value={m}>{m}</option>
@@ -3450,13 +4248,13 @@ function AppointmentsPage({
 
                                         {/* AM / PM Segment */}
                                         <div className="self-end">
-                                          <label className="block text-[10px] font-bold text-slate-400 mb-0.5">AM / PM</label>
-                                          <div className="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                                          <label className="block text-[10px] font-semibold text-[#8A8D86] mb-0.5">AM / PM</label>
+                                          <div className="flex bg-[#EDE8DF] p-0.5 rounded-xl border border-[#DFD9CE]">
                                             <button
                                               type="button"
                                               onClick={() => handleUpdateToTime(toParts.hour, toParts.minute, "AM")}
-                                              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                                                toParts.period === "AM" ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                                toParts.period === "AM" ? "bg-[#2F5D50] text-[#FCFBF8]" : "text-[#575B56] hover:text-[#181C1A]"
                                               }`}
                                             >
                                               AM
@@ -3464,8 +4262,8 @@ function AppointmentsPage({
                                             <button
                                               type="button"
                                               onClick={() => handleUpdateToTime(toParts.hour, toParts.minute, "PM")}
-                                              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                                                toParts.period === "PM" ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                                toParts.period === "PM" ? "bg-[#2F5D50] text-[#FCFBF8]" : "text-[#575B56] hover:text-[#181C1A]"
                                               }`}
                                             >
                                               PM
@@ -3473,31 +4271,31 @@ function AppointmentsPage({
                                           </div>
                                         </div>
                                       </div>
-                                      <p className="text-[10px] text-slate-400 font-medium">Duty ends 05:00 PM · Auto 1-hour gap</p>
+                                      <p className="text-[10px] text-[#8A8D86] font-medium">Duty ends <span className="mv-mono">05:00 PM</span> · Auto 1-hour gap</p>
                                     </div>
                                   </div>
 
                                   {/* Validation feedback */}
                                   {customSlotValidation.isValid ? (
-                                    <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs text-emerald-800 font-semibold">
+                                    <div className="p-2.5 bg-[#E3ECE8] border border-[#C5D9D2] rounded-xl flex items-center justify-between text-xs text-[#2F5D50] font-semibold">
                                       <span className="flex items-center gap-1.5">
-                                        <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
-                                        <span>Accepted 1-Hour Slot: <strong>{customSlotValidation.slotLabel}</strong></span>
+                                        <CheckCircle2 size={15} className="text-[#2F5D50] shrink-0" />
+                                        <span>Accepted 1-Hour Slot: <strong className="mv-mono">{customSlotValidation.slotLabel}</strong></span>
                                       </span>
-                                      <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">
+                                      <span className="mv-mono text-[11px] bg-[#FCFBF8] text-[#2F5D50] px-2.5 py-0.5 rounded-full border border-[#C5D9D2] font-semibold">
                                         Duration: 60 mins
                                       </span>
                                     </div>
                                   ) : (
-                                    <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2 text-xs text-amber-800 font-semibold">
-                                      <AlertCircle size={15} className="text-amber-600 shrink-0" />
+                                    <div className="p-2.5 bg-[#F5EFE6] border border-[#E4D5C1] rounded-xl flex items-center gap-2 text-xs text-[#9A6B42] font-semibold">
+                                      <AlertCircle size={15} className="text-[#9A6B42] shrink-0" />
                                       <span>{customSlotValidation.reason}</span>
                                     </div>
                                   )}
 
                                   {/* Quick 1-Hour Presets */}
                                   <div>
-                                    <p className="text-[11px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">
+                                    <p className="text-[11px] font-semibold text-[#575B56] mb-1.5 uppercase tracking-[0.1em]">
                                       Quick Select 1-Hour Preset:
                                     </p>
                                     <div className="flex flex-wrap gap-1.5">
@@ -3519,10 +4317,10 @@ function AppointmentsPage({
                                               setCustomFromTime(preset.from);
                                               setCustomToTime(preset.to);
                                             }}
-                                            className={`py-1.5 px-2.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
+                                            className={`mv-mono py-1.5 px-3 text-xs font-medium rounded-full border transition-all cursor-pointer ${
                                               isSelectedPreset
-                                                ? "bg-amber-500 border-amber-500 text-white shadow-2xs"
-                                                : "bg-white border-slate-200 text-slate-600 hover:border-amber-300 hover:bg-amber-50/30"
+                                                ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]"
+                                                : "bg-[#FCFBF8] border-[#DFD9CE] text-[#575B56] hover:border-[#2F5D50] hover:bg-[#E3ECE8]/50"
                                             }`}
                                           >
                                             {preset.label}
@@ -3541,10 +4339,10 @@ function AppointmentsPage({
                                         key={slot}
                                         type="button"
                                         onClick={() => setSelectedTime(slot)}
-                                        className={`py-2.5 px-3 text-xs font-bold rounded-xl border text-center transition-all cursor-pointer ${
+                                        className={`mv-mono py-2.5 px-3 text-xs font-semibold rounded-full border text-center transition-all cursor-pointer ${
                                           isSlotSelected 
-                                            ? "bg-amber-500 border-amber-500 text-white shadow-sm" 
-                                            : "bg-white border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/30"
+                                            ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]" 
+                                            : "bg-[#FCFBF8] border-[#DFD9CE] text-[#181C1A] hover:border-[#2F5D50] hover:bg-[#E3ECE8]/50"
                                         }`}
                                       >
                                         {slot}
@@ -3577,11 +4375,11 @@ function AppointmentsPage({
         {bookingStep === 2 && isMedicineOrder && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mv-fade-up">
             <div className="lg:col-span-1 space-y-4">
-              <Card className="p-5 bg-white">
-                <h3 className="mv-display font-extrabold text-slate-800 text-sm mb-3">Add Medicines</h3>
+              <Card className="p-5">
+                <h3 className="mv-serif font-semibold text-[#181C1A] text-lg mb-3">Add Medicines</h3>
                 <form onSubmit={handleAddToCart} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1">Medicine Name (RxTerms API)</label>
+                    <label className="block text-xs font-semibold text-[#575B56] mb-1">Medicine Name (RxTerms API)</label>
                     <RxTermsAutocompleteInput 
                       placeholder="Type medicine name (e.g. be...)"
                       value={medNameInput}
@@ -3590,12 +4388,12 @@ function AppointmentsPage({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1">Quantity</label>
+                    <label className="block text-xs font-semibold text-[#575B56] mb-1">Quantity</label>
                     <input 
                       required
                       type="number"
                       min={1}
-                      className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
+                      className="w-full mv-mono text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] text-[#181C1A]"
                       value={medQtyInput}
                       onChange={e => setMedQtyInput(e.target.value)}
                     />
@@ -3607,53 +4405,58 @@ function AppointmentsPage({
               </Card>
 
               {/* Available Pharmacy Inventory Catalog */}
-              <Card className="p-5 bg-white space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <h3 className="mv-display font-extrabold text-slate-800 text-xs flex items-center gap-1.5">
-                    <Boxes size={15} className="text-amber-500 hover:scale-110 transition-transform" /> Pharmacy Stock Catalog
+              <Card className="p-5 space-y-3">
+                <div className="flex items-center justify-between pb-2.5 border-b border-[#EDE8DF]">
+                  <h3 className="mv-serif font-semibold text-[#181C1A] text-base flex items-center gap-1.5">
+                    <Boxes size={16} className="text-[#9A6B42]" /> Pharmacy Stock Catalog
                   </h3>
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                  <span className="mv-mono text-[10px] font-semibold text-[#2F5D50] bg-[#E3ECE8] px-2.5 py-0.5 rounded-full border border-[#C5D9D2]">
                     {selectedPharmacyInventory.length} in stock
                   </span>
                 </div>
                 {selectedPharmacyInventory.length === 0 ? (
-                  <p className="text-[11px] text-slate-400 font-medium py-3 text-center">Loading pharmacy catalog...</p>
+                  <p className="text-[11px] text-[#8A8D86] font-medium py-3 text-center">Loading pharmacy catalog...</p>
                 ) : (
-                  <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1 mv-scroll">
+                  <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1 mv-scroll">
                     {selectedPharmacyInventory.map((item, idx) => (
                       <div 
                         key={item.id || idx} 
-                        className="flex justify-between items-center p-2.5 rounded-xl bg-slate-50/80 hover:bg-amber-50/50 border border-slate-150/70 hover:border-amber-200 transition-all select-none group"
+                        className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 p-2.5 rounded-xl bg-[#F6F3EC] hover:bg-[#EDE8DF]/70 border border-[#DFD9CE] transition-all select-none group"
                       >
-                        <div className="min-w-0 flex-1 pr-2">
-                          <p className="text-xs font-bold text-slate-800 truncate capitalize group-hover:text-amber-700 transition-colors">{item.name}</p>
-                          <div className="flex items-center gap-1.5 mt-0.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-[#181C1A] capitalize group-hover:text-[#2F5D50] transition-colors leading-snug">{item.name}</p>
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
                             {item.discount > 0 ? (
                               <>
-                                <span className="text-[11px] font-extrabold text-amber-600">₹{item.price}</span>
-                                <span className="text-[9px] text-slate-400 line-through font-medium">₹{item.originalPrice}</span>
-                                <span className="text-[9px] font-extrabold text-emerald-600 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-100 leading-none">
+                                <span className="mv-mono text-[11px] font-semibold text-[#181C1A]">₹{item.price}</span>
+                                <span className="mv-mono text-[9px] text-[#8A8D86] line-through">₹{item.originalPrice}</span>
+                                <span className="mv-mono text-[9px] font-semibold text-[#2F5D50] bg-[#E3ECE8] px-1.5 py-0.5 rounded-full border border-[#C5D9D2] leading-none">
                                   {item.discount}% OFF
                                 </span>
                               </>
                             ) : (
-                              <span className="text-[11px] font-extrabold text-slate-700">₹{item.price}</span>
+                              <span className="mv-mono text-[11px] font-semibold text-[#181C1A]">₹{item.price}</span>
                             )}
                             {item.category && (
-                              <span className="text-[9px] text-slate-400 font-medium truncate hidden sm:inline">
+                              <span className="text-[10px] text-[#575B56]">
                                 · {item.category}
+                              </span>
+                            )}
+                            {item.qty !== undefined && (
+                              <span className="mv-mono text-[10px] text-[#2F5D50] font-medium">
+                                · {item.qty} in stock
                               </span>
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                           <button
                             type="button"
                             onClick={() => {
                               setMedNameInput(item.name);
                               setMedQtyInput(1);
                             }}
-                            className="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 hover:border-slate-300 px-2 py-1 rounded-lg hover:bg-slate-100 transition-all cursor-pointer"
+                            className="text-[10px] font-semibold text-[#575B56] bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#9A6B42] px-2.5 py-1 rounded-full hover:bg-[#EDE8DF] transition-all cursor-pointer"
                             title="Set as name in form"
                           >
                             Select
@@ -3661,7 +4464,7 @@ function AppointmentsPage({
                           <button
                             type="button"
                             onClick={() => handleAddCatalogItemDirectly(item)}
-                            className="text-[10px] font-extrabold text-white bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 px-2.5 py-1 rounded-lg shadow-xs hover:shadow transition-all flex items-center gap-1 cursor-pointer"
+                            className="text-[10px] font-semibold text-[#FCFBF8] bg-[#181C1A] hover:bg-[#2F5D50] px-2.5 py-1 rounded-full transition-all flex items-center gap-1 cursor-pointer"
                             title="Add 1 unit to cart immediately"
                           >
                             <Plus size={11} /> Add
@@ -3677,18 +4480,18 @@ function AppointmentsPage({
 
             {/* Shopping Cart List */}
             <div className="lg:col-span-2 space-y-4">
-              <Card className="p-5 bg-white">
-                <div className="flex justify-between items-center pb-3 border-b border-slate-100 mb-3">
-                  <h3 className="mv-display font-extrabold text-slate-800 text-base flex items-center gap-2">
-                    <Pill size={18} className="text-amber-600" /> Medicine Shopping Cart
+              <Card className="p-5">
+                <div className="flex justify-between items-center pb-3 border-b border-[#EDE8DF] mb-3">
+                  <h3 className="mv-serif font-semibold text-[#181C1A] text-xl flex items-center gap-2">
+                    <Pill size={18} className="text-[#2F5D50]" /> Medicine Shopping Cart
                   </h3>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400 font-semibold">{medCart.length} item(s)</span>
+                    <span className="mv-mono text-xs text-[#8A8D86] font-medium">{medCart.length} item(s)</span>
                     {medCart.length > 0 && (
                       <button
                         type="button"
                         onClick={() => setMedCart([])}
-                        className="text-[10px] font-bold text-slate-400 hover:text-red-500 underline transition-colors cursor-pointer"
+                        className="text-[11px] font-semibold text-[#8A8D86] hover:text-[#A95335] underline transition-colors cursor-pointer"
                       >
                         Clear Cart
                       </button>
@@ -3696,42 +4499,48 @@ function AppointmentsPage({
                   </div>
                 </div>
 
+                {/* Quick Add chips stay accessible whether cart is empty or already has items */}
+                <div className="flex flex-wrap items-center gap-1.5 pb-3 mb-3 border-b border-[#EDE8DF]">
+                  <span className="text-[11px] text-[#575B56] font-semibold mr-1">Quick Add:</span>
+                  {["Dolo 650", "Paracetamol 500mg", "Amoxicillin 500mg", "Cetirizine 10mg", "Combiflam"].map(m => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        handleQuickAddMedicine(m);
+                        setMedNameInput(m);
+                        setMedQtyInput(1);
+                      }}
+                      className="text-[11px] font-semibold text-[#9A6B42] bg-[#F5EFE6] hover:bg-[#EDE8DF] border border-[#E4D5C1] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                    >
+                      + {m}
+                    </button>
+                  ))}
+                </div>
+
                 {medCart.length === 0 ? (
-                  <div className="py-8 text-center space-y-3">
-                    <EmptyState 
-                      icon={Pill} 
-                      title="Your cart is empty" 
-                      detail="Add any medicine using the form on the left, pick from the live catalog list, or type any custom brand (e.g. Dolo 650)." 
-                    />
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
-                      <span className="text-[11px] text-slate-400 font-medium">Quick Add:</span>
-                      {["Dolo 650", "Paracetamol 500mg", "Amoxicillin 500mg", "Cetirizine 10mg", "Combiflam"].map(m => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => {
-                            handleQuickAddMedicine(m);
-                            setMedNameInput(m);
-                            setMedQtyInput(1);
-                          }}
-                          className="text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/60 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                        >
-                          + {m}
-                        </button>
-                      ))}
+                  <div className="py-6 text-center space-y-2">
+                    <div className="flex flex-col items-center justify-center text-center py-6 px-4">
+                      <div className="h-12 w-12 rounded-full bg-[#EDE8DF] border border-[#DFD9CE] text-[#8A8D86] flex items-center justify-center mb-3">
+                        <Pill size={20} strokeWidth={1.5} />
+                      </div>
+                      <p className="text-sm font-semibold text-[#181C1A]">Your cart is empty</p>
+                      <p className="text-xs text-[#575B56] mt-1 max-w-sm">
+                        Add any medicine using the form <span className="lg:hidden font-semibold text-[#181C1A]">above</span><span className="hidden lg:inline font-semibold text-[#181C1A]">on the left</span>, pick from the Pharmacy Stock Catalog, or tap Quick Add above.
+                      </p>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-[#EDE8DF]">
                       {medCart.map((item) => (
                         <div key={item.id} className="flex justify-between items-center py-3">
                           <div className="min-w-0 pr-3">
-                            <p className="text-sm font-semibold text-slate-800 capitalize truncate">{item.name}</p>
-                            <p className="text-xs text-slate-400 mt-0.5 flex items-center flex-wrap gap-2">
-                              <span>₹{item.price} each</span>
+                            <p className="text-sm font-semibold text-[#181C1A] capitalize truncate">{item.name}</p>
+                            <p className="text-xs text-[#575B56] mt-0.5 flex items-center flex-wrap gap-2">
+                              <span className="mv-mono">₹{item.price} each</span>
                               {item.discount > 0 && (
-                                <span className="font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded text-[9px] border border-emerald-100">
+                                <span className="mv-mono font-semibold text-[#2F5D50] bg-[#E3ECE8] px-2 py-0.5 rounded-full text-[9px] border border-[#C5D9D2]">
                                   {item.discount}% OFF (Save ₹{((item.originalPrice || item.price) - item.price) * item.qty})
                                 </span>
                               )}
@@ -3739,30 +4548,30 @@ function AppointmentsPage({
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
                             {/* Quantity buttons */}
-                            <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
+                            <div className="flex items-center border border-[#DFD9CE] rounded-full overflow-hidden bg-[#F6F3EC]">
                               <button 
                                 type="button"
                                 onClick={() => handleUpdateCartQty(item.id, -1)}
-                                className="px-2 py-1 text-slate-500 hover:text-amber-600 hover:bg-amber-50 text-xs font-bold transition-colors cursor-pointer"
+                                className="px-2.5 py-1 text-[#575B56] hover:text-[#181C1A] hover:bg-[#EDE8DF] text-xs font-semibold transition-colors cursor-pointer"
                                 title="Decrease quantity"
                               >
                                 -
                               </button>
-                              <span className="px-2 py-1 text-xs font-bold text-slate-700 min-w-[22px] text-center bg-white">{item.qty}</span>
+                              <span className="mv-mono px-2 py-1 text-xs font-semibold text-[#181C1A] min-w-[22px] text-center bg-[#FCFBF8]">{item.qty}</span>
                               <button 
                                 type="button"
                                 onClick={() => handleUpdateCartQty(item.id, 1)}
-                                className="px-2 py-1 text-slate-500 hover:text-amber-600 hover:bg-amber-50 text-xs font-bold transition-colors cursor-pointer"
+                                className="px-2.5 py-1 text-[#575B56] hover:text-[#181C1A] hover:bg-[#EDE8DF] text-xs font-semibold transition-colors cursor-pointer"
                                 title="Increase quantity"
                               >
                                 +
                               </button>
                             </div>
-                            <span className="text-sm font-bold text-slate-800 min-w-[55px] text-right">₹{item.price * item.qty}</span>
+                            <span className="mv-mono text-sm font-semibold text-[#181C1A] min-w-[55px] text-right">₹{item.price * item.qty}</span>
                             <button 
                               type="button" 
                               onClick={() => handleRemoveFromCart(item.id)}
-                              className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 cursor-pointer transition-colors"
+                              className="p-1.5 text-[#8A8D86] hover:text-[#A95335] rounded-full hover:bg-[#F7ECE8] cursor-pointer transition-colors"
                               title="Remove item"
                             >
                               <X size={15} />
@@ -3772,10 +4581,10 @@ function AppointmentsPage({
                       ))}
                     </div>
 
-                    <div className="pt-4 border-t border-slate-200 space-y-4">
+                    <div className="pt-4 border-t border-[#DFD9CE] space-y-4">
                       <div className="flex justify-between items-center">
-                        <span className="text-sm font-bold text-slate-500">Cart Total Sum:</span>
-                        <span className="text-xl font-extrabold text-amber-600">₹{cartTotalSum}</span>
+                        <span className="text-sm font-semibold text-[#575B56]">Cart Total Sum:</span>
+                        <span className="mv-mono text-xl font-semibold text-[#181C1A]">₹{cartTotalSum}</span>
                       </div>
                       
                       <div className="flex justify-end gap-2">
@@ -3795,86 +4604,86 @@ function AppointmentsPage({
         {/* STEP 3: CONFIRM DETAILS */}
         {bookingStep === 3 && (
           <div className="max-w-xl mx-auto space-y-6 mv-fade-up">
-            <Card className="p-6 border-t-4 border-t-amber-500 bg-white">
-              <h3 className="mv-display font-extrabold text-slate-800 text-lg mb-4 text-center">
+            <Card className="p-6 border-t-4 border-t-[#9A6B42]">
+              <h3 className="mv-serif font-semibold text-[#181C1A] text-2xl mb-4 text-center">
                 Review {isMedicineOrder ? "Order" : "Booking"} Summary
               </h3>
               
               {!isMedicineOrder ? (
-                <div className="space-y-4 divide-y divide-slate-100">
+                <div className="space-y-4 divide-y divide-[#EDE8DF]">
                   <div className="flex justify-between items-center py-2.5">
-                    <span className="text-xs font-medium text-slate-400">Medical Facility</span>
-                    <span className="text-sm font-semibold text-slate-700 text-right">{selectedFacility?.name}</span>
+                    <span className="text-xs font-medium text-[#8A8D86]">Medical Facility</span>
+                    <span className="text-sm font-semibold text-[#181C1A] text-right">{selectedFacility?.name}</span>
                   </div>
                   <div className="flex justify-between items-center py-2.5">
-                    <span className="text-xs font-medium text-slate-400">Doctor</span>
-                    <span className="text-sm font-semibold text-slate-700 text-right">{selectedDoctor?.name}</span>
+                    <span className="text-xs font-medium text-[#8A8D86]">Doctor</span>
+                    <span className="text-sm font-semibold text-[#181C1A] text-right">{selectedDoctor?.name}</span>
                   </div>
                   <div className="flex justify-between items-center py-2.5">
-                    <span className="text-xs font-medium text-slate-400">Specialty</span>
-                    <span className="text-sm font-semibold text-slate-700 text-right">{selectedDoctor?.specialty}</span>
+                    <span className="text-xs font-medium text-[#8A8D86]">Specialty</span>
+                    <span className="text-sm font-semibold text-[#181C1A] text-right">{selectedDoctor?.specialty}</span>
                   </div>
                   <div className="flex justify-between items-center py-2.5">
-                    <span className="text-xs font-medium text-slate-400">Appointment Date</span>
-                    <span className="text-sm font-semibold text-slate-700 text-right">{selectedDate}</span>
+                    <span className="text-xs font-medium text-[#8A8D86]">Appointment Date</span>
+                    <span className="mv-mono text-sm font-semibold text-[#181C1A] text-right">{selectedDate}</span>
                   </div>
                   <div className="flex justify-between items-center py-2.5">
-                    <span className="text-xs font-medium text-slate-400">Timeslot</span>
-                    <span className="text-sm font-semibold text-slate-700 text-right">{selectedTime}</span>
+                    <span className="text-xs font-medium text-[#8A8D86]">Timeslot</span>
+                    <span className="mv-mono text-sm font-semibold text-[#181C1A] text-right">{selectedTime}</span>
                   </div>
                   {isClinicFacility(selectedFacility) && (
-                    <div className="flex justify-between items-center py-2.5 bg-amber-50/70 -mx-6 px-6 border-y border-amber-200/60">
-                      <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                        <Clock size={13} className="text-amber-600" /> Clinic Queue Token
+                    <div className="flex justify-between items-center py-2.5 bg-[#E3ECE8]/60 -mx-6 px-6 border-y border-[#C5D9D2]">
+                      <span className="text-xs font-semibold text-[#181C1A] flex items-center gap-1.5">
+                        <Clock size={13} className="text-[#2F5D50]" /> Clinic Queue Token
                       </span>
-                      <span className="text-xs font-extrabold text-amber-800 bg-amber-200/50 px-2 py-0.5 rounded-lg border border-amber-300/60">
+                      <span className="text-xs font-semibold text-[#2F5D50] bg-[#FCFBF8] px-2.5 py-0.5 rounded-full border border-[#C5D9D2]">
                         Auto-assigned upon payment
                       </span>
                     </div>
                   )}
                   <div className="flex justify-between items-center py-2.5">
-                    <span className="text-xs font-medium text-slate-400">Consultation Fee</span>
-                    <span className="text-sm font-bold text-slate-800 text-right">{selectedDoctor?.fee}</span>
+                    <span className="text-xs font-medium text-[#8A8D86]">Consultation Fee</span>
+                    <span className="mv-mono text-sm font-semibold text-[#181C1A] text-right">{selectedDoctor?.fee}</span>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-                    <span className="text-xs font-medium text-slate-400">Pharmacy Center</span>
-                    <span className="text-sm font-semibold text-slate-700">{selectedFacility?.name}</span>
+                  <div className="flex justify-between items-center pb-2 border-b border-[#EDE8DF]">
+                    <span className="text-xs font-medium text-[#8A8D86]">Pharmacy Center</span>
+                    <span className="text-sm font-semibold text-[#181C1A]">{selectedFacility?.name}</span>
                   </div>
                   <div className="space-y-2">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wide">Ordered Items List:</p>
-                    <div className="max-h-48 overflow-y-auto divide-y divide-slate-50 pr-1 mv-scroll">
+                    <p className="text-xs font-semibold text-[#8A8D86] uppercase tracking-[0.1em]">Ordered Items List:</p>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-[#EDE8DF] pr-1 mv-scroll">
                       {medCart.map(item => (
                         <div key={item.id} className="flex justify-between items-center py-2 text-xs">
-                          <span className="text-slate-700 font-semibold capitalize">{item.name} (x{item.qty})</span>
-                          <span className="text-slate-500 font-bold">₹{item.price * item.qty}</span>
+                          <span className="text-[#181C1A] font-semibold capitalize">{item.name} (<span className="mv-mono">x{item.qty}</span>)</span>
+                          <span className="mv-mono text-[#575B56] font-semibold">₹{item.price * item.qty}</span>
                         </div>
                       ))}
                     </div>
                   </div>
-                  <div className="flex justify-between items-center pt-3 border-t border-slate-100">
-                    <span className="text-xs font-medium text-slate-400">Delivery Location</span>
-                    <span className="text-xs font-semibold text-slate-600 truncate max-w-xs">{patient?.address || "Registered Address"}</span>
+                  <div className="flex justify-between items-center pt-3 border-t border-[#EDE8DF]">
+                    <span className="text-xs font-medium text-[#8A8D86]">Delivery Location</span>
+                    <span className="text-xs font-semibold text-[#575B56] truncate max-w-xs">{patient?.address || "Registered Address"}</span>
                   </div>
-                  <div className="flex justify-between items-center pt-3 border-t border-slate-200">
-                    <span className="text-sm font-bold text-slate-500">Grand Total Sum:</span>
-                    <span className="text-lg font-extrabold text-amber-600">₹{cartTotalSum}</span>
+                  <div className="flex justify-between items-center pt-3 border-t border-[#DFD9CE]">
+                    <span className="text-sm font-semibold text-[#575B56]">Grand Total Sum:</span>
+                    <span className="mv-mono text-lg font-semibold text-[#9A6B42]">₹{cartTotalSum}</span>
                   </div>
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row gap-2 mt-6 pt-2">
+              <div className="flex flex-col sm:flex-row gap-2.5 mt-6 pt-2">
                 <GhostButton className="justify-center" onClick={() => setBookingStep(2)}>
                   Edit Items/Slots
                 </GhostButton>
                 <button
                   type="button"
-                  onClick={proceedToUniversalCheckout}
-                  className="flex-1 py-3 px-6 rounded-xl text-sm font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                  onClick={() => setBookingStep(4)}
+                  className="flex-1 py-2.5 px-6 rounded-full text-sm font-semibold bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
-                  Payment
+                  Proceed to Payment
                 </button>
               </div>
             </Card>
@@ -3884,15 +4693,15 @@ function AppointmentsPage({
         {/* STEP 4: PAYMENT GATEWAY */}
         {bookingStep === 4 && (
           <div className="max-w-md mx-auto space-y-6 mv-fade-up">
-            <Card className="p-6 bg-white relative overflow-hidden">
-              <div className="flex justify-between items-center mb-5 pb-4 border-b border-slate-100">
+            <Card className="p-6 relative overflow-hidden">
+              <div className="flex justify-between items-center mb-5 pb-4 border-b border-[#EDE8DF]">
                 <div>
-                  <h3 className="mv-display font-bold text-slate-800 text-base">Secure Gateway Checkout</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">MediVerse Secure Payments</p>
+                  <h3 className="mv-serif font-semibold text-[#181C1A] text-xl">Secure Gateway Checkout</h3>
+                  <p className="text-xs text-[#575B56] mt-0.5">MediVerse Secure Payments</p>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Total Due</span>
-                  <span className="text-lg font-extrabold text-amber-600">
+                  <span className="text-[10px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold block">Total Due</span>
+                  <span className="mv-mono text-lg font-semibold text-[#9A6B42]">
                     {isMedicineOrder ? `₹${cartTotalSum}` : selectedDoctor?.fee}
                   </span>
                 </div>
@@ -3902,8 +4711,8 @@ function AppointmentsPage({
                 <button
                   type="button"
                   onClick={() => setPaymentMode("card")}
-                  className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    paymentMode === "card" ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-slate-200 text-slate-600"
+                  className={`py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                    paymentMode === "card" ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]" : "bg-[#FCFBF8] border-[#DFD9CE] text-[#575B56] hover:bg-[#EDE8DF]"
                   }`}
                 >
                   Credit/Debit Card
@@ -3911,8 +4720,8 @@ function AppointmentsPage({
                 <button
                   type="button"
                   onClick={() => setPaymentMode("upi")}
-                  className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    paymentMode === "upi" ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-slate-200 text-slate-600"
+                  className={`py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                    paymentMode === "upi" ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]" : "bg-[#FCFBF8] border-[#DFD9CE] text-[#575B56] hover:bg-[#EDE8DF]"
                   }`}
                 >
                   UPI Payment
@@ -3923,49 +4732,49 @@ function AppointmentsPage({
                 {paymentMode === "card" ? (
                   <>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-500 mb-1">Card Holder Name</label>
+                      <label className="block text-xs font-semibold text-[#575B56] mb-1">Card Holder Name</label>
                       <input 
                         required 
                         type="text" 
-                        placeholder="Ananya Sharma" 
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
+                        placeholder="Cardholder full name" 
+                        className="w-full text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] text-[#181C1A]"
                         value={cardHolder}
                         onChange={e => setCardHolder(e.target.value)}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-500 mb-1">Card Number</label>
+                      <label className="block text-xs font-semibold text-[#575B56] mb-1">Card Number</label>
                       <input 
                         required 
                         type="text" 
                         placeholder="4532 8820 9910 8271" 
                         maxLength={19}
-                        className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
+                        className="w-full mv-mono text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] text-[#181C1A]"
                         value={cardNumber}
                         onChange={e => setCardNumber(e.target.value)}
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-500 mb-1">Expiration Date</label>
+                        <label className="block text-xs font-semibold text-[#575B56] mb-1">Expiration Date</label>
                         <input 
                           required 
                           type="text" 
                           placeholder="MM/YY" 
                           maxLength={5}
-                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
+                          className="w-full mv-mono text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] text-[#181C1A]"
                           value={expiry}
                           onChange={e => setExpiry(e.target.value)}
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-500 mb-1">CVV Security Code</label>
+                        <label className="block text-xs font-semibold text-[#575B56] mb-1">CVV Security Code</label>
                         <input 
                           required 
                           type="password" 
                           placeholder="•••" 
                           maxLength={3}
-                          className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
+                          className="w-full mv-mono text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] text-[#181C1A]"
                           value={cvv}
                           onChange={e => setCvv(e.target.value)}
                         />
@@ -3976,14 +4785,14 @@ function AppointmentsPage({
                   <div className="space-y-3">
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <label className="block text-xs font-semibold text-slate-500">Clinic Verified UPI Address</label>
+                        <label className="block text-xs font-semibold text-[#575B56]">Clinic Verified UPI Address</label>
                         <button 
                           type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(clinicPaymentSettings.upiId || "careplus@upi");
                             showToast("Clinic UPI ID copied to clipboard!");
                           }}
-                          className="text-[10px] text-amber-600 hover:underline font-bold cursor-pointer flex items-center gap-1"
+                          className="text-[10px] text-[#2F5D50] hover:underline font-semibold cursor-pointer flex items-center gap-1"
                         >
                           <Copy size={11} /> Copy UPI ID
                         </button>
@@ -3992,23 +4801,23 @@ function AppointmentsPage({
                         type="text" 
                         readOnly
                         value={clinicPaymentSettings.upiId || "careplus@upi"}
-                        className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none text-slate-700"
+                        className="w-full text-xs mv-mono font-semibold bg-[#F6F3EC] border border-[#DFD9CE] rounded-xl px-3 py-2 outline-none text-[#181C1A]"
                       />
                     </div>
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-                      <p className="text-[10px] text-slate-500 font-semibold">Scan QR in any payment app (GPay / PhonePe / Paytm / BHIM)</p>
+                    <div className="p-3 bg-[#F6F3EC] rounded-xl border border-[#DFD9CE] text-center">
+                      <p className="text-[10px] text-[#575B56] font-semibold">Scan QR in any payment app (GPay / PhonePe / Paytm / BHIM)</p>
                       {clinicPaymentQrDataUrl ? (
                         <img 
                           src={clinicPaymentQrDataUrl} 
                           alt="Clinic Payment QR" 
-                          className="h-28 w-28 mx-auto border border-slate-200/80 rounded-xl mt-2 bg-white p-1 shadow-2xs" 
+                          className="h-28 w-28 mx-auto border border-[#DFD9CE] rounded-xl mt-2 bg-[#FCFBF8] p-1" 
                         />
                       ) : (
-                        <div className="h-28 w-28 bg-white mx-auto border border-slate-200/60 rounded-xl mt-2 flex items-center justify-center text-slate-400 font-semibold text-xs">
+                        <div className="h-28 w-28 bg-[#FCFBF8] mx-auto border border-[#DFD9CE] rounded-xl mt-2 flex items-center justify-center text-[#8A8D86] font-semibold text-xs">
                           Loading QR...
                         </div>
                       )}
-                      <p className="text-[10px] text-emerald-600 font-bold mt-1">Verified: {clinicPaymentSettings.clinicName || "CarePlus Clinic"} Desk</p>
+                      <p className="text-[10px] text-[#2F5D50] font-semibold mt-1.5">Verified: {clinicPaymentSettings.clinicName || "CarePlus Clinic"} Desk</p>
                     </div>
                   </div>
                 )}
@@ -4021,7 +4830,7 @@ function AppointmentsPage({
                   >
                     {isProcessingPayment ? (
                       <span className="flex items-center gap-2">
-                        <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                        <svg className="animate-spin h-4 w-4 text-[#FCFBF8]" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                         </svg>
@@ -4038,14 +4847,14 @@ function AppointmentsPage({
         {/* STEP 5: BOOKING CONFIRMED SUCCESS PANEL */}
         {bookingStep === 5 && (
           <div className="max-w-lg mx-auto space-y-6 mv-fade-up">
-            <Card className="p-8 text-center bg-white border-t-4 border-t-emerald-500">
-              <div className="h-16 w-16 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4 border border-emerald-100 shadow-sm">
-                <CheckCircle2 size={36} />
+            <Card className="p-8 text-center border-t-4 border-t-[#2F5D50]">
+              <div className="h-16 w-16 bg-[#E3ECE8] text-[#2F5D50] rounded-full flex items-center justify-center mx-auto mb-4 border border-[#C5D9D2]">
+                <CheckCircle2 size={34} strokeWidth={1.6} />
               </div>
-              <h3 className="mv-display font-extrabold text-slate-800 text-xl">
+              <h3 className="mv-serif font-semibold text-[#181C1A] text-2xl">
                 {isMedicineOrder ? "Medicine Order Dispatched!" : "Booking & Payment Confirmed!"}
               </h3>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-[#575B56] mt-1">
                 {isMedicineOrder 
                   ? "Your order has been sent to delivery. Receipt sent to your email." 
                   : "Your reservation is active. Receipts were sent to email."
@@ -4053,49 +4862,49 @@ function AppointmentsPage({
               </p>
 
               {!isMedicineOrder ? (
-                <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl text-left space-y-3 mt-6">
+                <div className="p-4 bg-[#F6F3EC] border border-[#DFD9CE] rounded-2xl text-left space-y-3 mt-6">
                   <div>
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Physician</span>
-                    <span className="text-sm font-bold text-slate-700">{selectedDoctor?.name} ({selectedDoctor?.specialty})</span>
+                    <span className="text-[10px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold block">Physician</span>
+                    <span className="text-sm font-semibold text-[#181C1A]">{selectedDoctor?.name} ({selectedDoctor?.specialty})</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Date / Time</span>
-                      <span className="text-xs font-semibold text-slate-600">{selectedDate} at {selectedTime}</span>
+                      <span className="text-[10px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold block">Date / Time</span>
+                      <span className="mv-mono text-xs font-semibold text-[#181C1A]">{selectedDate} at {selectedTime}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Location</span>
-                      <span className="text-xs font-semibold text-slate-600 truncate block">{selectedFacility?.name}</span>
+                      <span className="text-[10px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold block">Location</span>
+                      <span className="text-xs font-semibold text-[#181C1A] truncate block">{selectedFacility?.name}</span>
                     </div>
                   </div>
                   
                   {isClinicFacility(selectedFacility) && (
-                    <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-center justify-between">
+                    <div className="p-3 bg-[#E3ECE8] rounded-xl border border-[#C5D9D2] flex items-center justify-between">
                       <div>
-                        <span className="text-[10px] uppercase font-black text-amber-900 tracking-wider">Clinic Queue Spot</span>
-                        <p className="text-xs font-semibold text-slate-600 mt-0.5">
-                          {selectedClinicQueue?.patientsAhead !== undefined ? selectedClinicQueue.patientsAhead : 1} patient(s) ahead · {selectedClinicQueue?.estimatedWait || "15 mins wait"}
+                        <span className="text-[10px] uppercase font-semibold text-[#2F5D50] tracking-[0.12em]">Clinic Queue Spot</span>
+                        <p className="text-xs font-medium text-[#181C1A] mt-0.5">
+                          <span className="mv-mono">{selectedClinicQueue?.patientsAhead !== undefined ? selectedClinicQueue.patientsAhead : 1}</span> patient(s) ahead · <span className="mv-mono">{selectedClinicQueue?.estimatedWait || "15 mins wait"}</span>
                         </p>
                       </div>
-                      <span className="px-3.5 py-1.5 rounded-xl bg-amber-500 text-white font-extrabold text-sm shadow-xs">
+                      <span className="mv-mono px-3.5 py-1.5 rounded-full bg-[#181C1A] text-[#FCFBF8] font-semibold text-sm">
                         {selectedClinicQueue?.queueNumber || "Q1"}
                       </span>
                     </div>
                   )}
                   
-                  <div className="pt-2.5 border-t border-slate-200/50 flex flex-col gap-2">
+                  <div className="pt-2.5 border-t border-[#DFD9CE] flex flex-col gap-2">
                     <div className="flex justify-between items-center flex-wrap gap-2">
                       <div className="flex flex-col gap-0.5">
-                        <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                          <Phone size={13} className="text-amber-500 shrink-0" /> Phone: {selectedDoctor?.phone}
+                        <span className="mv-mono text-xs text-[#575B56] font-medium flex items-center gap-1">
+                          <Phone size={13} className="text-[#9A6B42] shrink-0" /> Phone: {selectedDoctor?.phone}
                         </span>
                         <a 
                           href={getGoogleMapsLink(selectedFacility?.name, selectedFacility?.address)}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[10px] text-amber-600 hover:underline flex items-center gap-0.5 font-bold"
+                          className="text-[11px] text-[#2F5D50] hover:underline flex items-center gap-1 font-semibold"
                         >
-                          <Map size={11} className="text-amber-500" /> Open real directions in Google Maps
+                          <Map size={11} className="text-[#2F5D50]" /> Open real directions in Google Maps
                         </a>
                       </div>
                       <Badge tone="emerald">Paid</Badge>
@@ -4103,36 +4912,36 @@ function AppointmentsPage({
                   </div>
                 </div>
               ) : (
-                <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl text-left space-y-3 mt-6">
+                <div className="p-4 bg-[#F6F3EC] border border-[#DFD9CE] rounded-2xl text-left space-y-3 mt-6">
                   <div>
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Pharmacy Source</span>
-                    <span className="text-sm font-bold text-slate-700">{selectedFacility?.name}</span>
+                    <span className="text-[10px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold block">Pharmacy Source</span>
+                    <span className="text-sm font-semibold text-[#181C1A]">{selectedFacility?.name}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Delivery Mode</span>
-                      <span className="text-xs font-semibold text-slate-600">Home Delivery (2 hrs)</span>
+                      <span className="text-[10px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold block">Delivery Mode</span>
+                      <span className="text-xs font-semibold text-[#181C1A]">Home Delivery (2 hrs)</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Payment status</span>
-                      <span className="text-xs font-bold text-emerald-600">Paid ₹{cartTotalSum}</span>
+                      <span className="text-[10px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold block">Payment status</span>
+                      <span className="mv-mono text-xs font-semibold text-[#2F5D50]">Paid ₹{cartTotalSum}</span>
                     </div>
                   </div>
-                  <div className="pt-2.5 border-t border-slate-200/50">
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold block">Home Address</span>
-                    <span className="text-xs text-slate-600 font-medium block">{patient.address}</span>
+                  <div className="pt-2.5 border-t border-[#DFD9CE]">
+                    <span className="text-[10px] text-[#8A8D86] uppercase tracking-[0.12em] font-semibold block">Home Address</span>
+                    <span className="text-xs text-[#575B56] font-medium block">{patient.address}</span>
                   </div>
-                  <div className="pt-2.5 border-t border-slate-200/50 flex flex-col gap-1">
-                    <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                      <Phone size={13} className="text-amber-500 shrink-0" /> Contact Store: {selectedFacility?.phone}
+                  <div className="pt-2.5 border-t border-[#DFD9CE] flex flex-col gap-1">
+                    <span className="mv-mono text-xs text-[#575B56] font-medium flex items-center gap-1">
+                      <Phone size={13} className="text-[#9A6B42] shrink-0" /> Contact Store: {selectedFacility?.phone}
                     </span>
                     <a 
                       href={getGoogleMapsLink(selectedFacility?.name, selectedFacility?.address)}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[10px] text-amber-600 hover:underline flex items-center gap-0.5 font-bold"
+                      className="text-[11px] text-[#2F5D50] hover:underline flex items-center gap-1 font-semibold"
                     >
-                      <Map size={11} className="text-amber-500" /> View Store Map Location
+                      <Map size={11} className="text-[#2F5D50]" /> View Store Map Location
                     </a>
                   </div>
                 </div>
@@ -4155,13 +4964,13 @@ function AppointmentsPage({
                     showToast(`Delivery rider alert dispatched!`);
                   }}
                   icon={Clock}
-                  className="justify-center text-amber-700 border-amber-200 hover:bg-amber-50/60 flex cursor-pointer"
+                  className="justify-center text-[#9A6B42] border-[#E4D5C1] hover:bg-[#F5EFE6] flex cursor-pointer"
                 >
                   Track Delivery
                 </GhostButton>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-slate-100">
+              <div className="mt-6 pt-4 border-t border-[#EDE8DF]">
                 <PrimaryButton className="w-full justify-center" onClick={() => {
                   setIsBooking(false);
                   setBookingStep(1);
@@ -4184,10 +4993,10 @@ function AppointmentsPage({
         subtitle="Book care slots, consult doctors, and order home medicine packages" 
         action={<PrimaryButton icon={Plus} onClick={() => setIsBooking(true)}>Book or Order Now</PrimaryButton>} 
       />
-      <div className="flex gap-2">
+      <div className="flex gap-2 flex-wrap">
         {["upcoming", "past", "medicine orders"].map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold capitalize transition-colors cursor-pointer ${tab === t ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25" : "bg-white border border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold capitalize transition-colors cursor-pointer ${tab === t ? "bg-[#181C1A] text-[#FCFBF8]" : "bg-[#FCFBF8] border border-[#DFD9CE] text-[#575B56] hover:bg-[#EDE8DF]"}`}>
             {t}
           </button>
         ))}
@@ -4201,45 +5010,45 @@ function AppointmentsPage({
             </Card>
           ) : (
             medicineOrders.map((ord) => (
-              <Card key={ord.id} className="p-4 flex flex-col gap-3.5 mv-fade-up bg-white">
+              <Card key={ord.id} className="p-5 flex flex-col gap-3.5 mv-fade-up">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5"><Pill size={18} /></div>
+                    <div className="h-11 w-11 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#9A6B42] flex items-center justify-center shrink-0 mt-0.5"><Pill size={18} strokeWidth={1.6} /></div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-700 leading-snug">{ord.facility}</p>
-                      <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">Order ID: {ord.id} · Items: <span className="text-slate-600 font-medium capitalize">{ord.items}</span></p>
+                      <p className="text-sm font-semibold text-[#181C1A] leading-snug">{ord.facility}</p>
+                      <p className="text-xs text-[#575B56] mt-0.5 leading-relaxed">Order ID: <span className="mv-mono">{ord.id}</span> · Items: <span className="text-[#181C1A] font-medium capitalize">{ord.items}</span></p>
                     </div>
                   </div>
-                  <div className="flex items-center sm:items-end gap-3 sm:gap-4 justify-between sm:justify-end w-full sm:w-auto shrink-0 pl-1 sm:pl-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100/60">
+                  <div className="flex items-center sm:items-end gap-3 sm:gap-4 justify-between sm:justify-end w-full sm:w-auto shrink-0 pl-1 sm:pl-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-[#EDE8DF]">
                     <div className="text-left sm:text-right">
-                      <p className="text-xs font-semibold text-slate-600">{ord.date}</p>
-                      <p className="text-sm font-bold text-slate-800 mt-0.5">₹{ord.total}</p>
+                      <p className="mv-mono text-xs font-medium text-[#575B56]">{ord.date}</p>
+                      <p className="mv-mono text-sm font-semibold text-[#181C1A] mt-0.5">₹{ord.total}</p>
                     </div>
                     <Badge tone={statusTone(ord.status)}>{ord.status}</Badge>
                   </div>
                 </div>
                 
-                <div className="flex flex-wrap items-center justify-between pt-3 border-t border-slate-100 gap-2">
+                <div className="flex flex-wrap items-center justify-between pt-3 border-t border-[#EDE8DF] gap-2">
                   <div className="flex flex-col gap-1">
-                    <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                      <Phone size={13} className="text-amber-500 shrink-0" /> Store Contact: <a href={`tel:${ord.phone}`} className="text-amber-600 hover:underline font-bold">{ord.phone}</a>
+                    <span className="mv-mono text-xs text-[#575B56] font-medium flex items-center gap-1">
+                      <Phone size={13} className="text-[#9A6B42] shrink-0" /> Store Contact: <a href={`tel:${ord.phone}`} className="text-[#2F5D50] hover:underline font-semibold">{ord.phone}</a>
                     </span>
                   </div>
                   
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
                     <button 
                       type="button" 
                       onClick={() => onOpenChat(ord.facility)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] hover:bg-[#EDE8DF] text-xs font-semibold text-[#181C1A] cursor-pointer"
                     >
-                      <MessageSquare size={13} className="text-amber-500" /> Chat with Store
+                      <MessageSquare size={13} className="text-[#2F5D50]" /> Chat with Store
                     </button>
                     <button 
                       type="button" 
                       onClick={() => {
                         showToast(`Dispatched courier tracking link: Courier is on its way to your home address!`);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-amber-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E4D5C1] bg-[#F5EFE6] hover:bg-[#EDE8DF] text-xs font-semibold text-[#9A6B42] cursor-pointer"
                     >
                       Track Delivery
                     </button>
@@ -4251,9 +5060,9 @@ function AppointmentsPage({
                         }
                         showToast(`Order #${ord.id} removed.`);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 hover:bg-red-50 text-xs font-bold text-red-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E8CFC6] bg-[#F7ECE8] hover:bg-[#E8CFC6]/50 text-xs font-semibold text-[#A95335] cursor-pointer"
                     >
-                      <Trash2 size={13} className="text-red-500" /> Remove
+                      <Trash2 size={13} className="text-[#A95335]" /> Remove
                     </button>
                   </div>
                 </div>
@@ -4269,61 +5078,61 @@ function AppointmentsPage({
             </Card>
           ) : (
             data.map((a) => (
-              <Card key={a.id} className="p-4 flex flex-col gap-3.5 mv-fade-up bg-white">
+              <Card key={a.id} className="p-5 flex flex-col gap-3.5 mv-fade-up">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5"><Stethoscope size={18} /></div>
+                    <div className="h-11 w-11 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#9A6B42] flex items-center justify-center shrink-0 mt-0.5"><Stethoscope size={18} strokeWidth={1.6} /></div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-700 leading-snug">{a.doctor}</p>
-                      <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{a.specialty} · {a.mode} · {a.facility}</p>
+                      <p className="text-sm font-semibold text-[#181C1A] leading-snug">{a.doctor}</p>
+                      <p className="text-xs text-[#575B56] mt-0.5 leading-relaxed">{a.specialty} · {a.mode} · {a.facility}</p>
                       {a.workingHours && (
-                        <p className="text-[11px] text-emerald-700 font-semibold mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded text-emerald-700 border border-emerald-200/60">
-                            <Clock size={11} className="text-emerald-600" /> Available: {a.workingHours}
+                        <p className="mv-mono text-[11px] font-medium mt-1 flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 bg-[#E3ECE8] px-2 py-0.5 rounded-full text-[#2F5D50] border border-[#C5D9D2]">
+                            <Clock size={11} className="text-[#2F5D50]" /> Available: {a.workingHours}
                           </span>
                           {a.lunchTime && (
-                            <span className="inline-flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded text-amber-700 border border-amber-200/60">
-                              <Clock size={11} className="text-amber-600" /> Lunch: {a.lunchTime}
+                            <span className="inline-flex items-center gap-1 bg-[#F5EFE6] px-2 py-0.5 rounded-full text-[#9A6B42] border border-[#E4D5C1]">
+                              <Clock size={11} className="text-[#9A6B42]" /> Lunch: {a.lunchTime}
                             </span>
                           )}
                         </p>
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center sm:items-end gap-3 sm:gap-4 justify-between sm:justify-end w-full sm:w-auto shrink-0 pl-1 sm:pl-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100/60">
+                  <div className="flex items-center sm:items-end gap-3 sm:gap-4 justify-between sm:justify-end w-full sm:w-auto shrink-0 pl-1 sm:pl-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-[#EDE8DF]">
                     <div className="text-left sm:text-right">
-                      <p className="text-xs font-semibold text-slate-600">{a.date}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">{a.time}</p>
+                      <p className="mv-mono text-xs font-semibold text-[#181C1A]">{a.date}</p>
+                      <p className="mv-mono text-[11px] text-[#575B56] mt-0.5">{a.time}</p>
                     </div>
                     <Badge tone={statusTone(a.status)}>{a.status}</Badge>
                   </div>
                 </div>
                 
                 {/* LIVE CLINIC QUEUE TELEMETRY & REMOTE WAITING */}
-                <div className="p-4 bg-gradient-to-r from-amber-50/70 to-orange-50/50 border border-amber-200/80 rounded-2xl space-y-3">
+                <div className="p-4 bg-[#F6F3EC] border border-[#DFD9CE] rounded-xl space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-xl bg-amber-500 text-white font-black text-xs shadow-2xs">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="mv-mono px-3 py-1 rounded-full bg-[#181C1A] text-[#FCFBF8] font-semibold text-xs">
                         Queue Ticket: {a.queueNumber || (liveQueueTicket?.queueNumber || "Q-1")}
                       </span>
-                      <span className="text-xs font-semibold text-slate-700">
-                        Serving Now: <strong className="text-emerald-600">{liveQueueTicket?.nowServing || nowServingNumber || "Q-1"}</strong>
+                      <span className="text-xs font-medium text-[#575B56]">
+                        Serving Now: <strong className="mv-mono text-[#2F5D50]">{liveQueueTicket?.nowServing || nowServingNumber || "Q-1"}</strong>
                       </span>
-                      <span className="text-xs text-slate-400">·</span>
-                      <span className="text-xs font-semibold text-slate-700">
+                      <span className="text-xs text-[#8A8D86]">·</span>
+                      <span className="mv-mono text-xs font-medium text-[#181C1A]">
                         {liveQueueTicket?.patientsAhead !== undefined ? liveQueueTicket.patientsAhead : Math.max(0, ((a.id % 5) + 1) - 1)} ahead
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-amber-800 bg-white px-2.5 py-1 rounded-lg border border-amber-200 shadow-2xs flex items-center gap-1">
-                        <Clock size={12} className="text-amber-600" />
+                      <span className="mv-mono text-xs font-semibold text-[#9A6B42] bg-[#FCFBF8] px-3 py-1 rounded-full border border-[#DFD9CE] flex items-center gap-1">
+                        <Clock size={12} className="text-[#9A6B42]" />
                         {liveQueueTicket?.estimatedWait || "15–20 mins"}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DFD9CE]">
                     <div className="flex items-center gap-2">
                       {a.status !== "checked-in" ? (
                         <button
@@ -4343,12 +5152,12 @@ function AppointmentsPage({
                               showToast("Check-in confirmed!");
                             }
                           }}
-                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-2xs cursor-pointer flex items-center gap-1 transition-all"
+                          className="px-3.5 py-1.5 bg-[#2F5D50] hover:bg-[#181C1A] text-[#FCFBF8] rounded-full text-xs font-semibold cursor-pointer flex items-center gap-1 transition-all"
                         >
                           <CheckCircle2 size={13} /> Check In at Clinic
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-100/70 border border-emerald-300 px-2.5 py-1 rounded-xl text-xs font-bold">
+                        <span className="inline-flex items-center gap-1 text-[#2F5D50] bg-[#E3ECE8] border border-[#C5D9D2] px-3 py-1 rounded-full text-xs font-semibold">
                           <CheckCircle2 size={12} /> Checked In
                         </span>
                       )}
@@ -4358,14 +5167,14 @@ function AppointmentsPage({
                       <button
                         type="button"
                         onClick={() => onViewQueue ? onViewQueue({ ...a, doctorName: a.doctor }) : null}
-                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1 transition-all"
+                        className="px-3.5 py-1.5 bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] rounded-full text-xs font-semibold cursor-pointer flex items-center gap-1 transition-all"
                       >
                         <Eye size={13} /> View Live Queue
                       </button>
                       <button
                         type="button"
                         onClick={() => onCancelQueueTicket ? onCancelQueueTicket({ ...a, queueId: a.id }) : null}
-                        className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1 transition-all"
+                        className="px-3.5 py-1.5 bg-[#F7ECE8] hover:bg-[#E8CFC6]/50 text-[#A95335] border border-[#E8CFC6] rounded-full text-xs font-semibold cursor-pointer flex items-center gap-1 transition-all"
                       >
                         <X size={13} /> Cancel
                       </button>
@@ -4373,44 +5182,44 @@ function AppointmentsPage({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between pt-3 border-t border-slate-100 gap-2">
+                <div className="flex flex-wrap items-center justify-between pt-3 border-t border-[#EDE8DF] gap-2">
                   <div className="flex flex-col gap-1">
-                    <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                      <Phone size={13} className="text-amber-500 shrink-0" /> Contact: <a href={`tel:${a.phone}`} className="text-amber-600 hover:underline font-bold">{a.phone}</a>
+                    <span className="mv-mono text-xs text-[#575B56] font-medium flex items-center gap-1">
+                      <Phone size={13} className="text-[#9A6B42] shrink-0" /> Contact: <a href={`tel:${a.phone}`} className="text-[#2F5D50] hover:underline font-semibold">{a.phone}</a>
                     </span>
                     <a 
                       href={getGoogleMapsLink(a.facility, "")}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[10px] text-amber-600 hover:underline flex items-center gap-0.5 font-bold cursor-pointer"
+                      className="text-[11px] text-[#2F5D50] hover:underline flex items-center gap-1 font-semibold cursor-pointer"
                     >
-                      <Map size={11} className="text-amber-500" /> View directions on Google Maps
+                      <Map size={11} className="text-[#2F5D50]" /> View directions on Google Maps
                     </a>
                   </div>
                   
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
                     <button 
                       type="button" 
                       onClick={() => onOpenChat(a.doctor)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] hover:bg-[#EDE8DF] text-xs font-semibold text-[#181C1A] cursor-pointer"
                     >
-                      <MessageSquare size={13} className="text-amber-500" /> Chat
+                      <MessageSquare size={13} className="text-[#2F5D50]" /> Chat
                     </button>
                     <button 
                       type="button" 
                       onClick={() => {
                         showToast(`Late notification alert dispatched to ${a.doctor}.`);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-amber-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E4D5C1] bg-[#F5EFE6] hover:bg-[#EDE8DF] text-xs font-semibold text-[#9A6B42] cursor-pointer"
                     >
-                      <Clock size={13} className="text-amber-500" /> Send Late Update
+                      <Clock size={13} className="text-[#9A6B42]" /> Send Late Update
                     </button>
                     <button 
                       type="button" 
                       onClick={() => {
                         showToast(`Reschedule request triggered for your appointment with ${a.doctor}.`);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-amber-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] hover:bg-[#EDE8DF] text-xs font-semibold text-[#575B56] cursor-pointer"
                     >
                       Reschedule
                     </button>
@@ -4422,9 +5231,9 @@ function AppointmentsPage({
                         }
                         showToast(`Appointment with ${a.doctor} has been cancelled.`);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 hover:bg-red-50 text-xs font-bold text-red-600 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E8CFC6] bg-[#F7ECE8] hover:bg-[#E8CFC6]/50 text-xs font-semibold text-[#A95335] cursor-pointer"
                     >
-                      <Trash2 size={13} className="text-red-500" /> Cancel
+                      <Trash2 size={13} className="text-[#A95335]" /> Cancel
                     </button>
                   </div>
                 </div>
@@ -4444,32 +5253,50 @@ function RemindersPage({ reminders, setReminders }) {
   const [time, setTime] = useState("");
   const [timePeriod, setTimePeriod] = useState("AM");
 
-  const toggle = (id) => {
+  const toggle = async (id) => {
+    const target = reminders.find((r) => r.id === id);
     setReminders((prev) => prev.map((r) => (r.id === id ? { ...r, taken: !r.taken } : r)));
+    if (target?.backendId) {
+      await updatePatientRecordOnBackend(target.backendId, { data: { ...target, taken: !target.taken } });
+    }
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
+    const target = reminders.find((r) => r.id === id);
     setReminders(prev => prev.filter(r => r.id !== id));
+    if (target?.backendId) {
+      await deletePatientRecordFromBackend(target.backendId);
+    }
   };
 
-  const handleAddMedicine = (e) => {
+  const handleAddMedicine = async (e) => {
     e.preventDefault();
-    if (!name || !dosage || !time) return;
+    const trimmedName = name.trim();
+    const trimmedDosage = dosage.trim();
+    const trimmedTime = time.trim();
+    if (!trimmedName || !trimmedDosage || !trimmedTime) return;
     
-    const formattedTime = `${time} ${timePeriod}`;
+    const formattedTime = `${trimmedTime} ${timePeriod}`;
     const newMed = {
       id: Date.now(),
-      name,
-      dosage,
+      name: trimmedName,
+      medicine: trimmedName,
+      dosage: trimmedDosage,
       time: formattedTime,
+      status: "Active",
       taken: false
     };
 
-    setReminders(prev => [...prev, newMed]);
+    setReminders(prev => [...(Array.isArray(prev) ? prev : []), newMed]);
     setModalOpen(false);
     setName("");
     setDosage("");
     setTime("");
+    showToast(`Medicine reminder "${trimmedName}" added!`);
+    const saved = await syncPatientRecordToBackend("medicine", trimmedName, newMed);
+    if (saved && saved.id) {
+      setReminders(prev => prev.map(r => r.id === newMed.id ? { ...r, backendId: saved.id } : r));
+    }
   };
 
   const takenCount = reminders.filter(r => r.taken).length;
@@ -4502,33 +5329,35 @@ function RemindersPage({ reminders, setReminders }) {
                 <EmptyState icon={Pill} title="No reminders set" detail="Add your first medicine reminder by clicking 'Add medicine' above." />
               ) : (
                 reminders.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 hover:border-slate-200 transition-colors bg-white">
+                  <div key={r.id} className="flex items-center justify-between p-3.5 rounded-xl border border-[#DFD9CE] hover:border-[#CFC7B8] transition-colors bg-[#F6F3EC]">
                     <div className="flex items-center gap-3">
-                      <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${r.taken ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"}`}>
-                        <Pill size={16} />
+                      <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border ${r.taken ? "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]" : "bg-[#F5EFE6] text-[#9A6B42] border-[#E4D5C1]"}`}>
+                        <Pill size={16} strokeWidth={1.6} />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-700">{r.name}</p>
-                        <p className="text-xs text-slate-400">{r.dosage} · {r.time}</p>
+                        <p className="text-sm font-semibold text-[#181C1A]">{r.name || r.medicine || r.medicineName || "Medication"}</p>
+                        <p className="mv-mono text-xs text-[#575B56]">{r.dosage} · {r.time}</p>
                       </div>
                     </div>
                     
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5">
                       <button 
                         type="button"
                         onClick={() => toggle(r.id)}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                           r.taken 
-                            ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" 
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            ? "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2] hover:bg-[#D5E3DD]" 
+                            : "bg-[#FCFBF8] text-[#181C1A] border-[#DFD9CE] hover:bg-[#EDE8DF]"
                         }`}
                       >
-                        {r.taken ? "✓ Taken" : "Mark taken"}
+                        {r.taken ? (
+                          <span className="inline-flex items-center gap-1"><Check size={12} strokeWidth={2} /> Taken</span>
+                        ) : "Mark taken"}
                       </button>
                       <button 
                         type="button"
                         onClick={() => handleDelete(r.id)}
-                        className="p-2 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                        className="p-2 text-[#8A8D86] hover:text-[#A95335] rounded-full hover:bg-[#F7ECE8] transition-colors cursor-pointer"
                         title="Delete reminder"
                       >
                         <Trash2 size={15} />
@@ -4542,22 +5371,22 @@ function RemindersPage({ reminders, setReminders }) {
         </div>
 
         <div className="lg:col-span-1 space-y-4">
-          <Card className="p-5 bg-gradient-to-br from-amber-50 to-orange-50/50 border border-amber-200/50 rounded-2xl">
-            <h4 className="mv-display font-bold text-slate-700 text-sm mb-2 flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-amber-600" /> Today's Adherence
+          <Card className="p-5 bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl">
+            <h4 className="mv-serif font-semibold text-[#181C1A] text-lg mb-2 flex items-center gap-2">
+              <CheckCircle2 size={17} className="text-[#2F5D50]" /> Today's Adherence
             </h4>
             <div className="flex items-baseline gap-2 mt-3">
-              <span className="text-3xl font-extrabold text-slate-800">{percent}%</span>
-              <span className="text-xs text-slate-400">({takenCount} of {totalCount} taken)</span>
+              <span className="mv-mono text-3xl font-semibold text-[#181C1A]">{percent}%</span>
+              <span className="mv-mono text-xs text-[#575B56]">({takenCount} of {totalCount} taken)</span>
             </div>
             
-            <div className="w-full bg-slate-200/60 h-2 rounded-full overflow-hidden mt-3">
-              <div className="bg-gradient-to-r from-amber-500 to-orange-500 h-full rounded-full transition-all duration-500" style={{ width: `${percent}%` }} />
+            <div className="w-full bg-[#EDE8DF] h-2 rounded-full overflow-hidden mt-3">
+              <div className="bg-[#2F5D50] h-full rounded-full transition-all duration-500" style={{ width: `${percent}%` }} />
             </div>
             
             {percent === 100 && totalCount > 0 && (
-              <p className="text-xs font-semibold text-emerald-600 mt-4 flex items-center gap-1">
-                🎉 Great job! You've taken all doses for today.
+              <p className="text-xs font-semibold text-[#2F5D50] mt-4 flex items-center gap-1.5">
+                <CheckCircle2 size={14} /> Great job! You've taken all doses for today.
               </p>
             )}
           </Card>
@@ -4566,12 +5395,12 @@ function RemindersPage({ reminders, setReminders }) {
             <div className="h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={adherenceData} margin={{ left: -25, top: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2f7" />
-                  <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={20} />
-                  <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0", fontSize: 12 }} />
-                  <Bar dataKey="taken" stackId="a" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="missed" stackId="a" fill="#f1f5f9" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EDE8DF" />
+                  <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#8A8D86" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: "#8A8D86" }} axisLine={false} tickLine={false} width={20} />
+                  <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #DFD9CE", backgroundColor: "#FCFBF8", fontSize: 12, color: "#181C1A" }} />
+                  <Bar dataKey="taken" stackId="a" fill="#2F5D50" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="missed" stackId="a" fill="#DFD9CE" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -4580,31 +5409,31 @@ function RemindersPage({ reminders, setReminders }) {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
           <Card className="p-6 max-w-md w-full mv-fade-up">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="mv-display font-bold text-slate-800 text-lg">Add Medicine Reminder</h3>
-              <button className="text-slate-400 hover:text-slate-600 cursor-pointer" type="button" onClick={() => setModalOpen(false)}><X size={18} /></button>
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-[#EDE8DF]">
+              <h3 className="mv-serif font-semibold text-[#181C1A] text-xl">Add Medicine Reminder</h3>
+              <button className="p-1 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer" aria-label="Close modal" type="button" onClick={() => setModalOpen(false)}><X size={18} /></button>
             </div>
             <form onSubmit={handleAddMedicine} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Medicine Name</label>
-                <input required type="text" placeholder="e.g. Paracetamol 500mg" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Medicine Name</label>
+                <input required type="text" placeholder="e.g. Paracetamol 500mg" className="w-full text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={name} onChange={e => setName(e.target.value)} />
               </div>
               
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Dosage</label>
-                <input required type="text" placeholder="e.g. 1 tablet, 2 drops, 5ml" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={dosage} onChange={e => setDosage(e.target.value)} />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Dosage</label>
+                <input required type="text" placeholder="e.g. 1 tablet, 2 drops, 5ml" className="w-full text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={dosage} onChange={e => setDosage(e.target.value)} />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">Reminder Time</label>
-                  <input required type="text" placeholder="e.g. 08:00, 01:30" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={time} onChange={e => setTime(e.target.value)} />
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1">Reminder Time</label>
+                  <input required type="text" placeholder="e.g. 08:00, 01:30" className="w-full mv-mono text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={time} onChange={e => setTime(e.target.value)} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">Period</label>
-                  <select className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={timePeriod} onChange={e => setTimePeriod(e.target.value)}>
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1">Period</label>
+                  <select aria-label="Time period" className="w-full text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#FCFBF8] mv-select appearance-none cursor-pointer" value={timePeriod} onChange={e => setTimePeriod(e.target.value)}>
                     <option value="AM">AM</option>
                     <option value="PM">PM</option>
                   </select>
@@ -4637,23 +5466,23 @@ function NotificationsPage({ notifications, setNotifications }) {
         subtitle="Stay on top of everything happening with your care" 
         action={<GhostButton onClick={handleMarkAllRead}>Mark all as read</GhostButton>} 
       />
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {notifications.length === 0 ? (
           <EmptyState icon={Bell} title="No notifications" detail="You are all caught up!" />
         ) : (
           notifications.map((n, i) => {
             const Icon = iconMap[n.type] || Bell;
             return (
-              <Card key={i} className={`p-4 flex items-start gap-3 mv-fade-up bg-white ${n.unread ? "border-amber-200 bg-amber-50/40" : ""}`}>
-                <div className="h-9 w-9 rounded-xl bg-white border border-slate-200 text-amber-600 flex items-center justify-center shrink-0"><Icon size={16} /></div>
+              <Card key={i} className={`p-4 flex items-start gap-3 mv-fade-up ${n.unread ? "border-[#9A6B42]/60 bg-[#F5EFE6]/40" : ""}`}>
+                <div className="h-9 w-9 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#9A6B42] flex items-center justify-center shrink-0"><Icon size={16} strokeWidth={1.6} /></div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-slate-700">{n.title}</p>
-                    <span className="text-[11px] text-slate-400">{n.time}</span>
+                    <p className="text-sm font-semibold text-[#181C1A]">{n.title}</p>
+                    <span className="mv-mono text-[11px] text-[#8A8D86]">{n.time}</span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">{n.detail}</p>
+                  <p className="text-xs text-[#575B56] mt-0.5">{n.detail}</p>
                 </div>
-                {n.unread && <div className="h-2 w-2 rounded-full bg-amber-500 mt-1.5 shrink-0" />}
+                {n.unread && <div className="h-2 w-2 rounded-full bg-[#2F5D50] mt-1.5 shrink-0" />}
               </Card>
             );
           })
@@ -4675,6 +5504,18 @@ function SettingsPage({ patient, setPatient }) {
   const [bloodGroup, setBloodGroup] = useState(patient.bloodGroup || "O+");
   const [height, setHeight] = useState(patient.height || "");
   const [weight, setWeight] = useState(patient.weight || "");
+
+  useEffect(() => {
+    setName(patient.name || "");
+    setPhone(patient.phone || "");
+    setAddress(patient.address || "");
+    setGender(patient.gender || "Male");
+    setDob(patient.dob || "");
+    setAge(patient.age || "");
+    setBloodGroup(patient.bloodGroup || "O+");
+    setHeight(patient.height || "");
+    setWeight(patient.weight || "");
+  }, [patient]);
   
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -4722,7 +5563,7 @@ function SettingsPage({ patient, setPatient }) {
     try {
       await fetch(`${BACKEND_URL}/api/auth/profile`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({
           email: patient.email,
           name,
@@ -4769,18 +5610,18 @@ function SettingsPage({ patient, setPatient }) {
   const Toggle = ({ k, label, detail }) => (
     <div className="flex items-center justify-between py-3">
       <div>
-        <p className="text-sm font-medium text-slate-700">{label}</p>
-        {detail && <p className="text-xs text-slate-400 mt-0.5">{detail}</p>}
+        <p className="text-sm font-medium text-[#181C1A]">{label}</p>
+        {detail && <p className="text-xs text-[#575B56] mt-0.5">{detail}</p>}
       </div>
       <button 
         type="button" 
         onClick={() => flip(k)} 
         className={`h-6 w-11 rounded-full transition-colors relative shrink-0 focus:outline-none cursor-pointer ${
-          toggles[k] ? "bg-amber-500" : "bg-slate-200"
+          toggles[k] ? "bg-[#2F5D50]" : "bg-[#DFD9CE]"
         }`}
       >
         <span 
-          className={`absolute top-1 left-1 h-4 w-4 bg-white rounded-full shadow-sm transition-transform duration-200 ${
+          className={`absolute top-1 left-1 h-4 w-4 bg-[#FCFBF8] rounded-full shadow-xs transition-transform duration-200 ${
             toggles[k] ? "translate-x-5" : "translate-x-0"
           }`}
         />
@@ -4793,7 +5634,7 @@ function SettingsPage({ patient, setPatient }) {
       <PageHeader title="Settings" subtitle="Manage notifications, security and preferences" />
       
       {successMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-sm font-semibold flex items-center gap-2 mv-fade-up">
+        <div className="p-4 bg-[#E3ECE8] border border-[#C5D9D2] text-[#2F5D50] rounded-xl text-sm font-semibold flex items-center gap-2 mv-fade-up">
           <CheckCircle2 size={16} /> {successMsg}
         </div>
       )}
@@ -4802,26 +5643,26 @@ function SettingsPage({ patient, setPatient }) {
         <SectionCard title="Account Profile Details" icon={User}>
           <form onSubmit={handleSaveProfile} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">User Name (Full Name)</label>
-              <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={name} onChange={e => setName(e.target.value)} />
+              <label className="block text-xs font-semibold text-[#575B56] mb-1">User Name (Full Name)</label>
+              <input required type="text" className="w-full text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={name} onChange={e => setName(e.target.value)} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Phone Number</label>
-                <input required type="text" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={phone} onChange={e => setPhone(e.target.value)} />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Phone Number</label>
+                <input required type="text" className="w-full mv-mono text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={phone} onChange={e => setPhone(e.target.value)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Gender</label>
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Gender</label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {["Male", "Female", "Other"].map(g => (
                     <button
                       key={g}
                       type="button"
                       onClick={() => setGender(g)}
-                      className={`py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                      className={`py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                         gender === g
-                          ? "bg-amber-500 border-amber-500 text-white"
-                          : "border-slate-200 text-slate-700 hover:border-amber-300"
+                          ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]"
+                          : "border-[#DFD9CE] bg-[#FCFBF8] text-[#575B56] hover:border-[#9A6B42]"
                       }`}
                     >
                       {g}
@@ -4832,11 +5673,12 @@ function SettingsPage({ patient, setPatient }) {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Blood Group</label>
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Blood Group</label>
                 <select
+                  aria-label="Blood Group"
                   value={bloodGroup}
                   onChange={e => setBloodGroup(e.target.value)}
-                  className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 cursor-pointer bg-white"
+                  className="w-full mv-mono text-sm border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] cursor-pointer bg-[#FCFBF8] mv-select appearance-none"
                 >
                   {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(bg => (
                     <option key={bg} value={bg}>{bg}</option>
@@ -4844,23 +5686,23 @@ function SettingsPage({ patient, setPatient }) {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Age (yrs)</label>
-                <input type="number" placeholder="e.g. 19" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={age} onChange={e => setAge(e.target.value)} />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Age (yrs)</label>
+                <input type="number" placeholder="e.g. 19" className="w-full mv-mono text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={age} onChange={e => setAge(e.target.value)} />
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Height</label>
-                <input type="text" placeholder="e.g. 175 cm or 5'9''" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={height} onChange={e => setHeight(e.target.value)} />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Height</label>
+                <input type="text" placeholder="e.g. 175 cm or 5'9''" className="w-full mv-mono text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={height} onChange={e => setHeight(e.target.value)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Weight</label>
-                <input type="text" placeholder="e.g. 68 kg" className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700" value={weight} onChange={e => setWeight(e.target.value)} />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Weight</label>
+                <input type="text" placeholder="e.g. 68 kg" className="w-full mv-mono text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A]" value={weight} onChange={e => setWeight(e.target.value)} />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">Home Address</label>
-              <textarea required rows={2} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 resize-none" value={address} onChange={e => setAddress(e.target.value)} />
+              <label className="block text-xs font-semibold text-[#575B56] mb-1">Home Address</label>
+              <textarea required rows={2} className="w-full text-sm bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] resize-none" value={address} onChange={e => setAddress(e.target.value)} />
             </div>
             <div className="pt-2">
               <PrimaryButton type="submit">Save Changes</PrimaryButton>
@@ -4870,7 +5712,7 @@ function SettingsPage({ patient, setPatient }) {
 
         <div className="space-y-6">
           <SectionCard title="Notification preferences" icon={Bell}>
-            <div className="divide-y divide-slate-50">
+            <div className="divide-y divide-[#EDE8DF]">
               <Toggle k="email" label="Email notifications" detail="Appointment and report updates" />
               <Toggle k="sms" label="SMS notifications" detail="Critical alerts only" />
               <Toggle k="push" label="Push notifications" detail="Real-time reminders on your device" />
@@ -4878,7 +5720,7 @@ function SettingsPage({ patient, setPatient }) {
           </SectionCard>
 
           <SectionCard title="Security & Authentication" icon={Shield}>
-            <div className="divide-y divide-slate-50 mb-4">
+            <div className="divide-y divide-[#EDE8DF] mb-4">
               <Toggle k="twofa" label="Two-factor authentication" detail="Extra layer of login security" />
             </div>
             <GhostButton className="w-full justify-center" onClick={() => setPwModalOpen(true)}>Change Account Password</GhostButton>
@@ -4887,11 +5729,11 @@ function SettingsPage({ patient, setPatient }) {
       </div>
 
       {pwModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
           <Card className="p-6 max-w-md w-full mv-fade-up">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="mv-display font-bold text-slate-800 text-lg">Change Password</h3>
-              <button className="text-slate-400 hover:text-slate-600 cursor-pointer" type="button" onClick={() => setPwModalOpen(false)}><X size={18} /></button>
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-[#EDE8DF]">
+              <h3 className="mv-serif font-semibold text-[#181C1A] text-xl">Change Password</h3>
+              <button className="p-1 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer" aria-label="Close modal" type="button" onClick={() => setPwModalOpen(false)}><X size={18} /></button>
             </div>
             <form onSubmit={handleChangePassword} className="space-y-4">
               <PasswordInput 
@@ -4934,20 +5776,20 @@ function SettingsPage({ patient, setPatient }) {
 function Logo({ collapsed }) {
   return (
     <div className="flex items-center gap-3 px-1 select-none">
-      <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
-        <Activity size={20} />
+      <div className="h-10 w-10 rounded-xl bg-[#181C1A] border border-[#9A6B42]/40 flex items-center justify-center text-[#FCFBF8] shrink-0">
+        <Activity size={19} strokeWidth={1.6} className="text-[#C9966B]" />
       </div>
       {!collapsed && (
         <div className="flex flex-col">
           <div className="flex items-center gap-1 leading-none">
-            <span className="font-black text-slate-900 text-[17px] tracking-tight">
+            <span className="mv-serif font-semibold text-[#181C1A] text-xl tracking-tight">
               MediVerse
             </span>
-            <span className="font-black text-amber-500 text-[17px]">
+            <span className="mv-serif italic font-semibold text-[#9A6B42] text-xl">
               Ai
             </span>
           </div>
-          <span className="text-[9px] uppercase tracking-wider font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-200 mt-1 w-fit">
+          <span className="text-[9px] uppercase tracking-[0.16em] font-semibold text-[#2F5D50] bg-[#E3ECE8] px-2 py-0.5 rounded-full border border-[#C5D9D2] mt-1 w-fit">
             Patient Care
           </span>
         </div>
@@ -4957,27 +5799,48 @@ function Logo({ collapsed }) {
 }
 
 function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapsed }) {
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const handleResize = () => {
+      if (mq.matches) {
+        setMobileOpen(false);
+      }
+    };
+    handleResize();
+    mq.addEventListener("change", handleResize);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      mq.removeEventListener("change", handleResize);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [setMobileOpen]);
+
   return (
     <>
       {mobileOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden" 
+          className="fixed inset-0 bg-[#121716]/45 backdrop-blur-xs z-40 lg:hidden" 
           onClick={() => setMobileOpen(false)} 
         />
       )}
       <aside 
-        className={`fixed lg:sticky top-0 h-screen mv-sidebar-matching z-50 flex flex-col transition-all duration-300 ${
+        className={`fixed inset-y-0 left-0 lg:sticky lg:top-0 h-[100dvh] max-h-[100dvh] mv-sidebar-matching z-50 flex flex-col transition-[transform,width] duration-300 ${
           collapsed ? "w-20" : "w-72"
-        } ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
+        } ${
+          mobileOpen
+            ? "translate-x-0 visible pointer-events-auto"
+            : "max-lg:-translate-x-full max-lg:invisible max-lg:pointer-events-none lg:translate-x-0 lg:visible lg:pointer-events-auto"
+        }`}
       >
         {/* Brand header */}
-        <div className="h-18 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0">
-          <div onClick={() => go("dashboard")} className="cursor-pointer">
+        <div className="h-16 flex items-center justify-between px-5 border-b border-[#DFD9CE] shrink-0">
+          <div onClick={() => { go("dashboard"); setMobileOpen(false); }} className="cursor-pointer">
             <Logo collapsed={collapsed} />
           </div>
           <button 
-            className="lg:hidden text-slate-400 hover:text-slate-700 cursor-pointer p-1" 
+            className="lg:hidden text-[#8A8D86] hover:text-[#181C1A] cursor-pointer p-1.5 rounded-full hover:bg-[#EDE8DF]" 
             type="button" 
+            aria-label="Close navigation menu"
             onClick={() => setMobileOpen(false)}
           >
             <X size={18} />
@@ -4985,15 +5848,15 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
         </div>
 
         {/* Navigation list */}
-        <nav className="flex-1 overflow-y-auto mv-scroll py-5 px-3 space-y-6">
+        <nav className="flex-1 min-h-0 overflow-y-auto mv-scroll py-4 px-3 space-y-5">
           {NAV.map((group) => (
             <div key={group.group}>
               {!collapsed && (
-                <p className="text-[10px] uppercase tracking-widest text-slate-400 font-extrabold px-3 mb-2">
+                <p className="text-[10px] uppercase tracking-[0.16em] text-[#8A8D86] font-semibold px-3 mb-1.5">
                   {group.group}
                 </p>
               )}
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const isActive = active === item.id;
                   return (
@@ -5001,13 +5864,17 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
                       key={item.id}
                       type="button"
                       onClick={() => { go(item.id); setMobileOpen(false); }}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+                      style={{ minHeight: "34px" }}
+                      className={`group w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs transition-all relative cursor-pointer ${
                         isActive 
-                          ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white font-extrabold shadow-md shadow-amber-500/25" 
-                          : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-800"
+                          ? "bg-[#EDE8DF] text-[#181C1A] font-semibold" 
+                          : "text-[#575B56] font-medium hover:bg-[#EDE8DF]/55 hover:text-[#181C1A]"
                       }`}
                     >
-                      <item.icon size={17} className={`shrink-0 ${isActive ? "text-white" : "text-slate-400 group-hover:text-amber-600"}`} />
+                      {isActive && (
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#2F5D50]" />
+                      )}
+                      <item.icon size={16} strokeWidth={1.6} className={`shrink-0 ${isActive ? "text-[#2F5D50]" : "text-[#8A8D86] group-hover:text-[#181C1A]"}`} />
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </button>
                   );
@@ -5017,27 +5884,25 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
           ))}
         </nav>
 
-
-
-
         {/* Footer actions */}
-        <div className="p-3 border-t border-slate-200/80 shrink-0 space-y-1">
+        <div className="p-3 border-t border-[#DFD9CE] shrink-0 space-y-1 bg-[#FCFBF8]">
           <button 
             onClick={() => setCollapsed((c) => !c)} 
             type="button" 
-            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 text-xs font-bold cursor-pointer transition-colors"
+            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-[#575B56] hover:bg-[#EDE8DF] hover:text-[#181C1A] text-xs font-semibold cursor-pointer transition-colors"
           >
             {collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse Navigation</>}
           </button>
           <button 
             onClick={() => {
               localStorage.removeItem("mediverse_session");
-              window.location.href = "/auth.html";
+              localStorage.removeItem("mediverse_token");
+              window.location.href = "/auth.html?role=patient";
             }} 
             type="button" 
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold cursor-pointer transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[#575B56] hover:bg-[#F7ECE8] hover:text-[#A95335] text-xs font-semibold cursor-pointer transition-colors"
           >
-            <LogOut size={16} /> {!collapsed && "Sign out"}
+            <LogOut size={16} strokeWidth={1.6} /> {!collapsed && "Sign out"}
           </button>
         </div>
       </aside>
@@ -5045,9 +5910,15 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
   );
 }
 
-function Topbar({ active, setMobileOpen, notifCount, patient, go, globalSearch, setGlobalSearch }) {
+function Topbar({
+  active, setMobileOpen, notifCount, patient, go, globalSearch, setGlobalSearch,
+  ehrDocs = [], medicalReports = [], reminders = [], facilities = [], onStartBooking
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const meta = PAGE_TITLES[active];
+  const searchBoxRef = React.useRef(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -5056,127 +5927,325 @@ function Topbar({ active, setMobileOpen, notifCount, patient, go, globalSearch, 
     return () => document.removeEventListener("click", handleClose);
   }, [menuOpen]);
 
-  return (
-    <header className="sticky top-0 z-30 h-18 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-8 gap-4 shadow-2xs">
-      <div className="flex items-center gap-3 min-w-0">
-        <button 
-          className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer" 
-          type="button" 
-          onClick={() => setMobileOpen(true)}
-        >
-          <Menu size={20} />
-        </button>
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider hidden sm:flex">
-            <Home size={12} className="text-amber-600" />
-            <span>MediVerse</span>
-            <ChevronRight size={11} className="text-slate-300" />
-            <span className="text-amber-600">{meta?.group || "Patient Care"}</span>
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const quickResults = useMemo(() => {
+    const q = (globalSearch || "").trim().toLowerCase();
+    if (!q) return { docs: [], reports: [], meds: [], doctors: [], total: 0 };
+
+    const docs = (ehrDocs || [])
+      .filter((d) =>
+        (d.name || "").toLowerCase().includes(q) ||
+        (d.doctor || "").toLowerCase().includes(q) ||
+        (d.type || d.category || "").toLowerCase().includes(q)
+      )
+      .slice(0, 3);
+
+    const reports = (medicalReports || [])
+      .filter((r) =>
+        (r.name || "").toLowerCase().includes(q) ||
+        (r.lab || "").toLowerCase().includes(q)
+      )
+      .slice(0, 3);
+
+    const reminderMeds = (reminders || [])
+      .map((r) => ({ id: r.id, name: r.name || r.medicine || "Medication", sub: `${r.dosage || ""} · Reminder`, page: "reminders" }))
+      .filter((m) => m.name.toLowerCase().includes(q));
+
+    const catalogMeds = DEFAULT_PHARMACY_INVENTORY
+      .filter((m) => m.name.toLowerCase().includes(q) || (m.category || "").toLowerCase().includes(q))
+      .map((m) => ({ id: m.id, name: m.name, sub: `₹${m.price} · ${m.category}`, page: "meds_ai" }));
+
+    const meds = [...reminderMeds, ...catalogMeds].slice(0, 4);
+
+    const doctors = [];
+    (facilities || []).forEach((fac) => {
+      if ((fac.name || "").toLowerCase().includes(q) || (fac.address || "").toLowerCase().includes(q)) {
+        doctors.push({ id: fac.id, title: fac.name, sub: `${fac.type === "Medical Center" ? "Pharmacy Store" : fac.type} · ${fac.address || ""}`, type: fac.type });
+      }
+      (fac.doctors || []).forEach((doc) => {
+        if ((doc.name || "").toLowerCase().includes(q) || (doc.specialty || "").toLowerCase().includes(q)) {
+          doctors.push({ id: `${fac.id}-${doc.id}`, title: doc.name, sub: `${doc.specialty} · ${fac.name}`, type: fac.type });
+        }
+      });
+    });
+
+    const trimmedDoctors = doctors.slice(0, 4);
+    const total = docs.length + reports.length + meds.length + trimmedDoctors.length;
+    return { docs, reports, meds, doctors: trimmedDoctors, total };
+  }, [globalSearch, ehrDocs, medicalReports, reminders, facilities]);
+
+  const initials = (patient.name || "PT").split(" ").filter(Boolean).map((n) => n[0]).join("").slice(0, 2).toUpperCase() || "PT";
+
+  const renderSearchDropdown = () => {
+    if (!searchOpen || !(globalSearch || "").trim()) return null;
+    return (
+      <div className="absolute left-0 right-0 top-full mt-2 bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] shadow-xl py-2 z-[120] max-h-80 overflow-y-auto mv-scroll">
+        {quickResults.total === 0 ? (
+          <p className="px-4 py-3 text-xs text-[#8A8D86] font-medium">No matching records, medicines, or doctors found.</p>
+        ) : (
+          <div className="divide-y divide-[#EDE8DF]">
+            {quickResults.docs.length > 0 && (
+              <div className="py-1.5">
+                <p className="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A8D86]">Health Records (EHR)</p>
+                {quickResults.docs.map((d) => (
+                  <button
+                    key={d.id || d.name}
+                    type="button"
+                    onClick={() => { go("ehr"); setSearchOpen(false); }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-[#EDE8DF]/70 flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <FileText size={14} className="text-[#9A6B42] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#181C1A] truncate">{d.name}</p>
+                      <p className="text-[10px] text-[#575B56] truncate">{d.type || d.category} · {d.doctor}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+            {quickResults.reports.length > 0 && (
+              <div className="py-1.5">
+                <p className="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A8D86]">Medical Reports</p>
+                {quickResults.reports.map((r) => (
+                  <button
+                    key={r.id || r.name}
+                    type="button"
+                    onClick={() => { go("reports"); setSearchOpen(false); }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-[#EDE8DF]/70 flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <FileBarChart size={14} className="text-[#9A6B42] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#181C1A] truncate">{r.name}</p>
+                      <p className="text-[10px] text-[#575B56] truncate">{r.lab} · <span className="mv-mono">{r.date}</span></p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+            {quickResults.meds.length > 0 && (
+              <div className="py-1.5">
+                <p className="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A8D86]">Medicines</p>
+                {quickResults.meds.map((m) => (
+                  <button
+                    key={m.id || m.name}
+                    type="button"
+                    onClick={() => { go(m.page); setSearchOpen(false); }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-[#EDE8DF]/70 flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <Pill size={14} className="text-[#2F5D50] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#181C1A] truncate">{m.name}</p>
+                      <p className="text-[10px] text-[#575B56] truncate">{m.sub}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+            {quickResults.doctors.length > 0 && (
+              <div className="py-1.5">
+                <p className="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A8D86]">Doctors & Facilities</p>
+                {quickResults.doctors.map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => {
+                      if (onStartBooking) onStartBooking(doc.type || "All");
+                      else go("appointments");
+                      setSearchOpen(false);
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-[#EDE8DF]/70 flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <Stethoscope size={14} className="text-[#9A6B42] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#181C1A] truncate">{doc.title}</p>
+                      <p className="text-[10px] text-[#575B56] truncate">{doc.sub}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <p className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
-            {meta?.label || "Command Dashboard"}
-          </p>
-        </div>
+        )}
       </div>
+    );
+  };
 
-      {/* Global Interactive Search Input */}
-      <div className="hidden md:flex items-center max-w-sm w-full mx-2">
-        <div className="relative w-full">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          <input 
-            type="text" 
-            placeholder="Search records, medicines, doctors..." 
-            value={globalSearch || ""} 
-            onChange={(e) => setGlobalSearch(e.target.value)} 
-            className="w-full bg-slate-100/90 focus:bg-white text-xs border border-transparent focus:border-amber-400 rounded-xl pl-9 pr-8 py-2.5 text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:shadow-xs"
-          />
-          {globalSearch && (
-            <button 
-              type="button"
-              onClick={() => setGlobalSearch("")} 
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-            >
-              <X size={13} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Quick Action Badges */}
-      <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-
-
-        {/* Notifications */}
-        <button 
-          onClick={() => go("notifications")} 
-          type="button" 
-          className="relative h-10 w-10 rounded-xl border border-slate-200/90 hover:border-slate-300 text-slate-600 flex items-center justify-center hover:bg-slate-50 transition-colors cursor-pointer"
-        >
-          <Bell size={18} />
-          {notifCount > 0 && (
-            <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center font-black animate-pulse">
-              {notifCount}
-            </span>
-          )}
-        </button>
-
-        {/* Profile Dropdown */}
-        <div className="relative">
+  return (
+    <header className="sticky top-0 z-30 bg-[#FCFBF8]/90 backdrop-blur-md border-b border-[#DFD9CE]" ref={searchBoxRef}>
+      <div className="h-16 flex items-center justify-between px-4 sm:px-8 gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button 
-            onClick={(e) => { e.stopPropagation(); setMenuOpen((m) => !m); }} 
+            className="lg:hidden p-2 rounded-full text-[#575B56] hover:bg-[#EDE8DF] hover:text-[#181C1A] cursor-pointer shrink-0" 
             type="button" 
-            className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label="Open navigation menu"
+            onClick={() => setMobileOpen(true)}
           >
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center text-xs font-black shadow-xs">
-              {patient.name ? patient.name.split(" ").map((n) => n[0]).join("") : "PT"}
+            <Menu size={20} />
+          </button>
+          <div className="min-w-0">
+            <div className="items-center gap-1.5 text-[10px] font-semibold text-[#8A8D86] uppercase tracking-[0.14em] hidden sm:flex">
+              <Home size={11} className="text-[#9A6B42]" />
+              <span>MediVerse</span>
+              <ChevronRight size={11} className="text-[#CFC7B8]" />
+              <span className="text-[#9A6B42]">{meta?.group || "Patient Care"}</span>
             </div>
-            <div className="text-left hidden sm:block">
-              <p className="text-xs font-black text-slate-900 leading-tight">
-                {patient.name ? patient.name.split(" ")[0] : "Patient"}
-              </p>
-              <p className="text-[10px] font-bold text-slate-400">
-                {patient.bloodGroup ? `${patient.bloodGroup} • Verified` : "Active"}
-              </p>
-            </div>
-            <ChevronDown size={14} className="text-slate-400 hidden sm:block" />
+            <p className="mv-serif text-xl sm:text-2xl font-semibold text-[#181C1A] tracking-tight truncate leading-tight">
+              {meta?.label || "Command Dashboard"}
+            </p>
+          </div>
+        </div>
+
+        {/* Global Interactive Search Input (Desktop / Tablet) */}
+        <div className="hidden md:flex items-center max-w-sm w-full mx-2">
+          <div className="relative w-full">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8D86] pointer-events-none" />
+            <input 
+              type="text" 
+              aria-label="Search records, medicines, doctors"
+              placeholder="Search records, medicines, doctors..." 
+              value={globalSearch || ""} 
+              onFocus={() => setSearchOpen(true)}
+              onChange={(e) => { setGlobalSearch(e.target.value); setSearchOpen(true); }} 
+              className="w-full bg-[#F6F3EC] focus:bg-[#FCFBF8] text-xs border border-[#DFD9CE] focus:border-[#2F5D50] rounded-full pl-9 pr-8 py-2 text-[#181C1A] outline-none transition-all placeholder:text-[#8A8D86]"
+            />
+            {globalSearch && (
+              <button 
+                type="button"
+                aria-label="Clear search"
+                onClick={() => { setGlobalSearch(""); setSearchOpen(false); }} 
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8D86] hover:text-[#181C1A] p-0.5 cursor-pointer"
+              >
+                <X size={13} />
+              </button>
+            )}
+            {renderSearchDropdown()}
+          </div>
+        </div>
+
+        {/* Quick Action Badges */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button
+            type="button"
+            aria-label="Toggle search"
+            onClick={() => { setMobileSearchOpen((v) => !v); setSearchOpen(true); }}
+            className="md:hidden h-10 w-10 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#9A6B42] text-[#575B56] flex items-center justify-center hover:bg-[#EDE8DF] transition-colors cursor-pointer"
+          >
+            <Search size={17} strokeWidth={1.6} />
           </button>
 
-          {menuOpen && (
-            <div 
-              onClick={(e) => e.stopPropagation()} 
-              className="absolute right-0 mt-2 w-52 bg-white rounded-2xl border border-slate-200 shadow-xl py-2 mv-fade-up z-[9999]"
+          {/* Notifications */}
+          <button 
+            onClick={() => go("notifications")} 
+            type="button" 
+            aria-label="Notifications"
+            className="relative h-10 w-10 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#9A6B42] text-[#575B56] flex items-center justify-center hover:bg-[#EDE8DF] transition-colors cursor-pointer"
+          >
+            <Bell size={17} strokeWidth={1.6} />
+            {notifCount > 0 && (
+              <span className="mv-mono absolute -top-1 -right-1 h-4 w-4 rounded-full bg-[#A95335] text-[#FCFBF8] text-[9px] flex items-center justify-center font-semibold">
+                {notifCount}
+              </span>
+            )}
+          </button>
+
+          {/* Profile Dropdown */}
+          <div className="relative">
+            <button 
+              onClick={(e) => { e.stopPropagation(); setMenuOpen((m) => !m); }} 
+              type="button" 
+              aria-label="Account menu"
+              className="flex items-center gap-2.5 p-1 pr-2 rounded-full border border-transparent hover:border-[#DFD9CE] hover:bg-[#EDE8DF]/60 transition-colors cursor-pointer"
             >
-              <div className="px-4 py-2 border-b border-slate-100">
-                <p className="text-xs font-extrabold text-slate-900">{patient.name}</p>
-                <p className="text-[10px] text-slate-400 truncate">{patient.email}</p>
+              <div className="h-9 w-9 rounded-full bg-[#181C1A] text-[#FCFBF8] flex items-center justify-center text-xs font-semibold mv-serif">
+                {initials}
               </div>
-              <button 
-                onClick={() => { go("profile"); setMenuOpen(false); }} 
-                className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+              <div className="text-left hidden sm:block">
+                <p className="text-xs font-semibold text-[#181C1A] leading-tight">
+                  {patient.name ? patient.name.split(" ")[0] : "Patient"}
+                </p>
+                <p className="mv-mono text-[10px] font-medium text-[#575B56]">
+                  {patient.bloodGroup ? `${patient.bloodGroup} · Verified` : "Active"}
+                </p>
+              </div>
+              <ChevronDown size={14} className="text-[#8A8D86] hidden sm:block" />
+            </button>
+
+            {menuOpen && (
+              <div 
+                onClick={(e) => e.stopPropagation()} 
+                className="absolute right-0 mt-2 w-52 bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] shadow-xl py-2 mv-fade-up z-[120]"
               >
-                <User size={15} className="text-slate-400" /> Health Profile
-              </button>
-              <button 
-                onClick={() => { go("settings"); setMenuOpen(false); }} 
-                className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
-              >
-                <Settings size={15} className="text-slate-400" /> Account Settings
-              </button>
-              <div className="pt-1 border-t border-slate-100">
+                <div className="px-4 py-2 border-b border-[#EDE8DF]">
+                  <p className="text-xs font-semibold text-[#181C1A]">{patient.name || "Patient"}</p>
+                  <p className="text-[10px] text-[#8A8D86] truncate">{patient.email}</p>
+                </div>
                 <button 
-                  onClick={() => { 
-                    localStorage.removeItem("mediverse_session"); 
-                    window.location.href = "/auth.html"; 
-                  }} 
-                  className="w-full text-left px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer"
+                  onClick={() => { go("profile"); setMenuOpen(false); }} 
+                  className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#181C1A] hover:bg-[#EDE8DF] flex items-center gap-2.5 cursor-pointer"
                 >
-                  <LogOut size={15} /> Sign out
+                  <User size={15} className="text-[#9A6B42]" /> Health Profile
                 </button>
+                <button 
+                  onClick={() => { go("settings"); setMenuOpen(false); }} 
+                  className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#181C1A] hover:bg-[#EDE8DF] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <Settings size={15} className="text-[#9A6B42]" /> Account Settings
+                </button>
+                <div className="pt-1 border-t border-[#EDE8DF]">
+                  <button 
+                    onClick={() => { 
+                      localStorage.removeItem("mediverse_session"); 
+                      localStorage.removeItem("mediverse_token");
+                      window.location.href = "/auth.html?role=patient"; 
+                    }} 
+                    className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#A95335] hover:bg-[#F7ECE8] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <LogOut size={15} /> Sign out
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Mobile Search Bar */}
+      {mobileSearchOpen && (
+        <div className="md:hidden px-4 pb-3">
+          <div className="relative w-full">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8D86] pointer-events-none" />
+            <input 
+              type="text" 
+              aria-label="Search records, medicines, doctors"
+              placeholder="Search records, medicines, doctors..." 
+              value={globalSearch || ""} 
+              onFocus={() => setSearchOpen(true)}
+              onChange={(e) => { setGlobalSearch(e.target.value); setSearchOpen(true); }} 
+              className="w-full bg-[#F6F3EC] focus:bg-[#FCFBF8] text-xs border border-[#DFD9CE] focus:border-[#2F5D50] rounded-full pl-9 pr-8 py-2.5 text-[#181C1A] outline-none transition-all placeholder:text-[#8A8D86]"
+            />
+            {globalSearch && (
+              <button 
+                type="button"
+                aria-label="Clear search"
+                onClick={() => { setGlobalSearch(""); setSearchOpen(false); }} 
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8D86] hover:text-[#181C1A] p-0.5 cursor-pointer"
+              >
+                <X size={13} />
+              </button>
+            )}
+            {renderSearchDropdown()}
+          </div>
+        </div>
+      )}
     </header>
   );
 }
@@ -5245,23 +6314,23 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
   if (!isOpen) return null;
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div onClick={e => e.stopPropagation()} className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 space-y-4 max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div onClick={onClose} className="fixed inset-0 z-[9999] bg-[#121716]/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div onClick={e => e.stopPropagation()} className="bg-[#FCFBF8] rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[#DFD9CE] animate-in fade-in zoom-in-95 space-y-4 max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between pb-3 border-b border-[#DFD9CE]">
           <div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#2F5D50] bg-[#E3ECE8] px-2.5 py-0.5 rounded-full border border-[#C5D9D2]">
               Live Roster
             </span>
-            <h3 className="text-base font-black text-slate-900 mt-1">
+            <h3 className="mv-serif text-xl font-semibold text-[#181C1A] mt-1.5">
               Queue for {queueTicket?.doctorName || doctorName || "Specialist Consultation"}
             </h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <button onClick={onClose} className="p-1.5 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer">
             <X size={18} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+        <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 mv-scroll">
           {queueList.map((entry) => {
             const isUser = (queueTicket?.queueNumber && String(entry.queueNumber) === String(queueTicket.queueNumber)) ||
               (queueTicket?.sequenceNumber && String(entry.sequenceNumber) === String(queueTicket.sequenceNumber)) ||
@@ -5273,45 +6342,45 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
             return (
               <div
                 key={entry.id}
-                className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
                   isUser
-                    ? "bg-amber-500/10 border-amber-400 ring-2 ring-amber-400/30"
+                    ? "bg-[#F5EFE6] border-[#9A6B42] ring-1 ring-[#9A6B42]/25"
                     : isServing
-                    ? "bg-emerald-50/70 border-emerald-300"
-                    : "bg-slate-50/70 border-slate-200"
+                    ? "bg-[#E3ECE8] border-[#C5D9D2]"
+                    : "bg-[#F6F3EC] border-[#DFD9CE]"
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <span className={`h-9 w-9 rounded-xl flex items-center justify-center font-black text-xs ${
+                  <span className={`mv-mono h-9 w-9 rounded-xl flex items-center justify-center font-semibold text-xs ${
                     isUser
-                      ? "bg-amber-500 text-white shadow-2xs"
+                      ? "bg-[#181C1A] text-[#FCFBF8]"
                       : isServing
-                      ? "bg-emerald-600 text-white"
-                      : "bg-white text-slate-700 border border-slate-200"
+                      ? "bg-[#2F5D50] text-[#FCFBF8]"
+                      : "bg-[#FCFBF8] text-[#181C1A] border border-[#DFD9CE]"
                   }`}>
                     {entry.queueNumber || entry.sequenceNumber || "—"}
                   </span>
 
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-800">
+                      <span className="text-xs font-semibold text-[#181C1A]">
                         {isUser ? "You (Your Spot)" : `${(entry.patientName || "Patient").split(" ")[0]} ${(entry.patientName || "").split(" ")[1]?.[0] || ""}.`}
                       </span>
                       {isUser && (
-                        <span className="text-[10px] font-extrabold bg-amber-500 text-white px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-semibold bg-[#9A6B42] text-[#FCFBF8] px-2 py-0.5 rounded-full">
                           You
                         </span>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                        isOnline ? "bg-blue-50 text-blue-700 border border-blue-200" : "bg-purple-50 text-purple-700 border border-purple-200"
+                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                        isOnline ? "bg-[#EDE8DF] text-[#181C1A] border-[#DFD9CE]" : "bg-[#F5EFE6] text-[#9A6B42] border-[#E4D5C1]"
                       }`}>
                         {isOnline ? "Online Appt" : "Physical QR"}
                       </span>
                       {entry.appointmentSlot && (
-                        <span className="text-[10px] text-slate-500">
+                        <span className="mv-mono text-[10px] text-[#575B56]">
                           {entry.appointmentSlot}
                         </span>
                       )}
@@ -5320,12 +6389,12 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
                 </div>
 
                 <div className="text-right">
-                  <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full ${
+                  <span className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${
                     isServing
-                      ? "bg-emerald-100 text-emerald-800"
+                      ? "bg-[#E3ECE8] text-[#2F5D50] border-[#C5D9D2]"
                       : isCalled
-                      ? "bg-amber-100 text-amber-800 animate-pulse"
-                      : "bg-slate-100 text-slate-600"
+                      ? "bg-[#F5EFE6] text-[#9A6B42] border-[#E4D5C1] animate-pulse"
+                      : "bg-[#FCFBF8] text-[#575B56] border-[#DFD9CE]"
                   }`}>
                     {isServing ? "Now Serving" : isCalled ? "Turn Called" : "Waiting"}
                   </span>
@@ -5335,23 +6404,23 @@ function ViewQueueModal({ isOpen, onClose, queueTicket, showToast }) {
           })}
 
           {queueList.length === 0 && !loading && (
-            <div className="py-8 text-center text-xs text-slate-400">
+            <div className="py-8 text-center text-xs text-[#8A8D86]">
               No active patients currently in this doctor's queue.
             </div>
           )}
         </div>
 
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+        <div className="pt-3 border-t border-[#DFD9CE] flex items-center justify-between">
           <button
             onClick={fetchLiveList}
             disabled={loading}
-            className="text-xs font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1.5 cursor-pointer"
+            className="text-xs font-semibold text-[#2F5D50] hover:text-[#181C1A] flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh Status
           </button>
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer"
+            className="px-4 py-2 bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs font-semibold rounded-full cursor-pointer transition-colors"
           >
             Close
           </button>
@@ -5397,7 +6466,7 @@ function JoinPhysicalQueueModal({ isOpen, onClose, initialDoctorId, initialClini
         throw new Error(data.error || data.message || "Failed to join queue");
       }
 
-      showToast(`🎉 Queue Ticket ${data.ticket || `#${data.sequenceNumber}`} assigned!`, "success");
+      showToast(`Queue Ticket ${data.ticket || `#${data.sequenceNumber}`} assigned!`, "success");
       onJoined({
         id: data.queueEntry?.id,
         queueId: data.queueEntry?.id,
@@ -5423,30 +6492,30 @@ function JoinPhysicalQueueModal({ isOpen, onClose, initialDoctorId, initialClini
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div className="fixed inset-0 z-[100] bg-[#121716]/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-[#FCFBF8] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#DFD9CE] animate-in fade-in zoom-in-95 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#DFD9CE]">
           <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
-              <QrCode size={20} />
+            <div className="h-10 w-10 rounded-xl bg-[#181C1A] text-[#FCFBF8] flex items-center justify-center">
+              <QrCode size={19} strokeWidth={1.6} />
             </div>
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-700">Walk-in QR Check-in</span>
-              <h3 className="text-base font-black text-slate-900">Join Today's OPD Queue</h3>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9A6B42]">Walk-in QR Check-in</span>
+              <h3 className="mv-serif text-xl font-semibold text-[#181C1A]">Join Today's OPD Queue</h3>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <button onClick={onClose} aria-label="Close modal" className="p-1 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer">
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Select Doctor / Specialist *</label>
+            <label className="block text-xs font-semibold text-[#575B56] mb-1">Select Doctor / Specialist *</label>
             <select
               value={doctorId}
               onChange={(e) => setDoctorId(e.target.value)}
-              className="w-full text-xs font-bold border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-300 text-slate-800 cursor-pointer"
+              className="w-full text-xs font-semibold border border-[#DFD9CE] rounded-xl px-3 py-2.5 bg-[#F6F3EC] focus:bg-[#FCFBF8] outline-none focus:border-[#2F5D50] text-[#181C1A] cursor-pointer mv-select appearance-none"
             >
               <option value="DOC-201">Dr. Anjali Deshmukh (General Medicine)</option>
               <option value="DOC-202">Dr. Sneha Patil (Pediatrics)</option>
@@ -5455,58 +6524,347 @@ function JoinPhysicalQueueModal({ isOpen, onClose, initialDoctorId, initialClini
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Your Full Name *</label>
+            <label className="block text-xs font-semibold text-[#575B56] mb-1">Your Full Name *</label>
             <input
               required
               type="text"
               value={patientName}
               onChange={(e) => setPatientName(e.target.value)}
               placeholder="e.g. Priyanshu Shah"
-              className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-300 text-slate-800"
+              className="w-full text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] text-[#181C1A]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Mobile Number (for SMS & Queue Updates) *</label>
+            <label className="block text-xs font-semibold text-[#575B56] mb-1">Mobile Number (for SMS & Queue Updates) *</label>
             <input
               required
               type="tel"
               value={patientPhone}
               onChange={(e) => setPatientPhone(e.target.value)}
               placeholder="+91 98000 00000"
-              className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-300 text-slate-800"
+              className="w-full mv-mono text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] text-[#181C1A]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Symptoms / Reason (Optional)</label>
+            <label className="block text-xs font-semibold text-[#575B56] mb-1">Symptoms / Reason (Optional)</label>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. Fever, routine checkup"
-              className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-amber-300 text-slate-800"
+              className="w-full text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] text-[#181C1A]"
             />
           </div>
 
-          <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-extrabold rounded-xl shadow-sm cursor-pointer disabled:opacity-60 transition-all flex items-center gap-1.5"
-            >
+          <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-[#EDE8DF]">
+            <GhostButton onClick={onClose}>Cancel</GhostButton>
+            <PrimaryButton type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Assigning Token..." : "Join Live Queue →"}
-            </button>
+            </PrimaryButton>
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* NATIVE IN-APP DOCTOR CHAT PAGE (ZERO WHATSAPP)                     */
+/* ------------------------------------------------------------------ */
+function DoctorChatPage({
+  patient,
+  connectedDoctors,
+  chatDoctor,
+  chatLog,
+  chatMessage,
+  setChatMessage,
+  onSelectDoctor,
+  onSendMessage,
+  onUploadFile,
+  onTyping,
+  typingDoctor,
+  ehrDocs = [],
+  medicalReports = [],
+  onShareReport
+}) {
+  const [searchDoc, setSearchDoc] = useState("");
+  const [reportPickerOpen, setReportPickerOpen] = useState(false);
+  const fileRef = React.useRef(null);
+  const endRef = React.useRef(null);
+
+  useEffect(() => {
+    if (endRef.current) endRef.current.scrollIntoView({ behavior: "smooth" });
+  }, [chatLog, chatDoctor]);
+
+  const filteredDoctors = useMemo(() => {
+    const q = searchDoc.trim().toLowerCase();
+    if (!q) return connectedDoctors;
+    return connectedDoctors.filter(
+      (d) =>
+        (d.name || "").toLowerCase().includes(q) ||
+        (d.specialty || "").toLowerCase().includes(q) ||
+        (d.facility || "").toLowerCase().includes(q)
+    );
+  }, [connectedDoctors, searchDoc]);
+
+  const activeDocObj = useMemo(
+    () => connectedDoctors.find((d) => d.name === chatDoctor) || null,
+    [connectedDoctors, chatDoctor]
+  );
+
+  const shareableDocs = useMemo(() => {
+    const ehrs = (ehrDocs || []).map((d) => ({ ...d, sourceType: "EHR Record" }));
+    const reps = (medicalReports || []).map((r) => ({ ...r, sourceType: "Lab Report" }));
+    return [...ehrs, ...reps];
+  }, [ehrDocs, medicalReports]);
+
+  return (
+    <div className="space-y-6 mv-fade-up">
+      <PageHeader
+        title="Doctor Chat"
+        subtitle="Real-time clinical messaging and report sharing with your connected doctors"
+      />
+
+      <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[580px]">
+        {/* Left Pane: Connected Doctors */}
+        <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#DFD9CE] flex flex-col bg-[#FCFBF8]">
+          <div className="p-4 border-b border-[#EDE8DF] space-y-2.5">
+            <h3 className="mv-serif text-lg font-semibold text-[#181C1A]">Connected Doctors (<span className="mv-mono text-sm">{connectedDoctors.length}</span>)</h3>
+            <div className="flex items-center gap-2 bg-[#F6F3EC] border border-[#DFD9CE] focus-within:border-[#2F5D50] rounded-full px-3.5 py-2">
+              <Search size={14} className="text-[#8A8D86]" />
+              <input
+                value={searchDoc}
+                onChange={(e) => setSearchDoc(e.target.value)}
+                placeholder="Search doctor or hospital..."
+                className="w-full text-xs bg-transparent outline-none text-[#181C1A] placeholder:text-[#8A8D86]"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-[#EDE8DF] mv-scroll max-h-[480px]">
+            {filteredDoctors.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[#8A8D86]">
+                No connected doctors found. Book an appointment to start chatting with a doctor.
+              </div>
+            ) : (
+              filteredDoctors.map((doc) => {
+                const isSelected = chatDoctor === doc.name;
+                return (
+                  <button
+                    key={doc.key || doc.name}
+                    type="button"
+                    onClick={() => onSelectDoctor(doc.name, doc)}
+                    className={`w-full text-left p-3.5 flex items-start justify-between gap-2.5 transition-colors cursor-pointer relative ${
+                      isSelected ? "bg-[#EDE8DF] border-l-[3px] border-l-[#2F5D50]" : "hover:bg-[#F6F3EC]"
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div className={`h-9 w-9 rounded-xl font-semibold text-xs flex items-center justify-center shrink-0 mv-serif ${
+                        isSelected ? "bg-[#181C1A] text-[#FCFBF8]" : "bg-[#F5EFE6] border border-[#E4D5C1] text-[#9A6B42]"
+                      }`}>
+                        {(doc.name || "DR").split(" ").slice(-1)[0][0]}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#181C1A] truncate">{doc.name}</p>
+                        <p className="text-[10px] font-medium text-[#9A6B42] truncate">
+                          {doc.specialty || "Specialist"}{doc.facility ? ` · ${doc.facility}` : ""}
+                        </p>
+                        <p className="text-[11px] text-[#575B56] truncate mt-0.5">
+                          {typingDoctor === doc.name ? (
+                            <span className="text-[#2F5D50] font-semibold">Typing...</span>
+                          ) : (
+                            (typeof doc.lastMessage === "string"
+                              ? doc.lastMessage
+                              : (doc.lastMessage?.content || doc.lastMessage?.text || (doc.lastMessage?.attachmentName ? `Attachment: ${doc.lastMessage.attachmentName}` : ""))) || "Click to message doctor"
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    {doc.unreadCount > 0 && (
+                      <span className="mv-mono px-1.5 py-0.5 rounded-full bg-[#2F5D50] text-[#FCFBF8] text-[10px] font-semibold shrink-0">
+                        {doc.unreadCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Right Pane: Active Doctor Conversation */}
+        <div className="md:col-span-8 flex flex-col bg-[#F6F3EC]">
+          {!chatDoctor ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+              <MessageSquare size={34} strokeWidth={1.4} className="text-[#8A8D86] mb-3" />
+              <p className="mv-serif text-xl font-semibold text-[#181C1A]">Select a Doctor to Start Chatting</p>
+              <p className="text-xs text-[#575B56] mt-1 max-w-sm">
+                Share lab reports, EHR records, or follow-up symptoms directly with your connected hospital or clinic physician.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="px-5 py-3.5 bg-[#FCFBF8] border-b border-[#DFD9CE] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-9 w-9 rounded-xl bg-[#181C1A] text-[#FCFBF8] font-semibold text-xs flex items-center justify-center shrink-0 mv-serif">
+                    {chatDoctor.split(" ").slice(-1)[0][0]}
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-[#181C1A] truncate">{chatDoctor}</h4>
+                    <p className="text-[11px] text-[#575B56] truncate">
+                      {typingDoctor === chatDoctor
+                        ? "Doctor is typing..."
+                        : `${activeDocObj?.specialty || "Care Provider"}${activeDocObj?.facility ? ` · ${activeDocObj.facility}` : ""}`}
+                    </p>
+                  </div>
+                </div>
+                <Badge tone="emerald">Encrypted In-App Chat</Badge>
+              </div>
+
+              <div className="flex-1 p-4 space-y-3 overflow-y-auto mv-scroll max-h-[400px]">
+                {chatLog.map((msg, idx) => {
+                  const isPatient = msg.sender === "patient";
+                  return (
+                    <div key={msg.id || idx} className={`flex flex-col max-w-[78%] ${isPatient ? "ml-auto items-end" : "mr-auto items-start"}`}>
+                      <div
+                        className={`p-3 rounded-2xl text-xs font-medium space-y-2 ${
+                          isPatient
+                            ? "bg-[#181C1A] text-[#FCFBF8] rounded-tr-none"
+                            : "bg-[#FCFBF8] text-[#181C1A] border border-[#DFD9CE] rounded-tl-none"
+                        }`}
+                      >
+                        {msg.messageType === "image" && msg.attachmentUrl && (
+                          <img
+                            src={msg.attachmentUrl}
+                            alt={msg.attachmentName || "Attachment"}
+                            className="max-h-56 rounded-xl border border-[#DFD9CE]/40 object-contain bg-[#FCFBF8]"
+                          />
+                        )}
+
+                        {msg.messageType === "report" && (
+                          <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-3 ${isPatient ? "bg-[#2F5D50] border-[#E3ECE8]/25 text-[#FCFBF8]" : "bg-[#F6F3EC] border-[#DFD9CE] text-[#181C1A]"}`}>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <FileCheck size={15} className="shrink-0" />
+                              <div className="min-w-0">
+                                <p className="font-semibold truncate">{msg.reportData?.title || msg.attachmentName || "Medical Report"}</p>
+                                <p className={`mv-mono text-[10px] ${isPatient ? "text-[#E3ECE8]" : "text-[#575B56]"}`}>
+                                  {msg.reportData?.date || "Shared Health Record"}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => simulatePDFDownload(msg.attachmentName || msg.reportData?.title || "Report", patient, msg.attachmentUrl)}
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1 cursor-pointer shrink-0 ${
+                                isPatient ? "bg-[#FCFBF8] text-[#181C1A]" : "bg-[#181C1A] text-[#FCFBF8]"
+                              }`}
+                            >
+                              <Download size={11} /> Download
+                            </button>
+                          </div>
+                        )}
+
+                        {msg.text && <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>}
+                      </div>
+
+                      <div className="mv-mono flex items-center gap-1.5 text-[10px] text-[#8A8D86] mt-1 px-1">
+                        <span>{msg.time}</span>
+                        {isPatient && (
+                          <span className={`inline-flex items-center gap-0.5 font-semibold ${msg.read ? "text-[#2F5D50]" : "text-[#8A8D86]"}`}>
+                            {msg.read ? <CheckCheck size={12} /> : <Check size={11} />}
+                            {msg.read ? "Read" : "Sent"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={endRef} />
+              </div>
+
+              <form onSubmit={onSendMessage} className="p-3 bg-[#FCFBF8] border-t border-[#DFD9CE] flex items-center gap-2">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*,.pdf,.txt,.doc,.docx"
+                  className="hidden"
+                  onChange={onUploadFile}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="p-2 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#575B56] hover:bg-[#EDE8DF] hover:text-[#181C1A] cursor-pointer transition-colors"
+                  title="Attach image or file"
+                >
+                  <Paperclip size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportPickerOpen(true)}
+                  className="px-3 py-2 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] hover:bg-[#EDE8DF] text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                  title="Attach uploaded EHR or Lab Report"
+                >
+                  <FileCheck size={14} className="text-[#2F5D50]" />
+                  <span className="hidden sm:inline">Attach EHR</span>
+                </button>
+                <input
+                  type="text"
+                  placeholder={`Message ${chatDoctor}...`}
+                  className="flex-1 text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-full px-4 py-2.5 outline-none focus:border-[#2F5D50] text-[#181C1A] placeholder:text-[#8A8D86]"
+                  value={chatMessage}
+                  onChange={(e) => {
+                    setChatMessage(e.target.value);
+                    if (onTyping) onTyping();
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                >
+                  <Send size={14} /> Send
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Share EHR / Report Picker Modal */}
+      {reportPickerOpen && (
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
+          <Card className="p-5 max-w-lg w-full space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EDE8DF]">
+              <h3 className="mv-serif text-xl font-semibold text-[#181C1A]">Share EHR Document or Lab Report</h3>
+              <button type="button" onClick={() => setReportPickerOpen(false)} className="p-1 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer"><X size={16} /></button>
+            </div>
+            <div className="max-h-72 overflow-y-auto space-y-2 mv-scroll">
+              {shareableDocs.length === 0 ? (
+                <p className="text-xs text-[#575B56] py-6 text-center">No uploaded EHR records or lab reports yet.</p>
+              ) : (
+                shareableDocs.map((doc, i) => (
+                  <button
+                    key={doc.id || i}
+                    type="button"
+                    onClick={() => {
+                      setReportPickerOpen(false);
+                      onShareReport(doc);
+                    }}
+                    className="w-full text-left p-3 rounded-xl border border-[#DFD9CE] hover:border-[#2F5D50] hover:bg-[#E3ECE8]/50 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#181C1A] truncate">{doc.name}</span>
+                      <Badge tone="amber">{doc.sourceType}</Badge>
+                    </div>
+                    <p className="text-[11px] text-[#575B56] mt-0.5"><span className="mv-mono">{doc.date}</span> &bull; {doc.lab || doc.doctor || doc.facility}</p>
+                  </button>
+                ))
+              )}
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
@@ -5524,47 +6882,111 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [globalSearch, setGlobalSearch] = useState("");
+  const socketRef = React.useRef(null);
+  const activeChatRoomRef = React.useRef("");
 
-  const userSuffix = useMemo(() => { try { const s = JSON.parse(localStorage.getItem("mediverse_session")); return s && s.email ? '_' + s.email : (s && s.id ? '_' + s.id : ''); } catch { return ''; } }, []);
-  function lsInit(k, d) { try { return JSON.parse(localStorage.getItem(k + userSuffix)) || d; } catch { return d; } }
+  const sessionObj = useMemo(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem("mediverse_session"));
+      return s && typeof s === "object" ? s : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const isAuthorizedPatient = Boolean(sessionObj && sessionObj.role === "patient");
+
+  const userSuffix = useMemo(() => {
+    if (!sessionObj) return "";
+    if (sessionObj.email) return "_" + sessionObj.email.toLowerCase().trim();
+    if (sessionObj.id) return "_" + sessionObj.id;
+    return "";
+  }, [sessionObj]);
+
+  const legacySuffix = useMemo(() => {
+    if (!sessionObj) return "";
+    if (sessionObj.email) return "_" + sessionObj.email;
+    if (sessionObj.id) return "_" + sessionObj.id;
+    return "";
+  }, [sessionObj]);
+
+  function lsInit(k, d) {
+    try {
+      const raw = localStorage.getItem(k + userSuffix) ?? (legacySuffix && legacySuffix !== userSuffix ? localStorage.getItem(k + legacySuffix) : null);
+      if (raw !== null) return JSON.parse(raw) ?? d;
+      return d;
+    } catch {
+      return d;
+    }
+  }
+
+  function lsSafeSet(k, v) {
+    if (!userSuffix) return;
+    try {
+      localStorage.setItem(k + userSuffix, JSON.stringify(v));
+    } catch (e) {
+      console.warn("Storage write warning for", k, e);
+    }
+  }
 
   useEffect(() => {
     setGlobalSearch("");
   }, [active]);
 
-  // App-level Dynamic States — start empty, populated from session and scoped storage
+  // App-level Dynamic States — populated strictly from authenticated patient session & scoped storage
   const [patient, setPatient] = useState(() => lsInit('mediverse_patient', EMPTY_PATIENT));
   useEffect(() => {
     if (patient && (patient.email || patient.name)) {
-      try { localStorage.setItem('mediverse_patient' + userSuffix, JSON.stringify(patient)); } catch (e) {}
+      lsSafeSet('mediverse_patient', patient);
     }
   }, [patient, userSuffix]);
   const [upcomingAppointments, setUpcomingAppointments] = useState(() => lsInit('mediverse_upcoming', []));
-  useEffect(() => { localStorage.setItem('mediverse_upcoming' + userSuffix, JSON.stringify(upcomingAppointments)); }, [upcomingAppointments, userSuffix]);
+  useEffect(() => { lsSafeSet('mediverse_upcoming', upcomingAppointments); }, [upcomingAppointments, userSuffix]);
   
   const [pastAppointments, setPastAppointments] = useState(() => lsInit('mediverse_past', []));
-  useEffect(() => { localStorage.setItem('mediverse_past' + userSuffix, JSON.stringify(pastAppointments)); }, [pastAppointments, userSuffix]);
+  useEffect(() => { lsSafeSet('mediverse_past', pastAppointments); }, [pastAppointments, userSuffix]);
   
   const [medicineOrders, setMedicineOrders] = useState(() => lsInit('mediverse_orders', []));
-  useEffect(() => { localStorage.setItem('mediverse_orders' + userSuffix, JSON.stringify(medicineOrders)); }, [medicineOrders, userSuffix]);
+  useEffect(() => { lsSafeSet('mediverse_orders', medicineOrders); }, [medicineOrders, userSuffix]);
   
-  const [reminders, setReminders] = useState(() => lsInit('mediverse_reminders', DEFAULT_REMINDERS));
-  useEffect(() => { localStorage.setItem('mediverse_reminders' + userSuffix, JSON.stringify(reminders)); }, [reminders, userSuffix]);
+  const [reminders, setReminders] = useState(() => {
+    const saved = lsInit('mediverse_reminders', DEFAULT_REMINDERS);
+    return (Array.isArray(saved) ? saved : DEFAULT_REMINDERS).map(normalizeReminder);
+  });
+  useEffect(() => { lsSafeSet('mediverse_reminders', reminders); }, [reminders, userSuffix]);
 
-  const [vaccinations, setVaccinations] = useState(() => lsInit('mediverse_vaccinations', DEFAULT_VACCINATIONS));
-  useEffect(() => { localStorage.setItem('mediverse_vaccinations' + userSuffix, JSON.stringify(vaccinations)); }, [vaccinations, userSuffix]);
+  const [vaccinations, setVaccinations] = useState(() => {
+    const saved = lsInit('mediverse_vaccinations', DEFAULT_VACCINATIONS);
+    return (Array.isArray(saved) ? saved : DEFAULT_VACCINATIONS).map(normalizeVaccination);
+  });
+  useEffect(() => { lsSafeSet('mediverse_vaccinations', vaccinations); }, [vaccinations, userSuffix]);
 
   const [allergies, setAllergies] = useState(() => lsInit('mediverse_allergies', DEFAULT_ALLERGIES));
-  useEffect(() => { localStorage.setItem('mediverse_allergies' + userSuffix, JSON.stringify(allergies)); }, [allergies, userSuffix]);
+  useEffect(() => { lsSafeSet('mediverse_allergies', allergies); }, [allergies, userSuffix]);
 
   const [medicalReports, setMedicalReports] = useState(() => lsInit('mediverse_reports', DEFAULT_MEDICAL_REPORTS));
-  useEffect(() => { localStorage.setItem('mediverse_reports' + userSuffix, JSON.stringify(medicalReports)); }, [medicalReports, userSuffix]);
+  useEffect(() => { lsSafeSet('mediverse_reports', medicalReports); }, [medicalReports, userSuffix]);
 
-  const [ehrDocs, setEhrDocs] = useState(() => lsInit('mediverse_ehr', DEFAULT_EHR_DOCS));
-  useEffect(() => { localStorage.setItem('mediverse_ehr' + userSuffix, JSON.stringify(ehrDocs)); }, [ehrDocs, userSuffix]);
+  const [ehrDocs, setEhrDocs] = useState(() => {
+    const saved = lsInit('mediverse_ehr', DEFAULT_EHR_DOCS);
+    return (Array.isArray(saved) ? saved : DEFAULT_EHR_DOCS).map(normalizeEhrDoc);
+  });
+  useEffect(() => { lsSafeSet('mediverse_ehr', ehrDocs); }, [ehrDocs, userSuffix]);
 
   const [medicalHistory, setMedicalHistory] = useState(() => lsInit('mediverse_history', DEFAULT_MEDICAL_HISTORY));
-  useEffect(() => { localStorage.setItem('mediverse_history' + userSuffix, JSON.stringify(medicalHistory)); }, [medicalHistory, userSuffix]);
+  useEffect(() => { lsSafeSet('mediverse_history', medicalHistory); }, [medicalHistory, userSuffix]);
+
+  const [uploadedPolicy, setUploadedPolicy] = useState(() => lsInit('mediverse_insurance_policy', null));
+  useEffect(() => {
+    if (!userSuffix) return;
+    try {
+      if (uploadedPolicy) {
+        localStorage.setItem('mediverse_insurance_policy' + userSuffix, JSON.stringify(uploadedPolicy));
+      } else {
+        localStorage.removeItem('mediverse_insurance_policy' + userSuffix);
+      }
+    } catch (e) {}
+  }, [uploadedPolicy, userSuffix]);
 
   const [insurance, setInsurance] = useState(null);
   const [facilities, setFacilities] = useState(INITIAL_FACILITIES);
@@ -5572,7 +6994,7 @@ export default function App() {
     const saved = lsInit('mediverse_txns', []);
     return saved && saved.length > 0 ? saved : DEFAULT_TRANSACTIONS;
   });
-  useEffect(() => { localStorage.setItem('mediverse_txns' + userSuffix, JSON.stringify(transactions)); }, [transactions, userSuffix]);
+  useEffect(() => { lsSafeSet('mediverse_txns', transactions); }, [transactions, userSuffix]);
   const [notifications, setNotifications] = useState([]);
 
   // Live Queue Engine State
@@ -5636,34 +7058,355 @@ export default function App() {
     }
   };
 
-  // Socket.IO Real-time Connection for Patient Portal
+  const [backendDoctors, setBackendDoctors] = useState([]);
+  const [chatConversations, setChatConversations] = useState([]);
+  const [chatThreads, setChatThreads] = useState(() => lsInit("mediverse_chat_threads", {}));
+  const [chatTypingDoctor, setChatTypingDoctor] = useState("");
+  const [activeChatDoctorMeta, setActiveChatDoctorMeta] = useState(null);
+  const [drawerReportPickerOpen, setDrawerReportPickerOpen] = useState(false);
+  const drawerFileRef = React.useRef(null);
+  const activeChatDoctorRef = React.useRef("");
+  const activeTabRef = React.useRef(active);
+
   useEffect(() => {
+    activeTabRef.current = active;
+  }, [active]);
+
+  // Hydrate patient health records, orders, appointments & chat conversations from backend DB
+  const refreshPatientBackendData = React.useCallback(async () => {
+    if (!isAuthorizedPatient || !getPatientAuthToken()) return;
+    const headers = getAuthHeaders();
+    const [recRes, ordRes, apptRes, convRes] = await Promise.allSettled([
+      fetch(`${BACKEND_URL}/api/patient/records`, { headers }),
+      fetch(`${BACKEND_URL}/api/medicines/orders`, { headers }),
+      fetch(`${BACKEND_URL}/api/appointments`, { headers }),
+      fetch(`${BACKEND_URL}/api/chat/conversations`, { headers })
+    ]);
+
+    if (recRes.status === "fulfilled" && recRes.value.ok) {
+      const records = await recRes.value.json();
+      if (Array.isArray(records) && records.length > 0) {
+        const dbEhr = [];
+        const dbReports = [];
+        const dbVacs = [];
+        const dbAllergies = [];
+        const dbMeds = [];
+
+        records.forEach((rec) => {
+          const d = rec.data && typeof rec.data === "object" ? rec.data : {};
+          const rt = String(rec.recordType || "").toLowerCase();
+          if (rt === "ehr" || rt === "prescription") {
+            dbEhr.push(normalizeEhrDoc({
+              ...d,
+              id: d.id || `db-ehr-${rec.id}`,
+              backendId: rec.id,
+              name: d.name || rec.title || "Clinical Document",
+              type: d.type || (rt === "prescription" ? "Prescription" : "Uploaded Record"),
+              category: d.category || (rt === "prescription" ? "Prescription" : "Uploaded Record"),
+              date: d.date || rec.recordedDate
+            }));
+          } else if (rt === "report" || rt === "lab_report") {
+            dbReports.push({
+              ...d,
+              id: d.id || `db-rep-${rec.id}`,
+              backendId: rec.id,
+              name: d.name || rec.title || "Medical Report",
+              lab: d.lab || "Diagnostic Lab",
+              date: d.date || rec.recordedDate,
+              status: d.status || "Reviewed"
+            });
+          } else if (rt === "vaccination") {
+            dbVacs.push(normalizeVaccination({
+              ...d,
+              id: d.id || `db-vac-${rec.id}`,
+              backendId: rec.id,
+              name: d.name || d.vaccine || rec.title,
+              date: d.date || rec.recordedDate
+            }));
+          } else if (rt === "allergy") {
+            dbAllergies.push({
+              ...d,
+              id: d.id || `db-alg-${rec.id}`,
+              backendId: rec.id,
+              name: d.name || d.allergen || rec.title,
+              severity: d.severity || "Mild",
+              reaction: d.reaction || d.note || "Not specified"
+            });
+          } else if (rt === "medicine" || rt === "medication" || rt === "reminder") {
+            dbMeds.push(normalizeReminder({
+              ...d,
+              id: d.id || `db-med-${rec.id}`,
+              backendId: rec.id,
+              name: d.name || d.medicine || d.medicineName || rec.title
+            }));
+          }
+        });
+
+        const mergeByKey = (dbItems, localItems, keyFn) => {
+          const seen = new Set();
+          const out = [];
+          [...dbItems, ...(Array.isArray(localItems) ? localItems : [])].forEach((item) => {
+            const k = keyFn(item);
+            if (!k || seen.has(k)) return;
+            seen.add(k);
+            out.push(item);
+          });
+          return out;
+        };
+
+        if (dbEhr.length) setEhrDocs((prev) => mergeByKey(dbEhr, prev, (x) => String(x.backendId || x.id || x.name)));
+        if (dbReports.length) setMedicalReports((prev) => mergeByKey(dbReports, prev, (x) => String(x.backendId || x.id || x.name)));
+        if (dbVacs.length) setVaccinations((prev) => mergeByKey(dbVacs, prev, (x) => String(x.backendId || x.id || `${x.name}_${x.date}`)));
+        if (dbAllergies.length) setAllergies((prev) => mergeByKey(dbAllergies, prev, (x) => String(x.backendId || x.id || x.name)));
+        if (dbMeds.length) setReminders((prev) => mergeByKey(dbMeds, prev, (x) => String(x.backendId || x.id || x.name)));
+      }
+    }
+
+    if (ordRes.status === "fulfilled" && ordRes.value.ok) {
+      const orders = await ordRes.value.json();
+      if (Array.isArray(orders) && orders.length > 0) {
+        const mapped = orders.map((o) => ({
+          id: o.orderNumber || `ORD-${o.id}`,
+          backendId: o.id,
+          date: o.createdAt || new Date().toISOString(),
+          facility: o.medicalName || "MediVerse Medical Center",
+          items: Array.isArray(o.items) ? o.items.map((i) => `${i.name} (x${i.qty || i.quantity || 1})`).join(", ") : String(o.items || ""),
+          total: o.totalAmount || 0,
+          status: o.status || "Pending",
+          phone: "+91 98199 00881"
+        }));
+        setMedicineOrders((prev) => {
+          const seen = new Set(mapped.map((m) => String(m.id)));
+          const rest = (Array.isArray(prev) ? prev : []).filter((p) => !seen.has(String(p.id)));
+          return [...mapped, ...rest];
+        });
+      }
+    }
+
+    if (apptRes.status === "fulfilled" && apptRes.value.ok) {
+      const appts = await apptRes.value.json();
+      if (Array.isArray(appts) && appts.length > 0) {
+        const up = [];
+        const past = [];
+        appts.forEach((a) => {
+          const st = String(a.status || "Confirmed").toLowerCase();
+          const item = {
+            id: a.id,
+            doctorId: a.doctorId,
+            doctor: a.doctorName || "Doctor",
+            specialty: a.specialty || "General Medicine",
+            date: a.date,
+            time: a.startTime || a.time || "10:00 AM",
+            mode: a.type || "In-Person OPD",
+            status: a.status || "Confirmed",
+            facility: a.facilityName || a.hospitalName || "Surana Hospital",
+            phone: a.doctorPhone || "+91 98200 10420",
+            paid: a.paymentStatus === "paid",
+            queueNumber: a.queueNumber
+          };
+          if (st === "completed" || st === "cancelled") past.push(item);
+          else up.push(item);
+        });
+        setUpcomingAppointments((prev) => {
+          const ids = new Set(up.map((u) => String(u.id)));
+          const rest = (Array.isArray(prev) ? prev : []).filter((p) => !ids.has(String(p.id)));
+          return [...up, ...rest];
+        });
+        if (past.length) {
+          setPastAppointments((prev) => {
+            const ids = new Set(past.map((u) => String(u.id)));
+            const rest = (Array.isArray(prev) ? prev : []).filter((p) => !ids.has(String(p.id)));
+            return [...past, ...rest];
+          });
+        }
+      }
+    }
+
+    if (convRes.status === "fulfilled" && convRes.value.ok) {
+      const cData = await convRes.value.json();
+      const list = Array.isArray(cData) ? cData : (Array.isArray(cData?.conversations) ? cData.conversations : []);
+      setChatConversations(list);
+    }
+  }, [isAuthorizedPatient]);
+
+  useEffect(() => {
+    refreshPatientBackendData();
+  }, [refreshPatientBackendData]);
+
+  // Socket.IO Real-time Connection for Patient Portal (Queue + Appointments + Prescriptions + Chat)
+  useEffect(() => {
+    if (!isAuthorizedPatient) return;
     refreshQueueStatus();
     let socket;
     try {
-      socket = io(BACKEND_URL, { transports: ["websocket", "polling"] });
-      socket.on("connect", () => {
-        console.log("Socket.IO connected to patient portal");
+      const token = getPatientAuthToken();
+      socket = io(BACKEND_URL, {
+        auth: { token },
+        transports: ["websocket", "polling"]
       });
+      socketRef.current = socket;
+
+      socket.on("connect", () => {
+        if (sessionObj?.id) socket.emit("join-user-room", String(sessionObj.id));
+        if (sessionObj?.email) socket.emit("join-user-room", sessionObj.email.toLowerCase().trim());
+        if (patient?.email) socket.emit("join-user-room", patient.email.toLowerCase().trim());
+        if (activeChatRoomRef.current) {
+          socket.emit("join-chat-room", activeChatRoomRef.current);
+        }
+      });
+
       socket.on("queue-updated", () => {
         refreshQueueStatus();
       });
+
       socket.on("patient-turn-called", (payload) => {
         try {
           const cur = JSON.parse(localStorage.getItem("mediverse_live_queue"));
           if (cur && (String(cur.queueNumber) === String(payload.queueNumber) || String(cur.sequenceNumber) === String(payload.sequenceNumber))) {
-            showToast(`🔔 It's your turn! ${payload.doctorName || 'Dr. Mehta'} is calling you into the consultation room!`, "success");
+            showToast(`It's your turn! ${payload.doctorName || "Your doctor"} is calling you into the consultation room!`, "success");
           }
         } catch (e) {}
         refreshQueueStatus();
+      });
+
+      socket.on("appointment:new", (payload) => {
+        const appt = payload?.appointment || payload;
+        if (!appt) return;
+        refreshPatientBackendData();
+        setNotifications((prev) => [
+          {
+            title: "Appointment Confirmed",
+            detail: `${appt.doctorName || "Doctor"} scheduled for ${appt.date || "today"} at ${appt.startTime || appt.time || ""}`,
+            time: "Just now",
+            type: "appointment",
+            unread: true
+          },
+          ...prev
+        ]);
+      });
+
+      socket.on("appointment:updated", (payload) => {
+        const appt = payload?.appointment || payload;
+        if (!appt) return;
+        refreshPatientBackendData();
+        setNotifications((prev) => [
+          {
+            title: "Appointment Status Updated",
+            detail: `${appt.doctorName || "Doctor"} appointment is now ${appt.status || "updated"}`,
+            time: "Just now",
+            type: "appointment",
+            unread: true
+          },
+          ...prev
+        ]);
+      });
+
+      const handlePrescriptionOrConsult = (payload) => {
+        refreshPatientBackendData();
+        const docName = payload?.doctorName || payload?.consultation?.doctorName || "Your Doctor";
+        const diagnosis = payload?.diagnosis || payload?.consultation?.diagnosis || "Consultation Completed";
+        const newEhr = normalizeEhrDoc({
+          id: `rx-${Date.now()}`,
+          name: `Digital Rx — ${diagnosis}`,
+          type: "Prescription",
+          category: "Prescription",
+          doctor: docName,
+          date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+          facility: payload?.hospitalName || "Surana Hospital"
+        });
+        setEhrDocs((prev) => [newEhr, ...(Array.isArray(prev) ? prev : [])]);
+        setNotifications((prev) => [
+          {
+            title: "New Digital Prescription",
+            detail: `${docName} issued a Digital Rx (${diagnosis}). View in Health Records.`,
+            time: "Just now",
+            type: "report",
+            unread: true
+          },
+          ...prev
+        ]);
+        showToast(`New Digital Prescription received from ${docName}!`, "success");
+      };
+
+      socket.on("consultation:completed", handlePrescriptionOrConsult);
+      socket.on("prescription:new", handlePrescriptionOrConsult);
+
+      const handleIncomingChatMsg = (rawIncoming) => {
+        const incoming = normalizePatientChatMessage(rawIncoming, activeChatRoomRef.current);
+        if (!incoming || incoming.sender === "patient") return;
+        const targetRoom = incoming.roomId || activeChatRoomRef.current;
+
+        setChatThreads((prev) => {
+          const existing = prev[targetRoom] || [];
+          if (incoming.id && existing.some((m) => String(m.id) === String(incoming.id))) return prev;
+          const nextThread = [...existing, incoming];
+          lsSafeSet("mediverse_chat_threads", { ...(prev || {}), [targetRoom]: nextThread });
+          return { ...prev, [targetRoom]: nextThread };
+        });
+
+        if (targetRoom && activeChatRoomRef.current === targetRoom) {
+          setChatLog((prev) => {
+            if (incoming.id && prev.some((m) => String(m.id) === String(incoming.id))) return prev;
+            return [...prev, incoming];
+          });
+          if (activeTabRef.current === "doctor_chat" || chatOpen) {
+            fetch(`${BACKEND_URL}/api/chat/read`, {
+              method: "PUT",
+              headers: getAuthHeaders(true),
+              body: JSON.stringify({ roomId: targetRoom, conversationId: targetRoom })
+            }).catch(() => {});
+          }
+        } else {
+          setNotifications((prev) => [
+            {
+              title: `Message from ${incoming.senderName || "Doctor"}`,
+              detail: incoming.text || incoming.attachmentName || "Sent an attachment",
+              time: incoming.time,
+              type: "appointment",
+              unread: true
+            },
+            ...prev
+          ]);
+          showToast(`New message from ${incoming.senderName || "Doctor"}`, "info");
+        }
+      };
+
+      socket.on("chat:message", handleIncomingChatMsg);
+      socket.on("chat-message", handleIncomingChatMsg);
+
+      socket.on("chat:read", (payload) => {
+        if (!payload) return;
+        const room = payload.roomId || payload.conversationId || activeChatRoomRef.current;
+        const readAt = payload.readAt || new Date().toISOString();
+        if (room) {
+          setChatThreads((prev) => {
+            const list = prev[room] || [];
+            const updated = list.map((m) => (m.sender === "patient" ? { ...m, read: true, status: "Read", readAt } : m));
+            lsSafeSet("mediverse_chat_threads", { ...(prev || {}), [room]: updated });
+            return { ...prev, [room]: updated };
+          });
+        }
+        if (!room || room === activeChatRoomRef.current) {
+          setChatLog((prev) => prev.map((m) => (m.sender === "patient" ? { ...m, read: true, status: "Read", readAt } : m)));
+        }
+      });
+
+      socket.on("chat:typing", (payload) => {
+        if (!payload || payload.senderRole === "patient" || payload.sender === "patient") return;
+        const docName = payload.doctorName || payload.senderName || activeChatDoctorRef.current;
+        if (docName) {
+          setChatTypingDoctor(docName);
+          setTimeout(() => setChatTypingDoctor(""), 2500);
+        }
       });
     } catch (e) {
       console.warn("Socket.IO init error:", e);
     }
     return () => {
       if (socket) socket.disconnect();
+      socketRef.current = null;
     };
-  }, [patient?.phone]);
+  }, [patient?.phone, patient?.email, isAuthorizedPatient, refreshPatientBackendData]);
 
   // Handle URL Query Params (e.g. Scanning physical QR poster ?action=qr-join&doctorId=DOC-201&clinicId=CLINIC-1)
   useEffect(() => {
@@ -5721,76 +7464,50 @@ export default function App() {
     } catch (e) {}
   };
 
-  // Auth guard + seed state from session with friendly demo fallback
+  // Strict Auth Guard + bind real authenticated patient profile
   useEffect(() => {
     let session = null;
     try { session = JSON.parse(localStorage.getItem("mediverse_session")); } catch {}
 
-    // Strict role redirection: Non-patient accounts must immediately open their designated portal!
-    if (session) {
-      const emailLower = (session.email || "").toLowerCase().trim();
-      if (emailLower === "priyanshu.shah@somaiya.edu" && session.role !== "patient") {
-        session.role = "patient";
-        session.name = "Priyanshu Shah";
-        try { localStorage.setItem("mediverse_session", JSON.stringify(session)); } catch (e) {}
-      }
-      if (session.role === "hospital") {
-        window.location.replace("/hospital.html");
-        return;
-      }
-      if (session.role === "medical") {
-        window.location.replace("/medical.html");
-        return;
-      }
-      if (session.role === "clinic") {
-        window.location.replace("/clinic.html");
-        return;
-      }
-      if (session.role === "doctor") {
-        window.location.replace("/doctor.html");
-        return;
-      }
-      if (session.role === "bloodbank") {
-        window.location.replace("/bloodbank.html");
-        return;
-      }
+    if (!session || typeof session !== "object" || !session.role) {
+      localStorage.removeItem("mediverse_session");
+      window.location.replace("/auth.html?role=patient");
+      return;
     }
 
-    if (!session || session.role !== "patient") {
-      session = {
-        id: "2",
-        role: "patient",
-        name: "Priyanshu Shah",
-        email: "priyanshushah628@gmail.com",
-        phone: "+91 98000 00001",
-        age: 19,
-        gender: "Male",
-        bloodGroup: "A+",
-        address: "12 Bandra West, Mumbai, Maharashtra 400050"
-      };
+    if (session.role !== "patient") {
+      window.location.replace(ROLE_PORTAL[session.role] || "/auth.html?role=patient");
+      return;
     }
-    // Populate patient profile from auth session & scoped storage
+
+    // Populate patient profile from real auth session & scoped storage
     const localSaved = lsInit('mediverse_patient', null);
+    const sameUser = !localSaved?.email || !session.email || localSaved.email.toLowerCase().trim() === session.email.toLowerCase().trim();
+    const scopedSaved = sameUser ? localSaved : null;
+
     setPatient(prev => ({
       ...prev,
-      ...(localSaved || {}),
-      name: localSaved?.name || session.name || "Patient",
-      email: session.email || localSaved?.email || "priyanshushah628@gmail.com",
-      phone: localSaved?.phone || session.phone || "+91 98000 00001",
-      age: localSaved?.age || session.age || "",
-      gender: localSaved?.gender || session.gender || "",
-      dob: localSaved?.dob || session.dob || "",
-      height: localSaved?.height || session.height || "",
-      weight: localSaved?.weight || session.weight || "",
-      bloodGroup: localSaved?.bloodGroup || session.bloodGroup || "",
-      address: localSaved?.address || session.address || "",
-      id: "MV-PT-" + String(session.id || "1").slice(-6).toUpperCase(),
-      password: session.password || "",
+      ...(scopedSaved || {}),
+      name: session.name || scopedSaved?.name || "Patient",
+      email: session.email || scopedSaved?.email || "",
+      phone: session.phone || scopedSaved?.phone || "",
+      age: session.age ?? scopedSaved?.age ?? "",
+      gender: session.gender || scopedSaved?.gender || "",
+      dob: session.dob || scopedSaved?.dob || "",
+      height: session.height || scopedSaved?.height || "",
+      weight: session.weight || scopedSaved?.weight || "",
+      bloodGroup: session.bloodGroup || scopedSaved?.bloodGroup || "",
+      address: session.address || scopedSaved?.address || "",
+      id: session.id ? ("MV-PT-" + String(session.id).slice(-6).toUpperCase()) : (scopedSaved?.id || ""),
+      password: "",
     }));
 
-    // If user has email, fetch latest profile from backend database to ensure freshness
-    if (session.email) {
-      fetch(`${BACKEND_URL}/api/auth/profile?email=${encodeURIComponent(session.email)}`)
+    // Fetch latest profile from backend database using Bearer token
+    if (session.email || session.id) {
+      const profileQuery = session.email ? `email=${encodeURIComponent(session.email)}` : `id=${encodeURIComponent(session.id)}`;
+      fetch(`${BACKEND_URL}/api/auth/profile?${profileQuery}`, {
+        headers: getAuthHeaders()
+      })
         .then(r => r.ok ? r.json() : null)
         .then(data => {
           if (data && data.user) {
@@ -5798,19 +7515,20 @@ export default function App() {
               const updated = {
                 ...p,
                 name: data.user.name || p.name,
+                email: data.user.email || p.email,
                 phone: data.user.phone || p.phone,
                 address: data.user.address || p.address,
                 gender: data.user.gender || p.gender,
                 dob: data.user.dob || p.dob,
-                age: data.user.age || p.age,
+                age: data.user.age ?? p.age,
                 bloodGroup: data.user.bloodGroup || p.bloodGroup,
                 height: data.user.height || p.height,
                 weight: data.user.weight || p.weight,
               };
               try {
-                localStorage.setItem('mediverse_patient' + userSuffix, JSON.stringify(updated));
+                lsSafeSet('mediverse_patient', updated);
                 const cur = JSON.parse(localStorage.getItem("mediverse_session")) || {};
-                if (cur && cur.role === "patient" && (cur.email || "").toLowerCase() !== "chittorgarhjts@gmail.com") {
+                if (cur && cur.role === "patient") {
                   localStorage.setItem("mediverse_session", JSON.stringify({ ...cur, ...updated }));
                 }
               } catch (e) {}
@@ -5820,25 +7538,63 @@ export default function App() {
         })
         .catch(() => {});
     }
-    // Seed allergies from registration if any
-    if (session.allergies?.length) {
+    // Seed allergies from registration only if patient has no saved allergies yet
+    const hasSavedAllergies = Boolean(localStorage.getItem('mediverse_allergies' + userSuffix));
+    if (!hasSavedAllergies && session.allergies?.length) {
       const seeded = session.allergies
         .filter(a => a && a.trim())
-        .map((name, i) => ({ id: i + 1, name, severity: "Unknown", reaction: "Not specified" }));
+        .map((name, i) => ({ id: i + 1, name: name.trim(), severity: "Mild", reaction: "Not specified" }));
       if (seeded.length) setAllergies(seeded);
     }
 
-    // Load all facilities: Backend registered (Hospitals, Clinics, Medical Centers) + Local Pharmacies + INITIAL_FACILITIES
+    // Load all facilities & real doctors: Backend registered (Hospitals, Clinics, Medical Centers) + /api/admin/doctors + Local Pharmacies + INITIAL_FACILITIES
     async function loadAllFacilities() {
       try {
         let dbFacs = [];
-        try {
-          const res = await fetch(`${BACKEND_URL}/api/admin/facilities`);
-          if (res.ok) {
-            dbFacs = await res.json();
+        let dbDocs = [];
+        const [facRes, docRes] = await Promise.allSettled([
+          fetch(`${BACKEND_URL}/api/admin/facilities`),
+          fetch(`${BACKEND_URL}/api/admin/doctors`, { headers: getAuthHeaders() })
+        ]);
+        if (facRes.status === "fulfilled" && facRes.value.ok) {
+          dbFacs = await facRes.value.json();
+        }
+        if (docRes.status === "fulfilled" && docRes.value.ok) {
+          const parsedDocs = await docRes.value.json();
+          if (Array.isArray(parsedDocs)) {
+            dbDocs = parsedDocs;
+            setBackendDoctors(parsedDocs);
           }
-        } catch (e) {
-          console.warn("Backend facilities fetch error:", e);
+        }
+
+        // Ensure all hospital/clinic doctors from /api/admin/doctors are attached to matching facilities
+        if (Array.isArray(dbFacs) && dbDocs.length > 0) {
+          dbFacs = dbFacs.map((fac) => {
+            const existingDocs = Array.isArray(fac.doctors) ? fac.doctors : [];
+            const existingNames = new Set(existingDocs.map((d) => (d.name || "").toLowerCase()));
+            const matchedExtra = dbDocs
+              .filter((d) => {
+                const sameHospId = fac.hospitalId && d.hospitalId && String(fac.hospitalId) === String(d.hospitalId);
+                const sameHospName = fac.name && d.hospitalName && fac.name.toLowerCase() === d.hospitalName.toLowerCase();
+                return (sameHospId || sameHospName) && !existingNames.has((d.name || "").toLowerCase());
+              })
+              .map((d) => ({
+                id: d.id,
+                doctorId: d.doctorId || `DOC-${d.id}`,
+                name: d.name.startsWith("Dr.") ? d.name : `Dr. ${d.name}`,
+                specialty: d.specialty || "General Medicine",
+                experience: "8 yrs",
+                rating: 4.8,
+                reviews: 32,
+                fee: "₹600",
+                phone: d.phone || "+91 98200 10420",
+                hospitalId: d.hospitalId || fac.hospitalId || null,
+                workingHours: "09:00 AM – 05:00 PM",
+                lunchTime: "01:00 PM – 02:00 PM",
+                availableSlots: ["09:00 AM", "10:30 AM", "02:00 PM", "04:30 PM"]
+              }));
+            return { ...fac, doctors: [...existingDocs, ...matchedExtra] };
+          });
         }
 
         let savedPharmacies = null;
@@ -5920,7 +7676,8 @@ export default function App() {
   const [bookingCategory, setBookingCategory] = useState("All");
 
   const handleStartBooking = (category = "All") => {
-    setBookingCategory(category);
+    const safeCat = typeof category === "string" ? category : "All";
+    setBookingCategory(safeCat === "Pharmacy Store" ? "Medical Center" : safeCat);
     setIsBooking(true);
     setActive("appointments");
   };
@@ -5982,7 +7739,7 @@ export default function App() {
     try {
       await fetch(`${BACKEND_URL}/api/auth/profile`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({
           email: editEmail || patient.email,
           name: editName,
@@ -6005,51 +7762,318 @@ export default function App() {
     showToast("Profile & health metrics saved successfully!", "success");
   };
 
-  const handleOpenChat = (doctorName) => {
-    setChatDoctor(doctorName);
-    setChatLog([
-      { sender: "doctor", text: `Hello Ananya, this is ${doctorName}. How can I assist you today?`, time: "10:00 AM" }
-    ]);
-    setChatOpen(true);
+  const getChatRoomId = (doctorName) => {
+    const pKey = (patient?.email || patient?.id || "patient").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    const dKey = String(doctorName || "doctor").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    return `chat_${pKey}_${dKey}`;
   };
 
-  const handleSendChatMessage = (e) => {
-    e.preventDefault();
-    if (!chatMessage.trim()) return;
-    
-    const sentText = chatMessage;
-    const newMsg = {
-      sender: "patient",
-      text: sentText,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const persistChatThread = (roomId, messages) => {
+    setChatThreads((prev) => {
+      const next = { ...(prev || {}), [roomId]: messages };
+      lsSafeSet("mediverse_chat_threads", next);
+      return next;
+    });
+  };
+
+  // Connected doctors list for Doctor Chat tab (backend conversations + booked appointments + backend hospital doctors)
+  const connectedDoctorsList = useMemo(() => {
+    const docMap = new globalThis.Map();
+    const addDoc = (docObj) => {
+      const cleanName = (docObj?.name || docObj?.doctorName || docObj?.doctor || "").trim();
+      if (!cleanName) return;
+      const key = cleanName.toLowerCase();
+      const existing = docMap.get(key) || {};
+      const resolvedDoctorId =
+        docObj.preferBackendId
+          ? (docObj.doctorId || existing.doctorId || "")
+          : (existing.doctorId && !String(existing.doctorId).startsWith("doc-") ? existing.doctorId : (docObj.doctorId || existing.doctorId || ""));
+      const canonicalRoom =
+        existing.roomId && String(existing.roomId).startsWith("chat-")
+          ? existing.roomId
+          : (docObj.roomId || docObj.conversationId || (resolvedDoctorId && patient?.id && !String(resolvedDoctorId).startsWith("doc-") ? `chat-${resolvedDoctorId}-${patient.id}` : getChatRoomId(cleanName)));
+      const threadMsgs = chatThreads?.[canonicalRoom] || [];
+      const lastMsg = threadMsgs.length > 0 ? threadMsgs[threadMsgs.length - 1] : null;
+      const unreadLocal = threadMsgs.filter((m) => m.sender === "doctor" && !m.read).length;
+      const extractPreview = (val) => {
+        if (!val) return "";
+        if (typeof val === "string") return val;
+        if (typeof val === "object") {
+          return String(val.content || val.text || (val.attachmentName ? `Attachment: ${val.attachmentName}` : "") || "");
+        }
+        return String(val);
+      };
+      docMap.set(key, {
+        key,
+        name: cleanName,
+        doctorId: resolvedDoctorId,
+        specialty: existing.specialty || docObj.specialty || "General Medicine",
+        facility: (docObj.preferBackendId ? (docObj.facility || docObj.hospitalName) : (existing.facility || docObj.facility || docObj.hospitalName)) || "Surana Hospital",
+        roomId: canonicalRoom,
+        lastMessage: extractPreview(docObj.lastMessage) || lastMsg?.text || (lastMsg?.attachmentName ? `Attachment: ${lastMsg.attachmentName}` : extractPreview(existing.lastMessage)) || "",
+        unreadCount: Math.max(Number(docObj.unreadCount || 0), unreadLocal, existing.unreadCount || 0)
+      });
     };
 
-    setChatLog(prev => [...prev, newMsg]);
-    setChatMessage("");
-
-    // Simulated physician care provider response
-    setTimeout(() => {
-      let reply = `Thank you for updating me, Ananya. I have noted this in your consultation file. Please monitor your symptoms and reach out if anything changes.`;
-      const lower = sentText.toLowerCase();
-      if (lower.includes("fever") || lower.includes("temp") || lower.includes("dolo") || lower.includes("paracetamol")) {
-        reply = `For your fever, ensure you take Dolo 650 or Paracetamol after meals and maintain hydration. If temperature exceeds 101°F, please take a tepid sponge bath and notify us immediately.`;
-      } else if (lower.includes("pain") || lower.includes("headache") || lower.includes("body")) {
-        reply = `I've noted the discomfort. You may take your prescribed analgesic with food. Rest in a quiet, dark room, and let me know if pain escalates.`;
-      } else if (lower.includes("cough") || lower.includes("cold") || lower.includes("throat")) {
-        reply = `For cough and throat irritation, warm saline gargles twice daily and warm fluids will help soothe mucosal tissues along with your prescribed cough syrup.`;
-      } else if (lower.includes("medicine") || lower.includes("delivery") || lower.includes("order")) {
-        reply = `Your medication dispatch is being coordinated with the pharmacy. You can track real-time delivery status under your Orders ledger.`;
+    chatConversations.forEach((c) => addDoc({ name: c.doctorName || c.name, doctorId: c.doctorId, specialty: c.specialty, facility: c.hospitalName, roomId: c.conversationId || c.roomId, lastMessage: c.lastMessage, unreadCount: c.unreadCount, preferBackendId: true }));
+    backendDoctors.forEach((d) => addDoc({ name: d.name?.startsWith("Dr.") ? d.name : `Dr. ${d.name}`, doctorId: d.doctorId || d.id, specialty: d.specialty, facility: d.hospitalName || "Surana Hospital", preferBackendId: true }));
+    upcomingAppointments.forEach((a) => addDoc({ name: a.doctor, doctorId: a.doctorId, specialty: a.specialty, facility: a.facility }));
+    pastAppointments.forEach((a) => addDoc({ name: a.doctor, doctorId: a.doctorId, specialty: a.specialty, facility: a.facility }));
+    facilities.forEach((f) => {
+      if (Array.isArray(f.doctors)) {
+        f.doctors.forEach((d) => addDoc({ name: d.name, doctorId: d.doctorId || d.id, specialty: d.specialty, facility: f.name }));
       }
-      setChatLog(prev => [
-        ...prev,
-        {
-          sender: "doctor",
-          text: reply,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+
+    return Array.from(docMap.values());
+  }, [chatConversations, upcomingAppointments, pastAppointments, backendDoctors, facilities, chatThreads, patient?.email, patient?.id]);
+
+  const handleOpenChat = async (doctorName, doctorMeta = null) => {
+    const cleanDoctor = doctorName || "Care Provider";
+    const matchedDoc = doctorMeta || connectedDoctorsList.find((d) => d.name.toLowerCase() === cleanDoctor.toLowerCase()) || null;
+    const roomId = matchedDoc?.roomId || getChatRoomId(cleanDoctor);
+    activeChatRoomRef.current = roomId;
+    activeChatDoctorRef.current = cleanDoctor;
+    setChatDoctor(cleanDoctor);
+    setActiveChatDoctorMeta(matchedDoc);
+
+    if (!doctorMeta?.inlineOnly) {
+      setChatOpen(true);
+    }
+
+    if (socketRef.current) {
+      socketRef.current.emit("join-chat-room", roomId);
+    }
+
+    const firstName = patient?.name?.trim()?.split(" ")[0] || "there";
+    const defaultThread = [
+      {
+        id: `greet-${roomId}`,
+        roomId,
+        sender: "doctor",
+        senderName: cleanDoctor,
+        recipientName: patient?.name || "Patient",
+        text: `Hello ${firstName}, this is ${cleanDoctor}. How can I assist you today?`,
+        timestamp: new Date().toISOString(),
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        read: true,
+        status: "Read"
+      },
+    ];
+
+    const localThread = Array.isArray(chatThreads?.[roomId]) && chatThreads[roomId].length > 0
+      ? chatThreads[roomId]
+      : defaultThread;
+    setChatLog(localThread);
+
+    // Mark incoming messages read on server & via Socket.IO
+    const nowIso = new Date().toISOString();
+    if (socketRef.current) {
+      socketRef.current.emit("chat:read", {
+        roomId,
+        conversationId: roomId,
+        doctorId: matchedDoc?.doctorId || "",
+        doctorName: cleanDoctor,
+        patientId: patient?.id || "",
+        patientEmail: patient?.email || "",
+        readerRole: "patient",
+        readAt: nowIso
+      });
+    }
+    fetch(`${BACKEND_URL}/api/chat/read`, {
+      method: "PUT",
+      headers: getAuthHeaders(true),
+      body: JSON.stringify({ roomId, conversationId: roomId, doctorId: matchedDoc?.doctorId || "", doctorName: cleanDoctor })
+    }).catch(() => {});
+
+    // Try new /api/chat/messages endpoint first, then fallback to /api/chat
+    try {
+      const q = `conversationId=${encodeURIComponent(roomId)}&roomId=${encodeURIComponent(roomId)}&doctorId=${encodeURIComponent(matchedDoc?.doctorId || "")}&doctorName=${encodeURIComponent(cleanDoctor)}`;
+      let res = await fetch(`${BACKEND_URL}/api/chat/messages?${q}`, { headers: getAuthHeaders() });
+      if (!res.ok) {
+        res = await fetch(`${BACKEND_URL}/api/chat?roomId=${encodeURIComponent(roomId)}&doctor=${encodeURIComponent(cleanDoctor)}`, { headers: getAuthHeaders() });
+      }
+      if (res.ok) {
+        const data = await res.json();
+        const rawList = Array.isArray(data?.messages) ? data.messages : (Array.isArray(data) ? data : null);
+        if (rawList && rawList.length > 0) {
+          const normalized = rawList.map((m) => normalizePatientChatMessage(m, roomId)).filter(Boolean);
+          setChatLog(normalized);
+          persistChatThread(roomId, normalized);
         }
-      ]);
-    }, 1100);
+      }
+    } catch (err) {}
   };
+
+  const sendChatAttachmentOrText = async ({ text = "", messageType = "text", attachmentName = "", attachmentUrl = "", attachmentMime = "", reportData = null }) => {
+    if (!chatDoctor) return;
+    if (!text.trim() && !attachmentUrl && !reportData) return;
+
+    const roomId = activeChatRoomRef.current || getChatRoomId(chatDoctor);
+    const nowIso = new Date().toISOString();
+    const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    const newMsg = normalizePatientChatMessage({
+      id: `msg-${Date.now()}`,
+      roomId,
+      conversationId: roomId,
+      sender: "patient",
+      senderRole: "patient",
+      senderName: patient?.name || "Patient",
+      recipientName: chatDoctor,
+      doctorId: activeChatDoctorMeta?.doctorId || "",
+      doctorName: chatDoctor,
+      patientId: (() => {
+        try {
+          const s = JSON.parse(localStorage.getItem("mediverse_session"));
+          return s?.id ? String(s.id) : "";
+        } catch { return ""; }
+      })(),
+      patientEmail: patient?.email || "",
+      text: text.trim(),
+      messageType,
+      attachmentName,
+      attachmentUrl,
+      attachmentMime,
+      reportData,
+      timestamp: nowIso,
+      time: nowTime,
+      read: false,
+      status: "Sent"
+    }, roomId);
+
+    setChatLog((prev) => {
+      const next = [...prev, newMsg];
+      persistChatThread(roomId, next);
+      return next;
+    });
+
+    if (socketRef.current) {
+      socketRef.current.emit("chat:message", newMsg);
+      socketRef.current.emit("chat-message", newMsg);
+    }
+
+    const payload = {
+      conversationId: roomId,
+      roomId,
+      doctorId: activeChatDoctorMeta?.doctorId || "",
+      doctorName: chatDoctor,
+      patientId: (() => {
+        try {
+          const s = JSON.parse(localStorage.getItem("mediverse_session"));
+          return s?.id ? String(s.id) : "";
+        } catch { return ""; }
+      })(),
+      patientEmail: patient?.email || "",
+      patientName: patient?.name || "Patient",
+      senderRole: "patient",
+      sender: "patient",
+      messageType,
+      content: text.trim(),
+      text: text.trim(),
+      attachmentName,
+      attachmentUrl,
+      attachmentMime,
+      reportData,
+      timestamp: nowIso
+    };
+
+    try {
+      let res = await fetch(`${BACKEND_URL}/api/chat/messages`, {
+        method: "POST",
+        headers: getAuthHeaders(true),
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        res = await fetch(`${BACKEND_URL}/api/chat`, {
+          method: "POST",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify(payload)
+        });
+      }
+      if (res.ok) {
+        const data = await res.json();
+        const saved = data?.message ? normalizePatientChatMessage(data.message, roomId) : null;
+        if (saved) {
+          setChatLog((prev) => {
+            const next = prev.map((m) => (m.id === newMsg.id ? saved : m));
+            persistChatThread(roomId, next);
+            return next;
+          });
+        }
+      }
+    } catch (err) {}
+  };
+
+  const handleSendChatMessage = async (e) => {
+    e.preventDefault();
+    if (!chatMessage.trim()) return;
+    const sentText = chatMessage.trim();
+    setChatMessage("");
+    await sendChatAttachmentOrText({ text: sentText, messageType: "text" });
+  };
+
+  const handleChatFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      const isImage = file.type.startsWith("image/");
+      await sendChatAttachmentOrText({
+        text: isImage ? `Shared image: ${file.name}` : `Shared medical document: ${file.name}`,
+        messageType: isImage ? "image" : "report",
+        attachmentName: file.name,
+        attachmentUrl: dataUrl,
+        attachmentMime: file.type || "application/octet-stream"
+      });
+      showToast(`Sent "${file.name}" to ${chatDoctor}`);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleShareReportInChat = async (doc) => {
+    await sendChatAttachmentOrText({
+      text: `Shared ${doc.sourceType || "Health Record"}: ${doc.name} (${doc.date || "Recent"})`,
+      messageType: "report",
+      attachmentName: doc.fileName || `${doc.name}.pdf`,
+      attachmentUrl: doc.dataUrl || "",
+      attachmentMime: doc.mimeType || "application/pdf",
+      reportData: {
+        id: doc.id,
+        title: doc.name,
+        date: doc.date,
+        source: doc.lab || doc.doctor || doc.facility || "Patient Vault"
+      }
+    });
+    showToast(`Shared "${doc.name}" with ${chatDoctor}`);
+  };
+
+  const handlePatientChatTyping = () => {
+    if (!socketRef.current || !chatDoctor) return;
+    const roomId = activeChatRoomRef.current || getChatRoomId(chatDoctor);
+    socketRef.current.emit("chat:typing", {
+      roomId,
+      conversationId: roomId,
+      doctorId: activeChatDoctorMeta?.doctorId || "",
+      doctorName: chatDoctor,
+      patientId: (() => {
+        try {
+          const s = JSON.parse(localStorage.getItem("mediverse_session"));
+          return s?.id ? String(s.id) : "";
+        } catch { return ""; }
+      })(),
+      patientEmail: patient?.email || "",
+      senderRole: "patient"
+    });
+  };
+
+  useEffect(() => {
+    if (active === "doctor_chat" && !chatDoctor && connectedDoctorsList.length > 0) {
+      handleOpenChat(connectedDoctorsList[0].name, { ...connectedDoctorsList[0], inlineOnly: true });
+    }
+  }, [active, chatDoctor, connectedDoctorsList]);
 
   const navigateTo = (pageId) => {
     setActive(pageId);
@@ -6058,17 +8082,31 @@ export default function App() {
     }
   };
 
+  if (!isAuthorizedPatient) {
+    return null;
+  }
+
   return (
-    <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-clip">
-      {/* Decorative ambient glowing orbs */}
-      <div className="mv-orb-hide fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-amber-400/12 via-orange-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="mv-orb-hide fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-amber-400/8 via-orange-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+    <div className="mv-root min-h-screen bg-[#F6F3EC] mv-bg-canvas flex relative overflow-x-clip">
       <style>{FONTS}</style>
       <Sidebar active={active} go={navigateTo} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} collapsed={collapsed} setCollapsed={setCollapsed} />
       
-      <div className="flex-1 min-w-0 flex flex-col relative z-10">
-        <Topbar active={active} setMobileOpen={setMobileOpen} notifCount={unread} patient={patient} go={navigateTo} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+      <div className="flex-1 min-w-0 flex flex-col relative">
+        <Topbar
+          active={active}
+          setMobileOpen={setMobileOpen}
+          notifCount={unread}
+          patient={patient}
+          go={navigateTo}
+          globalSearch={globalSearch}
+          setGlobalSearch={setGlobalSearch}
+          ehrDocs={ehrDocs}
+          medicalReports={medicalReports}
+          reminders={reminders}
+          facilities={facilities}
+          onStartBooking={handleStartBooking}
+        />
+        <main className="flex-1 p-4 pb-20 sm:p-6 sm:pb-8 lg:p-8 max-w-7xl w-full mx-auto">
           <div key={active} className="mv-fade-up">
             {active === "dashboard" && (
               <DashboardPage 
@@ -6092,7 +8130,7 @@ export default function App() {
               />
             )}
             {active === "history" && <MedicalHistoryPage medicalHistory={medicalHistory} />}
-            {active === "ehr" && <EHRPage globalSearch={globalSearch} ehrDocs={ehrDocs} />}
+            {active === "ehr" && <EHRPage globalSearch={globalSearch} ehrDocs={ehrDocs} setEhrDocs={setEhrDocs} patient={patient} />}
             {active === "vaccination" && (
               <VaccinationPage 
                 vaccinations={vaccinations} 
@@ -6109,6 +8147,8 @@ export default function App() {
               <InsurancePage 
                 patient={patient} 
                 insurance={insurance}
+                uploadedPolicy={uploadedPolicy}
+                setUploadedPolicy={setUploadedPolicy}
               />
             )}
             {active === "reports" && (
@@ -6116,6 +8156,7 @@ export default function App() {
                 reports={medicalReports} 
                 setReports={setMedicalReports} 
                 globalSearch={globalSearch}
+                patient={patient}
               />
             )}
             {active === "meds_ai" && <MedicineInfoAIPage />}
@@ -6149,6 +8190,24 @@ export default function App() {
                 nowServingNumber={nowServingNumber}
               />
             )}
+            {active === "doctor_chat" && (
+              <DoctorChatPage
+                patient={patient}
+                connectedDoctors={connectedDoctorsList}
+                chatDoctor={chatDoctor || connectedDoctorsList[0]?.name || ""}
+                chatLog={chatDoctor ? chatLog : (connectedDoctorsList[0] ? (chatThreads?.[connectedDoctorsList[0].roomId] || []) : [])}
+                chatMessage={chatMessage}
+                setChatMessage={setChatMessage}
+                onSelectDoctor={(docName, docMeta) => handleOpenChat(docName, { ...docMeta, inlineOnly: true })}
+                onSendMessage={handleSendChatMessage}
+                onUploadFile={handleChatFileUpload}
+                onTyping={handlePatientChatTyping}
+                typingDoctor={chatTypingDoctor}
+                ehrDocs={ehrDocs}
+                medicalReports={medicalReports}
+                onShareReport={handleShareReportInChat}
+              />
+            )}
             {active === "reminders" && (
               <RemindersPage 
                 reminders={reminders} 
@@ -6172,16 +8231,17 @@ export default function App() {
       </div>
 
       {editProfileOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="p-6 sm:p-8 max-w-xl w-full my-8 mv-fade-up bg-white rounded-3xl border border-slate-200/90 shadow-2xl relative max-h-[90vh] overflow-y-auto mv-scroll">
-            <div className="flex justify-between items-start mb-5 pb-4 border-b border-slate-100">
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-sm z-[100] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="p-6 sm:p-8 max-w-xl w-full my-8 mv-fade-up bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] shadow-2xl relative max-h-[90vh] overflow-y-auto mv-scroll">
+            <div className="flex justify-between items-start mb-5 pb-4 border-b border-[#DFD9CE]">
               <div>
-                <h3 className="mv-display font-extrabold text-slate-800 text-xl">Edit Profile & Health Details</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Update your personal contact information and health vitals</p>
+                <h3 className="mv-serif font-semibold text-[#181C1A] text-2xl">Edit Profile & Health Details</h3>
+                <p className="text-xs text-[#575B56] mt-0.5">Update your personal contact information and health vitals</p>
               </div>
               <button 
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer transition-colors" 
+                className="p-1.5 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer transition-colors" 
                 type="button" 
+                aria-label="Close modal"
                 onClick={() => setEditProfileOpen(false)}
               >
                 <X size={20} />
@@ -6191,47 +8251,47 @@ export default function App() {
             <form onSubmit={handleSaveProfileModal} className="space-y-5">
               {/* Section 1: Personal Credentials */}
               <div className="space-y-3.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+                <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9A6B42] flex items-center gap-1.5">
                   <User size={14} /> Personal Information
                 </h4>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Full Legal Name <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1">Full Legal Name <span className="text-[#A95335]">*</span></label>
                   <input 
                     required 
                     type="text" 
-                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                    className="w-full text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8]" 
                     value={editName} 
                     onChange={e => setEditName(e.target.value)} 
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Phone Number <span className="text-rose-500">*</span></label>
+                    <label className="block text-xs font-semibold text-[#575B56] mb-1">Phone Number <span className="text-[#A95335]">*</span></label>
                     <input 
                       required 
                       type="tel" 
-                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      className="w-full mv-mono text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8]" 
                       value={editPhone} 
                       onChange={e => setEditPhone(e.target.value)} 
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address <span className="text-rose-500">*</span></label>
+                    <label className="block text-xs font-semibold text-[#575B56] mb-1">Email Address <span className="text-[#A95335]">*</span></label>
                     <input 
                       required 
                       type="email" 
-                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      className="w-full text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8]" 
                       value={editEmail} 
                       onChange={e => setEditEmail(e.target.value)} 
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Home Address <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1">Home Address <span className="text-[#A95335]">*</span></label>
                   <textarea 
                     required 
                     rows={2} 
-                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white resize-none" 
+                    className="w-full text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8] resize-none" 
                     value={editAddress} 
                     onChange={e => setEditAddress(e.target.value)} 
                   />
@@ -6239,23 +8299,23 @@ export default function App() {
               </div>
 
               {/* Section 2: Health & Physical Metrics */}
-              <div className="space-y-3.5 pt-3 border-t border-slate-100">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+              <div className="space-y-3.5 pt-3 border-t border-[#EDE8DF]">
+                <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9A6B42] flex items-center gap-1.5">
                   <Activity size={14} /> Health & Physical Vitals
                 </h4>
                 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Gender <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1.5">Gender <span className="text-[#A95335]">*</span></label>
                   <div className="grid grid-cols-3 gap-2">
                     {["Male", "Female", "Other"].map(g => (
                       <button
                         key={g}
                         type="button"
                         onClick={() => setEditGender(g)}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
+                        className={`py-2 px-3 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                           editGender === g
-                            ? "bg-amber-500 border-amber-500 text-white shadow-xs"
-                            : "border-slate-200 text-slate-700 hover:border-amber-300 bg-slate-50 hover:bg-white"
+                            ? "bg-[#181C1A] border-[#181C1A] text-[#FCFBF8]"
+                            : "border-[#DFD9CE] text-[#575B56] hover:border-[#9A6B42] bg-[#F6F3EC] hover:bg-[#FCFBF8]"
                         }`}
                       >
                         {g}
@@ -6266,11 +8326,12 @@ export default function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Blood Group</label>
+                    <label className="block text-xs font-semibold text-[#575B56] mb-1">Blood Group</label>
                     <select
+                      aria-label="Blood Group"
                       value={editBloodGroup}
                       onChange={e => setEditBloodGroup(e.target.value)}
-                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white cursor-pointer"
+                      className="w-full mv-mono text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8] cursor-pointer mv-select appearance-none"
                     >
                       {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(bg => (
                         <option key={bg} value={bg}>{bg}</option>
@@ -6278,11 +8339,11 @@ export default function App() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Age (yrs)</label>
+                    <label className="block text-xs font-semibold text-[#575B56] mb-1">Age (yrs)</label>
                     <input 
                       type="number" 
                       placeholder="e.g. 19"
-                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      className="w-full mv-mono text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8]" 
                       value={editAge} 
                       onChange={e => setEditAge(e.target.value)} 
                     />
@@ -6291,10 +8352,10 @@ export default function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Date of Birth</label>
+                    <label className="block text-xs font-semibold text-[#575B56] mb-1">Date of Birth</label>
                     <input 
                       type="date" 
-                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      className="w-full mv-mono text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8]" 
                       value={editDob} 
                       onChange={e => {
                         setEditDob(e.target.value);
@@ -6307,11 +8368,11 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Height</label>
+                    <label className="block text-xs font-semibold text-[#575B56] mb-1">Height</label>
                     <input 
                       type="text" 
                       placeholder="e.g. 175 cm or 5'9''"
-                      className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                      className="w-full mv-mono text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8]" 
                       value={editHeight} 
                       onChange={e => setEditHeight(e.target.value)} 
                     />
@@ -6319,32 +8380,22 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Weight</label>
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1">Weight</label>
                   <input 
                     type="text" 
                     placeholder="e.g. 68 kg"
-                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none text-slate-700 bg-slate-50 focus:bg-white" 
+                    className="w-full mv-mono text-sm border border-[#DFD9CE] rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#E3ECE8] focus:border-[#2F5D50] outline-none text-[#181C1A] bg-[#F6F3EC] focus:bg-[#FCFBF8]" 
                     value={editWeight} 
                     onChange={e => setEditWeight(e.target.value)} 
                   />
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 justify-end">
-                <button
-                  type="button"
-                  onClick={() => setEditProfileOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={editSaving}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-extrabold shadow-sm active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                >
+              <div className="flex items-center gap-3 pt-3 border-t border-[#EDE8DF] justify-end">
+                <GhostButton onClick={() => setEditProfileOpen(false)}>Cancel</GhostButton>
+                <PrimaryButton type="submit" disabled={editSaving}>
                   {editSaving ? "Saving Changes..." : "Save Profile & Vitals"}
-                </button>
+                </PrimaryButton>
               </div>
             </form>
           </div>
@@ -6352,42 +8403,83 @@ export default function App() {
       )}
 
       {chatOpen && (
-        <div className="fixed bottom-4 right-4 z-50 w-80 sm:w-96 h-[450px] shadow-2xl rounded-2xl border border-slate-200 bg-white flex flex-col overflow-hidden mv-fade-up">
-          <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-center font-bold text-xs">
+        <div className="fixed bottom-4 right-4 z-50 w-80 sm:w-96 h-[480px] shadow-2xl rounded-2xl border border-[#DFD9CE] bg-[#FCFBF8] flex flex-col overflow-hidden mv-fade-up">
+          <div className="bg-[#181C1A] text-[#FCFBF8] px-4 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-full bg-[#2F5D50] text-[#FCFBF8] flex items-center justify-center font-semibold text-xs shrink-0 mv-serif">
                 {chatDoctor.split(" ").slice(-1)[0][0]}
               </div>
-              <div>
-                <p className="text-xs font-bold leading-tight">{chatDoctor}</p>
-                <p className="text-[10px] text-emerald-400 font-semibold mt-0.5">Online • Care Provider</p>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold leading-tight truncate">{chatDoctor}</p>
+                <p className="text-[10px] text-[#E3ECE8] font-medium mt-0.5 truncate">
+                  {chatTypingDoctor === chatDoctor ? "Doctor is typing..." : "Online · In-App Care Chat"}
+                </p>
               </div>
             </div>
-            <button 
-              type="button" 
-              onClick={() => setChatOpen(false)}
-              className="text-white/60 hover:text-white cursor-pointer"
-            >
-              <X size={18} />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setChatOpen(false);
+                  setActive("doctor_chat");
+                }}
+                className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[#FCFBF8] cursor-pointer"
+                title="Open full Doctor Chat page"
+              >
+                Full View
+              </button>
+              <button 
+                type="button" 
+                onClick={() => setChatOpen(false)}
+                className="text-white/70 hover:text-white cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-3.5 mv-scroll">
+          <div className="flex-1 overflow-y-auto p-4 bg-[#F6F3EC] space-y-3.5 mv-scroll">
             {chatLog.map((msg, idx) => {
               const isPatient = msg.sender === "patient";
               return (
                 <div 
-                  key={idx} 
-                  className={`flex flex-col max-w-[80%] ${isPatient ? "ml-auto items-end" : "mr-auto items-start"}`}
+                  key={msg.id || idx} 
+                  className={`flex flex-col max-w-[82%] ${isPatient ? "ml-auto items-end" : "mr-auto items-start"}`}
                 >
-                  <div className={`p-3 rounded-2xl text-xs font-medium ${
+                  <div className={`p-3 rounded-2xl text-xs font-medium space-y-2 ${
                     isPatient 
-                      ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-tr-none shadow-xs" 
-                      : "bg-white text-slate-700 border border-slate-200/60 rounded-tl-none"
+                      ? "bg-[#181C1A] text-[#FCFBF8] rounded-tr-none" 
+                      : "bg-[#FCFBF8] text-[#181C1A] border border-[#DFD9CE] rounded-tl-none"
                   }`}>
-                    {msg.text}
+                    {msg.messageType === "image" && msg.attachmentUrl && (
+                      <img src={msg.attachmentUrl} alt={msg.attachmentName || "Image"} className="max-h-40 rounded-xl object-contain bg-[#FCFBF8]" />
+                    )}
+                    {msg.messageType === "report" && (
+                      <div className={`p-2 rounded-xl border flex items-center justify-between gap-2 ${isPatient ? "bg-[#2F5D50] border-[#E3ECE8]/25 text-[#FCFBF8]" : "bg-[#F6F3EC] border-[#DFD9CE] text-[#181C1A]"}`}>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <FileCheck size={14} className="shrink-0" />
+                          <span className="truncate font-semibold">{msg.reportData?.title || msg.attachmentName || "Report"}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => simulatePDFDownload(msg.attachmentName || msg.reportData?.title || "Report", patient, msg.attachmentUrl)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer shrink-0 ${isPatient ? "bg-[#FCFBF8] text-[#181C1A]" : "bg-[#181C1A] text-[#FCFBF8]"}`}
+                        >
+                          Save
+                        </button>
+                      </div>
+                    )}
+                    {msg.text && <div>{msg.text}</div>}
                   </div>
-                  <span className="text-[9px] text-slate-400 mt-1 px-1">{msg.time}</span>
+                  <div className="mv-mono flex items-center gap-1.5 text-[9px] text-[#8A8D86] mt-1 px-1">
+                    <span>{msg.time}</span>
+                    {isPatient && (
+                      <span className={`inline-flex items-center gap-0.5 font-semibold ${msg.read ? "text-[#2F5D50]" : "text-[#8A8D86]"}`}>
+                        {msg.read ? <CheckCheck size={11} /> : <Check size={10} />}
+                        {msg.read ? "Read" : "Sent"}
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -6395,23 +8487,69 @@ export default function App() {
 
           <form 
             onSubmit={handleSendChatMessage}
-            className="p-3 border-t border-slate-200 flex items-center gap-2 bg-white"
+            className="p-2.5 border-t border-[#DFD9CE] flex items-center gap-1.5 bg-[#FCFBF8]"
           >
+            <input ref={drawerFileRef} type="file" accept="image/*,.pdf,.txt,.doc,.docx" className="hidden" onChange={handleChatFileUpload} />
+            <button
+              type="button"
+              onClick={() => drawerFileRef.current?.click()}
+              className="h-8 w-8 rounded-full border border-[#DFD9CE] text-[#575B56] hover:bg-[#EDE8DF] flex items-center justify-center shrink-0 cursor-pointer"
+              title="Attach image or document"
+            >
+              <Paperclip size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerReportPickerOpen(true)}
+              className="h-8 w-8 rounded-full border border-[#DFD9CE] text-[#2F5D50] hover:bg-[#E3ECE8] flex items-center justify-center shrink-0 cursor-pointer"
+              title="Share EHR / Lab Report"
+            >
+              <FileCheck size={13} />
+            </button>
             <input 
-              required
               type="text" 
               placeholder="Type message to doctor..."
-              className="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-1 focus:ring-amber-200 focus:border-amber-400 text-slate-700"
+              className="flex-1 text-xs bg-[#F6F3EC] focus:bg-[#FCFBF8] border border-[#DFD9CE] rounded-full px-3.5 py-2 outline-none focus:border-[#2F5D50] text-[#181C1A] placeholder:text-[#8A8D86]"
               value={chatMessage}
-              onChange={e => setChatMessage(e.target.value)}
+              onChange={e => {
+                setChatMessage(e.target.value);
+                handlePatientChatTyping();
+              }}
             />
             <button 
               type="submit" 
-              className="h-8 w-8 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white flex items-center justify-center shrink-0 cursor-pointer shadow-md shadow-amber-500/20"
+              className="h-8 w-8 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             >
               <Send size={14} />
             </button>
           </form>
+        </div>
+      )}
+
+      {drawerReportPickerOpen && (
+        <div className="fixed inset-0 bg-[#121716]/60 backdrop-blur-xs z-[110] flex items-center justify-center p-4">
+          <Card className="p-5 max-w-md w-full space-y-3">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#EDE8DF]">
+              <h3 className="mv-serif text-lg font-semibold text-[#181C1A]">Share EHR / Lab Report with {chatDoctor}</h3>
+              <button type="button" onClick={() => setDrawerReportPickerOpen(false)} className="p-1 rounded-full text-[#8A8D86] hover:text-[#181C1A] hover:bg-[#EDE8DF] cursor-pointer"><X size={16} /></button>
+            </div>
+            <div className="max-h-64 overflow-y-auto space-y-2 mv-scroll">
+              {[...ehrDocs.map((d) => ({ ...d, sourceType: "EHR Record" })), ...medicalReports.map((r) => ({ ...r, sourceType: "Lab Report" }))].map((doc, idx) => (
+                <button
+                  key={doc.id || idx}
+                  type="button"
+                  onClick={() => {
+                    setDrawerReportPickerOpen(false);
+                    handleShareReportInChat(doc);
+                  }}
+                  className="w-full text-left p-2.5 rounded-xl border border-[#DFD9CE] hover:border-[#2F5D50] hover:bg-[#E3ECE8]/50 text-xs cursor-pointer transition-colors"
+                >
+                  <p className="font-semibold text-[#181C1A] truncate">{doc.name}</p>
+                  <p className="text-[10px] text-[#575B56]">{doc.sourceType} · <span className="mv-mono">{doc.date}</span></p>
+                </button>
+              ))}
+            </div>
+          </Card>
         </div>
       )}
 

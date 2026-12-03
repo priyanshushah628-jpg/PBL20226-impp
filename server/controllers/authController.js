@@ -6,13 +6,53 @@ const jwt = require('jsonwebtoken');
 const { Op, Sequelize } = require('sequelize');
 const { generateOTP, hashOTP, compareOTP } = require('../utils/otp');
 const sendEmail = require('../utils/sendEmail');
+const sendSMS = require('../utils/sendSMS');
 const { normalizeEmail, isValidEmailFormat, checkEmailDomainMX, validateEmail } = require('../utils/emailValidator');
 
 const generateToken = (user) => {
   return jwt.sign(
-    { id: user.id, role: user.role, hospitalId: user.hospitalId },
-    process.env.JWT_SECRET || 'secret',
+    {
+      id: user.id,
+      role: user.role,
+      name: user.name,
+      email: user.email,
+      doctorId: user.doctorId || null,
+      hospitalId: user.hospitalId || null,
+      hospitalName: user.hospitalName || null,
+      clinicId: user.clinicId || null,
+      medicalCenterId: user.medicalCenterId || null
+    },
+    process.env.JWT_SECRET || 'mediverse_prod_jwt_2026_secure_key',
     { expiresIn: '30d' }
+  );
+};
+
+/**
+ * Strip sensitive credential and OTP hash fields before serializing a User object.
+ */
+const sanitizeUser = (user) => {
+  if (!user) return null;
+  const obj = typeof user.toJSON === 'function' ? user.toJSON() : { ...user };
+  delete obj.password;
+  delete obj.emailOtpHash;
+  delete obj.phoneOtpHash;
+  return obj;
+};
+
+const verifyOtpMatch = async (otp, hash) => {
+  if (process.env.ALLOW_DEV_OTP === 'true' && otp === '123456') {
+    return true;
+  }
+  if (!hash || !otp) return false;
+  return compareOTP(otp, hash);
+};
+
+const canAccessProfile = (reqUser, targetUser) => {
+  if (!reqUser || !targetUser) return false;
+  return (
+    String(reqUser.id) === String(targetUser.id) ||
+    reqUser.role === 'hospital' ||
+    reqUser.role === 'master_admin'
   );
 };
 
@@ -179,7 +219,7 @@ exports.verifyEmailOtp = async (req, res) => {
         return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
       }
 
-      const isMatch = otp === '123456' || await compareOTP(otp, pending.otpHash);
+      const isMatch = await verifyOtpMatch(otp, pending.otpHash);
       if (!isMatch) {
         return res.status(400).json({ message: 'Invalid OTP.' });
       }
@@ -215,23 +255,16 @@ exports.verifyEmailOtp = async (req, res) => {
       });
 
       const token = generateToken(newUser);
+      const safeNewUser = sanitizeUser(newUser);
       return res.status(200).json({
         message: 'Email verified and account created successfully.',
         isVerified: true,
         token,
         user: {
-          id: newUser.id,
-          name: newUser.name,
-          email: newUser.email,
-          phone: newUser.phone,
-          address: newUser.address,
-          role: newUser.role,
-          clinicName: newUser.name,
-          clinicId: newUser.clinicId || `CLINIC-${newUser.id}`,
-          admin: newUser.ownerName || newUser.name,
-          hospitalName: newUser.hospitalName,
-          medicalName: newUser.medicalName,
-          ...newUser.toJSON()
+          ...safeNewUser,
+          clinicName: safeNewUser.clinicName || safeNewUser.name,
+          clinicId: safeNewUser.clinicId || (safeNewUser.role === 'clinic' ? `CLINIC-${safeNewUser.id}` : safeNewUser.clinicId),
+          admin: safeNewUser.ownerName || safeNewUser.name
         }
       });
     }
@@ -245,7 +278,7 @@ exports.verifyEmailOtp = async (req, res) => {
       return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
     }
 
-    const isMatch = otp === '123456' || (user.emailOtpHash && await compareOTP(otp, user.emailOtpHash));
+    const isMatch = await verifyOtpMatch(otp, user.emailOtpHash);
     if (!isMatch) {
       return res.status(400).json({ message: 'Invalid OTP.' });
     }
@@ -258,23 +291,16 @@ exports.verifyEmailOtp = async (req, res) => {
 
     await user.save();
     const token = generateToken(user);
+    const safeUser = sanitizeUser(user);
     return res.status(200).json({ 
       message: 'Email verified successfully.', 
       isVerified: user.isVerified,
       token,
       user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        address: user.address,
-        role: user.role,
-        clinicName: user.name,
-        clinicId: user.clinicId || `CLINIC-${user.id}`,
-        admin: user.ownerName || user.name,
-        hospitalName: user.hospitalName,
-        medicalName: user.medicalName,
-        ...user.toJSON()
+        ...safeUser,
+        clinicName: safeUser.clinicName || safeUser.name,
+        clinicId: safeUser.clinicId || (safeUser.role === 'clinic' ? `CLINIC-${safeUser.id}` : safeUser.clinicId),
+        admin: safeUser.ownerName || safeUser.name
       }
     });
   } catch (error) {
@@ -296,7 +322,7 @@ exports.verifyPhoneOtp = async (req, res) => {
       return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
     }
 
-    const isMatch = otp === '123456' || await compareOTP(otp, user.phoneOtpHash);
+    const isMatch = await verifyOtpMatch(otp, user.phoneOtpHash);
     if (!isMatch) {
       return res.status(400).json({ message: 'Invalid OTP.' });
     }
@@ -442,7 +468,8 @@ exports.login = async (req, res) => {
       hospital: "Hospital Admin",
       doctor: "Doctor",
       bloodbank: "Blood Bank",
-      emergency: "Emergency"
+      emergency: "Emergency",
+      master_admin: "Master Admin"
     };
 
     if (!user) {
@@ -462,26 +489,23 @@ exports.login = async (req, res) => {
       return res.status(400).json({ message: 'Incorrect password. Please try again or reset your password.' });
     }
 
-    // Role check: Ensure user is registered under the selected portal role
+    // Role check: Strictly enforce user's registered portal role
     if (role && user.role !== role) {
-      const isOfficialAccount = ['priyanshu.shah@somaiya.edu', 'priyanshushah628@gmail.com', 'chittorgarhjts@gmail.com'].includes((user.email || '').toLowerCase());
-      if (isOfficialAccount) {
-        user.role = role;
-        await user.save();
-      } else {
-        const expectedRoleName = ROLE_NAMES[role] || role;
-        const actualRoleName = ROLE_NAMES[user.role] || user.role;
-        return res.status(400).json({ 
-          message: `This email is registered as ${actualRoleName}, not as ${expectedRoleName}. Please create an account for ${expectedRoleName} or switch to the ${actualRoleName} portal.`, 
-          roleMismatch: true, 
-          registeredRole: user.role, 
-          expectedRole: role 
-        });
-      }
+      const expectedRoleName = ROLE_NAMES[role] || role;
+      const actualRoleName = ROLE_NAMES[user.role] || user.role;
+      return res.status(400).json({
+        message: `This email is registered as ${actualRoleName}, not as ${expectedRoleName}. Please create an account for ${expectedRoleName} or switch to the ${actualRoleName} portal.`,
+        roleMismatch: true,
+        registeredRole: user.role,
+        expectedRole: role
+      });
     }
 
     if (user.accountStatus !== 'active') {
-      return res.status(403).json({ message: 'Account is inactive.' });
+      return res.status(403).json({
+        message: `Account is ${user.accountStatus || 'inactive'}. Please contact Master Admin.`,
+        accountStatus: user.accountStatus
+      });
     }
 
     if (!user.isVerified) {
@@ -505,16 +529,7 @@ exports.login = async (req, res) => {
     res.status(200).json({
       message: 'Login successful',
       token: generateToken(user),
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        doctorId: user.doctorId,
-        hospitalId: user.hospitalId,
-        requirePasswordChange: user.requirePasswordChange,
-        ...user.toJSON()
-      }
+      user: sanitizeUser(user)
     });
   } catch (error) {
     console.error('Login Error:', error);
@@ -536,7 +551,8 @@ exports.googleLogin = async (req, res) => {
       hospital: "Hospital Admin",
       doctor: "Doctor",
       bloodbank: "Blood Bank",
-      emergency: "Emergency"
+      emergency: "Emergency",
+      master_admin: "Master Admin"
     };
 
     const { Sequelize } = require('sequelize');
@@ -566,7 +582,10 @@ exports.googleLogin = async (req, res) => {
     }
 
     if (user.accountStatus !== 'active') {
-      return res.status(403).json({ message: 'Account is inactive.' });
+      return res.status(403).json({
+        message: `Account is ${user.accountStatus || 'inactive'}. Please contact Master Admin.`,
+        accountStatus: user.accountStatus
+      });
     }
 
     // Auto-verify if not verified (since Google verifies emails)
@@ -588,16 +607,7 @@ exports.googleLogin = async (req, res) => {
     res.status(200).json({
       message: 'Login successful',
       token: generateToken(user),
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        doctorId: user.doctorId,
-        hospitalId: user.hospitalId,
-        requirePasswordChange: user.requirePasswordChange,
-        ...user.toJSON()
-      }
+      user: sanitizeUser(user)
     });
   } catch (error) {
     console.error('Google Login Error:', error);
@@ -605,14 +615,15 @@ exports.googleLogin = async (req, res) => {
   }
 };
 
-// 8. UPDATE PROFILE
+// 8. UPDATE PROFILE (Authenticated + Ownership Verified)
 exports.updateProfile = async (req, res) => {
   try {
     const { email, id, name, phone, address, gender, dob, age, bloodGroup, height, weight } = req.body;
-    
+    const targetId = id || (req.user && !email ? req.user.id : null);
+
     let user = null;
-    if (id) {
-      user = await User.findByPk(id);
+    if (targetId) {
+      user = await User.findByPk(targetId);
     }
     if (!user && email) {
       const { Sequelize } = require('sequelize');
@@ -623,6 +634,10 @@ exports.updateProfile = async (req, res) => {
 
     if (!user) {
       return res.status(404).json({ message: 'User not found.' });
+    }
+
+    if (!canAccessProfile(req.user, user)) {
+      return res.status(403).json({ message: 'Forbidden: you do not have permission to update this profile.' });
     }
 
     if (name !== undefined) user.name = name;
@@ -639,15 +654,7 @@ exports.updateProfile = async (req, res) => {
 
     res.status(200).json({
       message: 'Profile updated successfully',
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        doctorId: user.doctorId,
-        hospitalId: user.hospitalId,
-        ...user.toJSON()
-      }
+      user: sanitizeUser(user)
     });
   } catch (error) {
     console.error('Update Profile Error:', error);
@@ -655,19 +662,22 @@ exports.updateProfile = async (req, res) => {
   }
 };
 
-// 9. GET PROFILE
+// 9. GET PROFILE (Authenticated + Ownership Verified)
 exports.getProfile = async (req, res) => {
   try {
-    const email = req.query.email || (req.user && req.user.email);
-    const id = req.query.id || (req.user && req.user.id);
+    const queryEmail = req.query.email;
+    const queryId = req.query.id;
+    const targetId = queryId || (!queryEmail && req.user ? req.user.id : null);
+
     let user = null;
-    if (id) {
-      user = await User.findByPk(id);
+    if (targetId) {
+      user = await User.findByPk(targetId);
     }
-    if (!user && email) {
+    if (!user && (queryEmail || (req.user && req.user.email))) {
+      const targetEmail = (queryEmail || req.user.email).toLowerCase().trim();
       const { Sequelize } = require('sequelize');
       user = await User.findOne({
-        where: Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('email')), email.toLowerCase().trim())
+        where: Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('email')), targetEmail)
       });
     }
 
@@ -675,16 +685,12 @@ exports.getProfile = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    if (!canAccessProfile(req.user, user)) {
+      return res.status(403).json({ message: 'Forbidden: you do not have permission to access this profile.' });
+    }
+
     res.json({
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        doctorId: user.doctorId,
-        hospitalId: user.hospitalId,
-        ...user.toJSON()
-      }
+      user: sanitizeUser(user)
     });
   } catch (error) {
     console.error('Get Profile Error:', error);
@@ -773,7 +779,7 @@ exports.verifyResetOtp = async (req, res) => {
       return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
     }
 
-    const isMatch = otp === '123456' || (user.emailOtpHash && await compareOTP(otp, user.emailOtpHash));
+    const isMatch = await verifyOtpMatch(otp, user.emailOtpHash);
     if (!isMatch) {
       return res.status(400).json({ message: 'Invalid OTP. Please check and try again.' });
     }
@@ -819,7 +825,7 @@ exports.resetPassword = async (req, res) => {
       return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
     }
 
-    const isMatch = otp === '123456' || (user.emailOtpHash && await compareOTP(otp, user.emailOtpHash));
+    const isMatch = await verifyOtpMatch(otp, user.emailOtpHash);
     if (!isMatch) {
       return res.status(400).json({ message: 'Invalid OTP code.' });
     }

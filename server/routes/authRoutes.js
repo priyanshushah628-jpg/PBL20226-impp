@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const protect = require('../middleware/authMiddleware');
 const {
   validateEmailEndpoint,
   register,
@@ -27,8 +28,9 @@ router.post('/google-login', googleLogin);
 router.post('/forgot-password', forgotPassword);
 router.post('/verify-reset-otp', verifyResetOtp);
 router.post('/reset-password', resetPassword);
-router.get('/profile', getProfile);
-router.put('/profile', updateProfile);
-router.post('/profile', updateProfile);
+router.get('/profile', protect, getProfile);
+router.put('/profile', protect, updateProfile);
+router.post('/profile', protect, updateProfile);
 module.exports = router;
+
 

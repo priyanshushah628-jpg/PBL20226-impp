@@ -11,36 +11,35 @@
     <title>MediVerse Patient Portal</title>
     <script>
       (function() {
+        var PORTAL_ROLE = "patient";
+        var ROLE_PORTAL = {
+          patient: "/patient.html",
+          medical: "/medical.html",
+          clinic: "/clinic.html",
+          hospital: "/hospital.html",
+          doctor: "/doctor.html",
+          bloodbank: "/bloodbank.html",
+          master_admin: "/admin.html"
+        };
         try {
           var raw = localStorage.getItem("mediverse_session");
-          if (raw) {
-            var s = JSON.parse(raw);
-            if (s) {
-              var e = (s.email || "").toLowerCase().trim();
-              if (e === "priyanshu.shah@somaiya.edu" && s.role !== "patient") {
-                s.role = "patient";
-                s.name = "Priyanshu Shah";
-                localStorage.setItem("mediverse_session", JSON.stringify(s));
-              }
-              if (s.role === "hospital") {
-                window.location.replace("/hospital.html");
-                return;
-              }
-              if (s.role === "medical") {
-                window.location.replace("/medical.html");
-                return;
-              }
-              if (e === "purvishah855@gmail.com" || s.role === "clinic") {
-                window.location.replace("/clinic.html");
-                return;
-              }
-              if (s.role === "doctor") {
-                window.location.replace("/doctor.html");
-                return;
-              }
-            }
+          if (!raw) {
+            window.location.replace("/auth.html?role=" + PORTAL_ROLE);
+            return;
           }
-        } catch(err) {}
+          var s = JSON.parse(raw);
+          if (!s || typeof s !== "object" || !s.role) {
+            localStorage.removeItem("mediverse_session");
+            window.location.replace("/auth.html?role=" + PORTAL_ROLE);
+            return;
+          }
+          if (s.role !== PORTAL_ROLE) {
+            window.location.replace(ROLE_PORTAL[s.role] || ("/auth.html?role=" + PORTAL_ROLE));
+            return;
+          }
+        } catch (err) {
+          window.location.replace("/auth.html?role=" + PORTAL_ROLE);
+        }
       })();
     </script>
   </head>

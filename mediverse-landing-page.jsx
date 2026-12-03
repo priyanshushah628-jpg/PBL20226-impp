@@ -15,7 +15,8 @@ import {
   ChevronDown,
   Sparkles,
   Clock,
-  MessageSquare
+  MessageSquare,
+  ShieldCheck,
 } from "lucide-react";
 
 export default function MediVerseLandingPage() {
@@ -28,9 +29,21 @@ export default function MediVerseLandingPage() {
       const saved = localStorage.getItem("mediverse_session");
       if (saved) {
         let s = JSON.parse(saved);
-        if (s && (s.email || "").toLowerCase().trim() === "chittorgarhjts@gmail.com") {
-          s = { ...s, role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital" };
-          localStorage.setItem("mediverse_session", JSON.stringify(s));
+        const emailLower = (s?.email || "").toLowerCase().trim();
+        const primaryMap = {
+          "priyanshu.shah@somaiya.edu": { role: "patient", name: "Priyanshu Shah" },
+          "priyanshushah628@gmail.com": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center" },
+          "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", hospitalId: "HOSP-3" },
+          "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", clinicId: "CLINIC-15" },
+          "doctor.rohan@hospital.com": { role: "doctor", name: "Dr. Rohan Mehta", doctorId: "DR-MV-1042", hospitalName: "Surana Hospital", hospitalId: "HOSP-3" },
+          "master@mediverse.ai": { role: "master_admin", name: "Platform Owner (Master Admin)" },
+        };
+        if (s && primaryMap[emailLower]) {
+          const primary = primaryMap[emailLower];
+          if (s.role !== primary.role || (primary.hospitalName && s.hospitalName !== primary.hospitalName)) {
+            s = { ...s, ...primary };
+            localStorage.setItem("mediverse_session", JSON.stringify(s));
+          }
         }
         setSession(s);
       }
@@ -45,155 +58,225 @@ export default function MediVerseLandingPage() {
   };
 
   const getDashboardUrl = (role) => {
-    if (role === "medical") return "/medical.html";
-    if (role === "hospital") return "/hospital.html";
-    if (role === "clinic") return "/clinic.html";
-    if (role === "doctor") return "/doctor.html";
-    return "/patient.html";
+    if (role === "medical") return "/medical";
+    if (role === "hospital") return "/hospital";
+    if (role === "clinic") return "/clinic";
+    if (role === "doctor") return "/doctor";
+    if (role === "master_admin") return "/admin.html";
+    return "/patient";
   };
 
   const getPortalLink = (portalId) => {
     if (session) {
       if (session.role === portalId) {
-        return `/${portalId}.html`;
+        return portalId === "master_admin" ? "/admin.html" : `/${portalId}`;
       }
       if ((session.email || "").toLowerCase().trim() === "chittorgarhjts@gmail.com" && portalId === "hospital") {
-        return "/hospital.html";
+        return "/hospital";
       }
-      return `/auth.html?role=${portalId}`;
+      return `/auth?role=${portalId}`;
     }
-    return `/auth.html?role=${portalId}`;
+    return `/auth?role=${portalId}`;
   };
 
   const portals = [
     {
       id: "patient",
+      code: "01",
+      roleLabel: "Patient Care",
       title: "Patient Care Portal",
+      description: "Encrypted health records, specialist bookings, lab PDFs, and express pharmacy fulfillment.",
       icon: Stethoscope,
-      accent: "from-amber-500 to-orange-500",
-      accentBg: "bg-amber-50 text-amber-600 border-amber-200",
-      badgeColor: "bg-amber-100 text-amber-800",
       link: getPortalLink("patient"),
-      cta: "Launch Patient Portal"
+      cta: "Launch Patient Portal",
     },
     {
-      id: "medical",
-      title: "Medical Center & Pharmacy",
-      icon: Pill,
-      accent: "from-emerald-500 to-teal-500",
-      accentBg: "bg-emerald-50 text-emerald-600 border-emerald-200",
-      badgeColor: "bg-emerald-100 text-emerald-800",
-      link: getPortalLink("medical"),
-      cta: "Open Pharmacy Portal"
+      id: "doctor",
+      code: "02",
+      roleLabel: "Clinical Practice",
+      title: "Doctor Clinical Workspace",
+      description: "Live outpatient schedules, NIH RxTerms prescribing intelligence, and direct patient messaging.",
+      icon: Activity,
+      link: getPortalLink("doctor"),
+      cta: "Open Doctor Portal",
     },
     {
       id: "hospital",
+      code: "03",
+      roleLabel: "Acute Network",
       title: "Hospital Command Center",
+      description: "Real-time ICU, ventilator, and ward bed telemetry synced across city emergency desks.",
       icon: Building2,
-      accent: "from-orange-500 to-amber-600",
-      accentBg: "bg-orange-50 text-orange-600 border-orange-200",
-      badgeColor: "bg-orange-100 text-orange-800",
       link: getPortalLink("hospital"),
-      cta: "Access Hospital Command"
+      cta: "Access Hospital Command",
     },
     {
       id: "clinic",
+      code: "04",
+      roleLabel: "Outpatient Operations",
       title: "Clinic & Practice Hub",
+      description: "Unified walk-in QR and digital OPD token queues with automated physician roster sync.",
       icon: Users,
-      accent: "from-amber-500 to-yellow-600",
-      accentBg: "bg-amber-50 text-amber-600 border-amber-200",
-      badgeColor: "bg-amber-100 text-amber-800",
       link: getPortalLink("clinic"),
-      cta: "Manage Clinic Portal"
-    }
+      cta: "Manage Clinic Portal",
+    },
+    {
+      id: "medical",
+      code: "05",
+      roleLabel: "Dispensary & Rx",
+      title: "Medical Center & Pharmacy",
+      description: "Automated prescription routing, GST billing ledgers, and verified doorstep dispatch.",
+      icon: Pill,
+      link: getPortalLink("medical"),
+      cta: "Open Pharmacy Portal",
+    },
+  ];
+
+  const capabilities = [
+    {
+      index: "01",
+      tag: "Clinical Intelligence",
+      title: "NIH RxTerms & OpenFDA AI",
+      desc: "Real-time autocomplete queries against the US National Library of Medicine clinical API with instant dosage recommendations, indications, and allergy warnings.",
+      icon: Sparkles,
+      tone: "text-[#9A6B42]",
+    },
+    {
+      index: "02",
+      tag: "Fulfillment Engine",
+      title: "Quick-Cart Pharmacy Ordering",
+      desc: "Precision medicine checkout: add prescribed items with dynamic multipliers, view itemized GST totals, choose card or UPI settlement, and dispatch to your door.",
+      icon: Truck,
+      tone: "text-[#2F5D50]",
+    },
+    {
+      index: "03",
+      tag: "Capacity Grid",
+      title: "Live Hospital Bed Telemetry",
+      desc: "Instant visibility into ICU, ventilator, and general ward occupancy across city hospitals so patients and EMT squads never encounter an unverified emergency bay.",
+      icon: Building2,
+      tone: "text-[#9A6B42]",
+    },
+    {
+      index: "04",
+      tag: "Direct Coordination",
+      title: "Live Doctor Chat & Late Alerts",
+      desc: "Communicate directly with your scheduled specialist via a calm interactive consultation drawer, and send one-tap arrival delay notices when running late.",
+      icon: MessageSquare,
+      tone: "text-[#2F5D50]",
+    },
+    {
+      index: "05",
+      tag: "Archival Vault",
+      title: "PDF Receipts & Lab Records",
+      desc: "Download structured lab reports, diagnostic test certificates, and itemized transaction receipts as compiled PDF documents at a single tap.",
+      icon: FileText,
+      tone: "text-[#9A6B42]",
+    },
+    {
+      index: "06",
+      tag: "Flow Control",
+      title: "Clinic & Live OPD Queue",
+      desc: "Streamlined physician appointment schedules, real-time patient queue token distribution, and accurate estimated consultation wait times.",
+      icon: Clock,
+      tone: "text-[#2F5D50]",
+    },
   ];
 
   const faqs = [
     {
       q: "How does prescription medicine ordering and delivery work?",
-      a: "Once you register as a patient, you can search for medicines using the NIH RxTerms database. Our system automatically routes your cart to the closest verified partner pharmacy (such as Apollo Pharmacy or Wellness Forever), who packages and dispatches the medications with real-time ETA tracking."
+      a: "Once you register as a patient, you can search for medicines using the NIH RxTerms database. Our system automatically routes your cart to the closest verified partner pharmacy (such as Apollo Pharmacy or Wellness Forever), who packages and dispatches the medications with real-time ETA tracking.",
     },
     {
       q: "Is my medical data encrypted and ABDM compliant?",
-      a: "Yes. All personal health records, lab reports, doctor notes, and prescriptions are protected with bank-grade AES-256 encryption. We strictly comply with national ABDM guidelines and international healthcare privacy standards."
+      a: "Yes. All personal health records, lab reports, doctor notes, and prescriptions are protected with bank-grade AES-256 encryption. We strictly comply with national ABDM guidelines and international healthcare privacy standards.",
     },
     {
       q: "Can pharmacies and clinics join the MediVerse ecosystem?",
-      a: "Absolutely. Healthcare providers can sign up directly via the Auth Portal by choosing 'Medical Center', 'Hospital', or 'Clinic'. Once registered, an enterprise workspace with inventory management, billing ledgers, and doctor rosters is instantly provisioned."
+      a: "Absolutely. Healthcare providers can sign up directly via the Auth Portal by choosing 'Medical Center', 'Hospital', or 'Clinic'. Once registered, an enterprise workspace with inventory management, billing ledgers, and doctor rosters is instantly provisioned.",
     },
     {
       q: "How does the real-time Bed & ICU availability tracker work?",
-      a: "Participating hospitals update their active ward, ICU, and ventilator metrics through their Hospital Command Portal. Patients and emergency responders can view live bed vacancies in real-time before booking or during emergency transit."
+      a: "Participating hospitals update their active ward, ICU, and ventilator metrics through their Hospital Command Portal. Patients and emergency responders can view live bed vacancies in real-time before booking or during emergency transit.",
     },
     {
       q: "Can I consult doctors through both in-person visits and online chat?",
-      a: "Yes! Patients can filter specialists by consultation mode, schedule in-clinic visits, view Google Maps routes, and initiate direct live messaging with their consulting doctor through our interactive floating chat drawer."
-    }
+      a: "Yes. Patients can filter specialists by consultation mode, schedule in-clinic visits, view map routes, and initiate direct live messaging with their consulting doctor through our interactive chat drawer.",
+    },
   ];
 
   return (
-    <div className="min-h-screen mv-bg-canvas text-slate-900 font-sans selection:bg-amber-500 selection:text-white antialiased relative">
-      {/* Main Navigation Header */}
-      <nav className="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-200/90 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.03)]">
+    <div className="min-h-screen mv-bg-canvas text-[#181C1A] font-sans selection:bg-[#2F5D50] selection:text-[#FCFBF8] antialiased relative">
+      {/* Floating Frosted Limestone Navbar */}
+      <nav className="sticky top-0 z-50 bg-[#F6F3EC]/85 backdrop-blur-md border-b border-[#DFD9CE]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          {/* Brand Logo */}
+          {/* Minimalist Architectural Brand Crest */}
           <a href="/" className="flex items-center gap-3 group">
-            <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform duration-300">
-              <Activity className="h-5 w-5" />
+            <div className="h-9 w-9 rounded-full border border-[#181C1A]/20 bg-[#FCFBF8] flex items-center justify-center text-[#181C1A] transition-colors duration-300 group-hover:border-[#9A6B42]">
+              <span className="mv-serif text-sm font-semibold tracking-tight">MV</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl font-black tracking-tight text-slate-900">
+            <div className="flex items-baseline gap-1.5">
+              <span className="mv-serif text-2xl font-semibold tracking-tight text-[#181C1A]">
                 MediVerse
               </span>
-              <span className="text-xl font-black text-amber-500">
+              <span className="mv-serif italic text-xl font-medium text-[#9A6B42]">
                 Ai
               </span>
             </div>
           </a>
 
           {/* Desktop Navigation Links */}
-          <div className="hidden lg:flex items-center gap-8 text-sm font-semibold text-slate-600">
-            <a href="#services" className="hover:text-amber-600 transition-colors">Portals & Modules</a>
-            <a href="#features" className="hover:text-amber-600 transition-colors">Capabilities</a>
-            <a href="#faqs" className="hover:text-amber-600 transition-colors">FAQ</a>
+          <div className="hidden lg:flex items-center gap-9 text-[13px] font-medium tracking-wide text-[#575B56]">
+            <a href="#services" className="hover:text-[#181C1A] transition-colors">
+              Portals & Modules
+            </a>
+            <a href="#features" className="hover:text-[#181C1A] transition-colors">
+              Capabilities
+            </a>
+            <a href="#faqs" className="hover:text-[#181C1A] transition-colors">
+              FAQ
+            </a>
           </div>
 
           {/* User Session / Action Buttons */}
-          <div className="hidden md:flex items-center gap-3.5">
+          <div className="hidden md:flex items-center gap-3">
             {session ? (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <a
                   href={getDashboardUrl(session.role)}
-                  className="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 font-bold text-xs flex items-center gap-2 transition-all shadow-xs"
+                  className="px-4 py-2 rounded-full bg-[#FCFBF8] hover:bg-[#EDE8DF] border border-[#DFD9CE] text-[#181C1A] font-medium text-xs flex items-center gap-2.5 transition-all"
                 >
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span className="max-w-[140px] truncate">{session.name || "My Portal"}</span>
-                  <span className="text-[10px] bg-amber-200/70 text-amber-800 px-1.5 py-0.5 rounded font-mono uppercase font-bold">{session.role}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
+                  <span className="h-2 w-2 rounded-full bg-[#2F5D50]" />
+                  <span className="max-w-[140px] truncate font-semibold">{session.name || "My Portal"}</span>
+                  <span className="mv-mono text-[10px] bg-[#E3ECE8] text-[#2F5D50] px-2 py-0.5 rounded-full uppercase tracking-wider font-medium">
+                    {session.role}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#9A6B42]" strokeWidth={1.5} />
                 </a>
                 <button
                   type="button"
                   onClick={handleLogout}
                   title="Sign Out"
-                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                  className="p-2 text-[#8A8D86] hover:text-[#A95335] hover:bg-[#EDE8DF] rounded-full transition-colors cursor-pointer"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4" strokeWidth={1.5} />
                 </button>
               </div>
             ) : (
               <>
                 <a
-                  href="/auth.html?mode=signup"
-                  className="px-4 py-2 rounded-xl text-slate-700 hover:text-slate-900 hover:bg-slate-100 font-bold text-sm transition-colors"
+                  href="/auth?mode=signup"
+                  className="px-4 py-2 rounded-full border border-[#DFD9CE] bg-[#FCFBF8]/80 hover:border-[#181C1A]/40 text-[#181C1A] font-medium text-xs tracking-wide transition-colors"
                 >
                   Sign Up
                 </a>
                 <a
-                  href="/auth.html?mode=login"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-sm shadow-sm shadow-amber-500/25 hover:shadow-md hover:shadow-amber-500/30 transition-all flex items-center gap-2 group cursor-pointer"
+                  href="/auth?mode=login"
+                  className="px-5 py-2.5 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] font-medium text-xs tracking-wide transition-all flex items-center gap-2 group cursor-pointer"
                 >
                   Login
-                  <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" strokeWidth={1.5} />
                 </a>
               </>
             )}
@@ -201,33 +284,57 @@ export default function MediVerseLandingPage() {
 
           {/* Mobile Menu Button */}
           <button
+            type="button"
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+            className="lg:hidden p-2.5 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] hover:bg-[#EDE8DF] transition-colors cursor-pointer"
           >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {mobileMenuOpen ? <X className="h-5 w-5" strokeWidth={1.5} /> : <Menu className="h-5 w-5" strokeWidth={1.5} />}
           </button>
         </div>
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-slate-200 px-6 py-6 space-y-4 shadow-xl animate-fade-up">
-            <a href="#services" onClick={() => setMobileMenuOpen(false)} className="block font-semibold text-slate-700 py-1.5">Portals & Modules</a>
-            <a href="#features" onClick={() => setMobileMenuOpen(false)} className="block font-semibold text-slate-700 py-1.5">Capabilities</a>
-            <a href="#faqs" onClick={() => setMobileMenuOpen(false)} className="block font-semibold text-slate-700 py-1.5">FAQ</a>
-            <div className="pt-4 border-t border-slate-100 flex flex-col gap-2.5">
+          <div className="lg:hidden bg-[#FCFBF8] border-b border-[#DFD9CE] px-6 py-6 space-y-4 animate-fade-up">
+            <a
+              href="#services"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block font-medium text-sm text-[#181C1A] py-1.5"
+            >
+              Portals & Modules
+            </a>
+            <a
+              href="#features"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block font-medium text-sm text-[#181C1A] py-1.5"
+            >
+              Capabilities
+            </a>
+            <a
+              href="#faqs"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block font-medium text-sm text-[#181C1A] py-1.5"
+            >
+              FAQ
+            </a>
+            <div className="pt-4 border-t border-[#DFD9CE] flex flex-col gap-2.5">
               {session ? (
                 <>
                   <a
                     href={getDashboardUrl(session.role)}
-                    className="w-full py-3 rounded-xl bg-amber-50 border border-amber-200 text-center font-bold text-amber-900 text-sm flex items-center justify-center gap-2"
+                    className="w-full py-3 rounded-full bg-[#E3ECE8] border border-[#2F5D50]/25 text-center font-semibold text-[#181C1A] text-xs flex items-center justify-center gap-2"
                   >
                     <span>Open {session.role.toUpperCase()} Dashboard</span>
-                    <ArrowRight className="h-4 w-4 text-amber-600" />
+                    <ArrowRight className="h-3.5 w-3.5 text-[#2F5D50]" strokeWidth={1.5} />
                   </a>
                   <button
                     type="button"
-                    onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
-                    className="w-full py-2.5 rounded-xl text-center font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 text-sm"
+                    onClick={() => {
+                      handleLogout();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full py-2.5 rounded-full text-center font-medium text-[#A95335] hover:bg-[#EDE8DF] border border-[#DFD9CE] text-xs cursor-pointer"
                   >
                     Sign Out ({session.name || session.email})
                   </button>
@@ -235,14 +342,14 @@ export default function MediVerseLandingPage() {
               ) : (
                 <>
                   <a
-                    href="/auth.html?mode=signup"
-                    className="w-full py-2.5 rounded-xl border border-slate-200 text-center font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                    href="/auth?mode=signup"
+                    className="w-full py-2.5 rounded-full border border-[#DFD9CE] bg-[#FCFBF8] text-center font-medium text-[#181C1A] hover:bg-[#EDE8DF] text-xs transition-colors"
                   >
                     Sign Up / Create Account
                   </a>
                   <a
-                    href="/auth.html?mode=login"
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-center font-bold text-white shadow-sm"
+                    href="/auth?mode=login"
+                    className="w-full py-3 rounded-full bg-[#181C1A] hover:bg-[#2F5D50] text-center font-medium text-[#FCFBF8] text-xs transition-colors"
                   >
                     Login
                   </a>
@@ -253,249 +360,266 @@ export default function MediVerseLandingPage() {
         )}
       </nav>
 
-      {/* Hero Banner Section - Complete & Uncut Reference Layout */}
-      <section className="relative w-full overflow-hidden bg-slate-100 border-b border-slate-200">
-        <div className="relative w-full">
-          
-          {/* 4K High-Resolution Image - Full Natural Aspect Ratio, Zero Cropping */}
-          <img 
-            src="/hero-family.jpg" 
-            alt="MediVerse Family Healthcare" 
-            className="w-full h-auto block select-none"
+      {/* Hero Section (#121716 Solid Flat Obsidian Stage + Clinical Consultation Photography) */}
+      <section className="relative w-full overflow-hidden bg-[#121716] text-[#FCFBF8] border-b border-[#262B29]">
+        {/* Right-aligned static clinical photograph seamlessly feathered into #121716 */}
+        <div className="hidden lg:block absolute inset-y-0 right-0 w-[62%] pointer-events-none select-none overflow-hidden">
+          <img
+            src="/hero-care.jpg"
+            alt="Physician consulting with mother and child using clinical tablet"
+            className="w-full h-full object-cover object-center opacity-95"
           />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(90deg, #121716 0%, rgba(18,23,22,0.88) 18%, rgba(18,23,22,0.22) 45%, rgba(18,23,22,0.08) 100%)",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(18,23,22,0.35) 0%, rgba(18,23,22,0) 18%, rgba(18,23,22,0) 78%, rgba(18,23,22,0.82) 100%)",
+            }}
+          />
+        </div>
 
-          {/* Floating White Card (Desktop/Tablet: Positioned to stop precisely at the girl's fingertip) */}
-          <div className="absolute top-1/2 -translate-y-1/2 left-[2.5%] w-[26.5%] max-w-[420px] z-10 hidden md:block">
-            <div className="bg-white rounded-3xl p-5 md:p-6 lg:p-8 xl:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-slate-100/90 space-y-3 lg:space-y-5">
-              
-              <h1 className="text-xl md:text-2xl lg:text-3xl xl:text-4xl font-serif font-bold text-slate-900 tracking-tight leading-[1.2]">
-                It’s all in the MediVerse Platform
-              </h1>
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-14 lg:pt-24 lg:pb-16">
+          <div className="max-w-[540px] space-y-6">
+            <div className="inline-flex items-center gap-2.5 border border-[#C89B6E]/35 bg-[#1A201E] px-3.5 py-1.5 rounded-full">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#C89B6E]" />
+              <span className="mv-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#C89B6E]">
+                ABDM INTEGRATED CLINIC &amp; HOSPITAL NETWORK
+              </span>
+            </div>
 
-              <p className="text-slate-600 text-xs md:text-xs lg:text-sm leading-relaxed font-normal">
-                High-quality, personalized healthcare – at your fingertips. Schedule and manage your appointments, view test results, order prescription medicines, and so much more.
-              </p>
+            <h1 className="mv-serif text-4xl sm:text-5xl lg:text-[56px] font-normal tracking-tight leading-[1.05] text-[#FCFBF8]">
+              Clinical Precision,
+              <br />
+              <em className="italic font-normal text-[#C89B6E]">Effortlessly Unified</em>
+            </h1>
 
-              <div className="pt-1">
-                <a
-                  href="/auth.html?mode=login"
-                  className="inline-flex items-center justify-center px-6 py-2.5 md:px-7 md:py-3 lg:px-8 lg:py-3.5 rounded-full bg-[#0a369d] hover:bg-[#072979] text-white font-bold text-xs lg:text-sm shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer"
-                >
-                  Get Started
-                </a>
-              </div>
+            <p className="text-sm sm:text-base text-[#C7C4BC] leading-relaxed font-normal max-w-lg">
+              Orchestrate patient records, specialist consultations, live hospital bed telemetry, and licensed pharmacy dispatches within one calm, encrypted healthcare architecture.
+            </p>
 
+            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <a
+                href={session ? getDashboardUrl(session.role) : "/auth?mode=login"}
+                className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-[#F6F3EC] hover:bg-[#C89B6E] text-[#181C1A] font-semibold text-xs sm:text-sm tracking-wide transition-all duration-200 group cursor-pointer"
+              >
+                <span>Enter Ecosystem</span>
+                <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" strokeWidth={1.5} />
+              </a>
+
+              <a
+                href="#services"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[#DFD9CE]/30 hover:border-[#C89B6E] text-[#FCFBF8] hover:text-[#C89B6E] font-medium text-xs sm:text-sm tracking-wide transition-colors"
+              >
+                Explore Portals
+              </a>
             </div>
           </div>
 
-        </div>
+          {/* Mobile/Tablet Hero Photograph Card */}
+          <div className="lg:hidden mt-8 rounded-2xl overflow-hidden border border-white/10 bg-[#121716]">
+            <img
+              src="/hero-care.jpg"
+              alt="Physician consulting with mother and child using clinical tablet"
+              className="w-full h-64 sm:h-80 object-cover object-center"
+            />
+          </div>
 
-        {/* Mobile View Card: Neatly placed below the full picture for optimal readability */}
-        <div className="md:hidden p-6 bg-white border-t border-slate-100 space-y-4">
-          <h1 className="text-2xl font-serif font-bold text-slate-900 leading-tight">
-            It’s all in the MediVerse Platform
-          </h1>
-          <p className="text-slate-600 text-sm leading-relaxed">
-            High-quality, personalized healthcare – at your fingertips. Schedule and manage your appointments, view test results, order prescription medicines, and so much more.
-          </p>
-          <a
-            href="/auth.html?mode=login"
-            className="inline-flex items-center justify-center w-full py-3.5 rounded-full bg-[#0a369d] hover:bg-[#072979] text-white font-bold text-sm shadow-md transition-all cursor-pointer"
-          >
-            Get Started
-          </a>
+          {/* Bottom 1px Vertical Hairline Metrics Strip */}
+          <div className="mt-16 lg:mt-20 pt-8 border-t border-white/12 grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-0 md:divide-x md:divide-white/12">
+            <div className="md:pr-8 space-y-1">
+              <p className="mv-mono text-[10px] uppercase tracking-[0.18em] text-[#C89B6E]">
+                01 / Standard
+              </p>
+              <p className="text-sm font-medium text-[#FCFBF8]">
+                ABDM Verified Architecture
+              </p>
+              <p className="text-xs text-[#9C9A93]">
+                AES-256 longitudinal health records and consent-scoped clinical exchange.
+              </p>
+            </div>
+            <div className="md:px-8 space-y-1">
+              <p className="mv-mono text-[10px] uppercase tracking-[0.18em] text-[#C89B6E]">
+                02 / Telemetry
+              </p>
+              <p className="text-sm font-medium text-[#FCFBF8]">
+                Real-Time Bed & Chat Sync
+              </p>
+              <p className="text-xs text-[#9C9A93]">
+                Instant ICU occupancy visibility, live OPD queues, and direct specialist chat.
+              </p>
+            </div>
+            <div className="md:pl-8 space-y-1">
+              <p className="mv-mono text-[10px] uppercase tracking-[0.18em] text-[#C89B6E]">
+                03 / Governance
+              </p>
+              <p className="text-sm font-medium text-[#FCFBF8]">
+                Zero-Trust Record Isolation
+              </p>
+              <p className="text-xs text-[#9C9A93]">
+                Strict role separation across patients, physicians, clinics, and pharmacies.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Interactive Portal Suite Showcase */}
-      <section id="services" className="py-20 bg-slate-50/70 relative">
+      {/* Specialized Portals Showcase (#F6F3EC Limestone Canvas) */}
+      <section id="services" className="py-24 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          {/* Section Header */}
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight">
-              Specialized Portals
-            </h2>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14 pb-8 border-b border-[#DFD9CE]">
+            <div className="max-w-2xl space-y-3">
+              <p className="mv-mono text-[11px] uppercase tracking-[0.2em] text-[#9A6B42]">
+                Role-Dedicated Workspaces
+              </p>
+              <h2 className="mv-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-[#181C1A] tracking-tight leading-[1.1]">
+                The Ecosystem, <em className="italic text-[#2F5D50]">Tailored to Every Role</em>
+              </h2>
+            </div>
+            <p className="text-sm text-[#575B56] max-w-sm leading-relaxed">
+              Five specialized clinical and operational portals built on a shared real-time clinical backbone.
+            </p>
           </div>
 
-          {/* Bento Grid Portals */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {portals.map((p) => {
               const Icon = p.icon;
               return (
                 <div
                   key={p.id}
-                  className="bg-white rounded-3xl p-7 border border-slate-200/90 shadow-sm hover:shadow-lg hover:border-slate-300 transition-all duration-300 flex flex-col justify-between group"
+                  className="bg-[#FCFBF8] rounded-2xl p-7 border border-[#DFD9CE] hover:border-[#9A6B42]/55 transition-all duration-300 flex flex-col justify-between group"
                 >
                   <div className="space-y-4">
-                    {/* Icon & Badge */}
-                    <div className="flex items-center justify-between">
-                      <div className={`h-12 w-12 rounded-2xl ${p.accentBg} flex items-center justify-center transition-transform group-hover:scale-105 duration-300 shadow-2xs`}>
-                        <Icon className="h-6 w-6" />
-                      </div>
-                      <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full ${p.badgeColor}`}>
-                        Live Workspace
-                      </span>
+                    <div className="h-11 w-11 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#181C1A] flex items-center justify-center transition-colors group-hover:bg-[#E3ECE8] group-hover:text-[#2F5D50]">
+                      <Icon className="h-5 w-5" strokeWidth={1.25} />
                     </div>
 
-                    <div>
-                      <h3 className="text-xl font-extrabold text-slate-900 group-hover:text-amber-600 transition-colors">
-                        {p.title}
-                      </h3>
-                    </div>
+                    <h3 className="mv-serif text-2xl font-semibold text-[#181C1A] group-hover:text-[#2F5D50] transition-colors leading-snug">
+                      {p.title}
+                    </h3>
                   </div>
 
-                  {/* Button Action */}
                   <div className="pt-6">
                     <a
                       href={p.link}
-                      className="w-full py-3 px-4 rounded-xl text-center font-bold text-xs shadow-2xs transition-all flex items-center justify-center gap-2 bg-slate-900 hover:bg-amber-500 text-white group-hover:shadow-sm cursor-pointer"
+                      className="w-full py-3 px-5 rounded-full text-center font-medium text-xs tracking-wide transition-all flex items-center justify-center gap-2 bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] cursor-pointer"
                     >
-                      {p.cta} <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                      <span>{p.cta}</span>
+                      <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" strokeWidth={1.5} />
                     </a>
                   </div>
                 </div>
               );
             })}
           </div>
-
         </div>
       </section>
 
-      {/* Highlight Capabilities Bento Feature Section */}
-      <section id="features" className="py-24 bg-white border-y border-slate-200/80">
+      {/* Architecture & Capabilities Section (2x3 Hairline Editorial Grid) */}
+      <section id="features" className="py-24 border-t border-[#DFD9CE]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <span className="text-xs font-bold text-amber-600 uppercase tracking-widest">
-              State-of-the-Art Technology
+          <div className="max-w-2xl space-y-3 mb-14">
+            <span className="mv-mono text-[11px] text-[#9A6B42] uppercase tracking-[0.2em] block">
+              Infrastructure & Clinical Craft
             </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+            <h2 className="mv-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-[#181C1A] tracking-tight leading-[1.1]">
               Engineered for Medical Reliability & Speed
             </h2>
-            <p className="text-slate-600 text-sm sm:text-base">
-              Built on modern APIs, real-time sync, and intelligent clinical automation to eliminate healthcare delays.
+            <p className="text-[#575B56] text-sm sm:text-base leading-relaxed">
+              Built on verified medical terminology APIs, synchronized telemetry, and calm clinical automation.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8">
-            
-            {/* Feature 1 */}
-            <div className="p-8 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">NIH RxTerms & OpenFDA AI</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Real-time autocomplete queries against the US National Library of Medicine clinical API with instant dosage recommendations, indications, and allergy warnings.
-              </p>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="p-8 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                <Truck className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Quick-Cart Pharmacy Ordering</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Food-delivery style medicine checkout: add items with dynamic multipliers, view itemized totals, choose card or UPI checkout, and dispatch to your address.
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="p-8 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center">
-                <Building2 className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Live Hospital Bed Telemetry</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Instant visibility into ICU, ventilator, and general ward occupancy across city hospitals so patients and EMT squads never encounter a full emergency ward.
-              </p>
-            </div>
-
-            {/* Feature 4 */}
-            <div className="p-8 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center">
-                <MessageSquare className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Live Doctor Chat & Late Alerts</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Communicate directly with your scheduled doctor via an interactive chat window, and tap "Send Late Alert" if you're running 15 minutes behind schedule.
-              </p>
-            </div>
-
-            {/* Feature 5 */}
-            <div className="p-8 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
-                <FileText className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">PDF Receipts & Lab Records</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Download printable lab reports, diagnostic test certificates, and transaction receipts with real compiled PDF document downloads at the click of a button.
-              </p>
-            </div>
-
-            {/* Feature 6 */}
-            <div className="p-8 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-cyan-100 text-cyan-600 flex items-center justify-center">
-                <Clock className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Clinic & Live OPD Queue</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Streamlined doctor appointment schedules, real-time patient queue token distribution, and estimated consultation wait times.
-              </p>
-            </div>
-
+          <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+            {capabilities.map((cap, idx) => {
+              const Icon = cap.icon;
+              return (
+                <div
+                  key={cap.index}
+                  className={`p-8 sm:p-9 space-y-4 border-[#DFD9CE] ${
+                    idx < 5 ? "border-b lg:border-b-0" : ""
+                  } ${idx < 3 ? "lg:border-b" : ""} ${
+                    idx % 3 !== 2 ? "lg:border-r" : ""
+                  } ${idx % 2 === 0 ? "md:border-r lg:border-r-0" : ""} ${
+                    idx < 4 ? "md:border-b" : "md:border-b-0"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="mv-mono text-[11px] text-[#8A8D86] tracking-[0.16em] uppercase">
+                      {cap.index} &middot; {cap.tag}
+                    </span>
+                    <Icon className={`h-4 w-4 ${cap.tone}`} strokeWidth={1.35} />
+                  </div>
+                  <h3 className="mv-serif text-2xl font-semibold text-[#181C1A] leading-snug">
+                    {cap.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#575B56] leading-relaxed">
+                    {cap.desc}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {/* Frequently Asked Questions */}
-      <section id="faqs" className="py-24 bg-white">
+      <section id="faqs" className="py-24 border-t border-[#DFD9CE]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
           <div className="text-center space-y-3">
-            <span className="text-xs font-bold text-amber-600 uppercase tracking-widest">
+            <span className="mv-mono text-[11px] text-[#9A6B42] uppercase tracking-[0.2em] block">
               Answers to Common Queries
             </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+            <h2 className="mv-serif text-3xl sm:text-4xl font-normal text-[#181C1A] tracking-tight">
               Frequently Asked Questions
             </h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-[#575B56]">
               Need more assistance? Reach our 24/7 care coordination desk anytime.
             </p>
           </div>
 
-          <div className="space-y-4">
-            {faqs.map((faq, idx) => (
-              <div
-                key={idx}
-                className="border border-slate-200 rounded-2xl overflow-hidden transition-all duration-200 hover:border-slate-300"
-              >
-                <button
-                  onClick={() => setActiveFaq(activeFaq === idx ? null : idx)}
-                  className="w-full p-5 text-left font-bold text-slate-900 flex justify-between items-center hover:bg-slate-50/80 transition-colors cursor-pointer"
-                >
-                  <span className="text-sm sm:text-base pr-4">{faq.q}</span>
-                  <ChevronDown
-                    className={`h-5 w-5 text-slate-400 transition-transform duration-200 shrink-0 ${
-                      activeFaq === idx ? "rotate-180 text-amber-600" : ""
-                    }`}
-                  />
-                </button>
-                {activeFaq === idx && (
-                  <div className="p-5 pt-0 text-sm text-slate-600 border-t border-slate-100 bg-slate-50/50 leading-relaxed animate-fade-up">
-                    {faq.a}
-                  </div>
-                )}
-              </div>
-            ))}
+          <div className="divide-y divide-[#DFD9CE] border border-[#DFD9CE] rounded-2xl bg-[#FCFBF8] overflow-hidden">
+            {faqs.map((faq, idx) => {
+              const isOpen = activeFaq === idx;
+              return (
+                <div key={idx} className="transition-colors">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setActiveFaq(isOpen ? null : idx)}
+                    className="w-full px-6 py-5 text-left flex justify-between items-center hover:bg-[#EDE8DF]/45 transition-colors cursor-pointer"
+                  >
+                    <span className="text-sm sm:text-base font-medium text-[#181C1A] pr-6">
+                      {faq.q}
+                    </span>
+                    <ChevronDown
+                      strokeWidth={1.5}
+                      className={`h-4 w-4 text-[#8A8D86] transition-transform duration-200 shrink-0 ${
+                        isOpen ? "rotate-180 text-[#9A6B42]" : ""
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-6 pb-6 pt-1 text-sm text-[#575B56] leading-relaxed animate-fade-up">
+                      {faq.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-
         </div>
       </section>
 
-      {/* Footer */}
+      {/* Deep Obsidian Editorial Footer */}
       <MediVerseFooter />
     </div>
   );

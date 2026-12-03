@@ -13,13 +13,19 @@
           var raw = localStorage.getItem("mediverse_session");
           if (raw) {
             var s = JSON.parse(raw);
-            if (s && (s.email || "").toLowerCase().trim() === "chittorgarhjts@gmail.com") {
-              if (s.role !== "hospital") {
-                s.role = "hospital";
-                s.name = "Surana Hospital";
-                s.hospitalName = "Surana Hospital";
-                localStorage.setItem("mediverse_session", JSON.stringify(s));
-              }
+            var emailLower = (s && s.email ? s.email : "").toLowerCase().trim();
+            var primaryMap = {
+              "priyanshu.shah@somaiya.edu": { role: "patient", name: "Priyanshu Shah" },
+              "priyanshushah628@gmail.com": { role: "medical", name: "Somaiya Medical Center", medicalName: "Somaiya Medical Center" },
+              "chittorgarhjts@gmail.com": { role: "hospital", name: "Surana Hospital", hospitalName: "Surana Hospital", hospitalId: "HOSP-3" },
+              "purvishah855@gmail.com": { role: "clinic", name: "Bhavya Clinic", clinicName: "Bhavya Clinic", clinicId: "CLINIC-15" },
+              "doctor.rohan@hospital.com": { role: "doctor", name: "Dr. Rohan Mehta", doctorId: "DR-MV-1042", hospitalName: "Surana Hospital", hospitalId: "HOSP-3" },
+              "master@mediverse.ai": { role: "master_admin", name: "Platform Owner (Master Admin)" }
+            };
+            var primary = primaryMap[emailLower];
+            if (primary && (s.role !== primary.role || (primary.hospitalName && s.hospitalName !== primary.hospitalName) || (primary.clinicId && s.clinicId !== primary.clinicId))) {
+              Object.keys(primary).forEach(function(k) { s[k] = primary[k]; });
+              localStorage.setItem("mediverse_session", JSON.stringify(s));
             }
           }
         } catch(e) {}

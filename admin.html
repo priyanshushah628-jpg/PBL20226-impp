@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MediVerse — Master Admin Governance Console</title>
+    <script>
+      (function() {
+        var PORTAL_ROLE = "master_admin";
+        var ROLE_PORTAL = {
+          patient: "/patient.html",
+          medical: "/medical.html",
+          clinic: "/clinic.html",
+          hospital: "/hospital.html",
+          doctor: "/doctor.html",
+          bloodbank: "/bloodbank.html",
+          master_admin: "/admin.html"
+        };
+        try {
+          var raw = localStorage.getItem("mediverse_session");
+          if (!raw) {
+            window.location.replace("/auth.html?role=" + PORTAL_ROLE);
+            return;
+          }
+          var s = JSON.parse(raw);
+          if (!s || typeof s !== "object" || !s.role) {
+            localStorage.removeItem("mediverse_session");
+            window.location.replace("/auth.html?role=" + PORTAL_ROLE);
+            return;
+          }
+          if (s.role !== PORTAL_ROLE) {
+            window.location.replace(ROLE_PORTAL[s.role] || ("/auth.html?role=" + PORTAL_ROLE));
+            return;
+          }
+        } catch (err) {
+          window.location.replace("/auth.html?role=" + PORTAL_ROLE);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/admin.jsx"></script>
+  </body>
+</html>

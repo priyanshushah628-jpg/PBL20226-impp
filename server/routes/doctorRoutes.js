@@ -16,11 +16,21 @@ router.get('/calendar', doctorController.getCalendar);
 router.post('/appointments', doctorController.createAppointment);
 router.put('/appointments/:id/status', doctorController.updateAppointmentStatus);
 
-// Patient Details with Strict Privacy Isolation
-router.get('/patient-details', doctorController.getPatientDetails);
+// Schedule & Slot Management
+router.get('/schedule', doctorController.getSchedule);
+router.put('/schedule', doctorController.updateSchedule);
 
-// Consultation Log Book & Digital Rx
+// Connected Patients & Analytics
+router.get('/patients', doctorController.getPatients);
+router.get('/analytics', doctorController.getAnalytics);
+
+// Patient Details & Scoped EHR with Strict Privacy Isolation
+router.get('/patient-details', doctorController.getPatientDetails);
+router.get('/patients/:patientId/records', doctorController.getPatientDetails);
+
+// Consultation Log Book & Digital Rx (support both singular and plural endpoints)
 router.get('/logbook', doctorController.getLogBook);
 router.post('/consultation', doctorController.recordConsultation);
+router.post('/consultations', doctorController.recordConsultation);
 
 module.exports = router;

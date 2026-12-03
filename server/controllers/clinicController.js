@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const bcrypt = require('bcryptjs');
 const Schedule = require('../models/Schedule');
 const Appointment = require('../models/Appointment');
 const Queue = require('../models/Queue');
@@ -6,9 +7,17 @@ const User = require('../models/User');
 const ClinicSetting = require('../models/ClinicSetting');
 const ClinicTransaction = require('../models/ClinicTransaction');
 const MessageLog = require('../models/MessageLog');
+const AuditLog = require('../models/AuditLog');
 const QRCode = require('qrcode');
 const sendEmail = require('../utils/sendEmail');
 const crypto = require('crypto');
+const { formatSingleAppointment } = require('../utils/appointmentFormatter');
+const {
+  resolveDoctorUser,
+  resolvePatientUser,
+  upsertPatientDoctorLink,
+  emitAppointmentNotifications
+} = require('../utils/patientDoctorLink');
 
 // Helper to get effective clinicId
 function resolveClinicId(req) {
@@ -84,7 +93,7 @@ exports.getDoctors = async (req, res) => {
 exports.addDoctor = async (req, res) => {
   try {
     const clinicId = resolveClinicId(req);
-    const { name, phone, email, specialty, startTime, endTime, lunchStart, lunchEnd, workingDays, fee } = req.body;
+    const { name, phone, email, specialty, startTime, endTime, lunchStart, lunchEnd, workingDays, password } = req.body;
 
     if (!name || !phone) {
       return res.status(400).json({ error: 'Doctor name and phone number are required.' });
@@ -92,19 +101,34 @@ exports.addDoctor = async (req, res) => {
 
     const docCount = await User.count({ where: { role: 'doctor' } });
     const doctorId = `DOC-${200 + docCount + 1}`;
-    const docEmail = email || `doctor.${doctorId.toLowerCase()}@careplus.in`;
+    const docEmail = (email || `doctor.${doctorId.toLowerCase()}@careplus.in`).trim().toLowerCase();
+    const docPhone = phone.trim();
+
+    const existingEmail = await User.findOne({ where: { email: docEmail } });
+    if (existingEmail) {
+      return res.status(400).json({ error: 'An account with this email already exists.' });
+    }
+    const existingPhone = await User.findOne({ where: { phone: docPhone } });
+    if (existingPhone) {
+      return res.status(400).json({ error: 'An account with this phone number already exists.' });
+    }
+
+    const rawPassword = (password && String(password).trim()) || 'Admin@1234';
+    const hashedPassword = await bcrypt.hash(rawPassword, 10);
 
     const user = await User.create({
-      name,
-      phone,
+      name: name.trim(),
+      phone: docPhone,
       email: docEmail,
-      password: 'Demo@123',
+      password: hashedPassword,
       role: 'doctor',
       doctorId,
       clinicId,
       specialty: specialty || 'General Medicine',
       accountStatus: 'active',
-      isVerified: true
+      isVerified: true,
+      isEmailVerified: true,
+      isPhoneVerified: true
     });
 
     const breaks = [
@@ -114,7 +138,7 @@ exports.addDoctor = async (req, res) => {
     await Schedule.create({
       doctorId,
       clinicId,
-      doctorName: name,
+      doctorName: name.trim(),
       specialty: specialty || 'General Medicine',
       workingDays: workingDays || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
       startTime: startTime || '09:00',
@@ -126,7 +150,12 @@ exports.addDoctor = async (req, res) => {
       maxAppointmentsPerDay: 30
     });
 
-    res.json({ message: 'Doctor added successfully', doctorId, doctor: user });
+    const safeUser = user.toJSON();
+    delete safeUser.password;
+    delete safeUser.emailOtpHash;
+    delete safeUser.phoneOtpHash;
+
+    res.status(201).json({ message: 'Doctor added successfully', doctorId, doctor: safeUser });
   } catch (err) {
     console.error('addDoctor error:', err);
     res.status(500).json({ error: err.message });
@@ -203,14 +232,14 @@ exports.getSlots = async (req, res) => {
   try {
     const { doctorId } = req.params;
     const { date } = req.query; // YYYY-MM-DD
-    
+
     let schedule = await Schedule.findOne({ where: { doctorId } });
     if (!schedule) {
       schedule = {
         workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
         startTime: '09:00',
         endTime: '17:00',
-        slotDuration: 60,
+        slotDuration: 15,
         breaks: [{ start: '13:00', end: '14:00' }]
       };
     }
@@ -227,21 +256,28 @@ exports.getSlots = async (req, res) => {
       where: {
         doctorId,
         date: date || new Date().toISOString().split('T')[0],
-        status: { [Op.notIn]: ['cancelled', 'missed'] }
+        status: { [Op.notIn]: ['cancelled', 'missed', 'CANCELLED'] }
       }
     });
 
     const slots = [];
-    const [startH, startM] = (schedule.startTime || '09:00').split(':').map(Number);
-    const [endH, endM] = (schedule.endTime || '17:00').split(':').map(Number);
-    const slotDuration = 60; // 1-hour customized gap
+    const startMins = parse12hToMinutes(schedule.startTime || '09:00');
+    const endMins = parse12hToMinutes(schedule.endTime || '17:00');
+    const slotDuration = Number(schedule.slotDuration) || 15;
 
-    let currentMinutes = startH * 60 + startM;
-    const endMinutes = endH * 60 + endM;
+    let currentMinutes = startMins !== null ? startMins : 9 * 60;
+    const endMinutes = endMins !== null ? endMins : 17 * 60;
 
-    const breaks = schedule.breaks && schedule.breaks.length > 0 
-      ? schedule.breaks 
-      : [{ start: '13:00', end: '14:00' }]; // Lunch break: 01:00 PM - 02:00 PM
+    const breaks =
+      schedule.breaks && schedule.breaks.length > 0
+        ? schedule.breaks
+        : [{ start: '13:00', end: '14:00' }];
+
+    const bookedStartMinutes = new Set(
+      appointments
+        .map((a) => parse12hToMinutes(a.startTime))
+        .filter((m) => m !== null)
+    );
 
     while (currentMinutes + slotDuration <= endMinutes) {
       const slotStartH = String(Math.floor(currentMinutes / 60)).padStart(2, '0');
@@ -253,19 +289,22 @@ exports.getSlots = async (req, res) => {
       const slotEndM = String(nextMinutes % 60).padStart(2, '0');
       const slotEnd = `${slotEndH}:${slotEndM}`;
 
-      // Check if slot falls in lunch / break
+      // Check if slot falls in lunch / break / blockedSlot using normalized minutes
       let inBreak = false;
       for (const b of breaks) {
-        if (b.start && b.end) {
-          if (slotStart >= b.start && slotStart < b.end) {
-            inBreak = true;
-            break;
-          }
+        if (b.date && date && b.date !== date) continue;
+        const bStart = parse12hToMinutes(b.start);
+        const bEnd = parse12hToMinutes(b.end);
+        if (bStart !== null && bEnd !== null && currentMinutes >= bStart && currentMinutes < bEnd) {
+          inBreak = true;
+          break;
         }
       }
 
-      // Check if already booked
-      const isBooked = appointments.some(a => a.startTime === slotStart);
+      // Check if already booked (normalized across 24h and 12h formats)
+      const isBooked =
+        bookedStartMinutes.has(currentMinutes) ||
+        appointments.some((a) => a.startTime === slotStart);
 
       if (!inBreak && !isBooked) {
         slots.push({
@@ -501,8 +540,13 @@ exports.bookAppointment = async (req, res) => {
       return res.status(400).json({ error: `This appointment slot is fully booked (maximum ${maxCapacity} patients reached). Please select another slot.` });
     }
 
-    // Fetch doctor info
-    const doctor = await User.findOne({ where: { doctorId } }) || { name: 'Dr. Specialist' };
+    // Fetch doctor & patient info
+    const doctor = (await resolveDoctorUser({ doctorId })) || { name: 'Dr. Specialist' };
+    const patientUser = await resolvePatientUser({ patientId, patientEmail: patientEmail || (req.user ? req.user.email : null) });
+    const resolvedPatientId = patientId || (patientUser ? String(patientUser.id) : null);
+    const resolvedPatientName = patientName || (patientUser && patientUser.name) || (req.user ? req.user.name : 'Patient');
+    const resolvedPatientPhone = patientPhone || (patientUser && patientUser.phone) || (req.user ? req.user.phone : '');
+    const resolvedPatientEmail = patientEmail || (patientUser && patientUser.email) || (req.user ? req.user.email : null);
 
     // Atomic server-side monotonic sequence number for (clinicId, doctorId, date)
     const maxEntry = await Queue.findOne({
@@ -519,10 +563,10 @@ exports.bookAppointment = async (req, res) => {
       clinicId,
       doctorId,
       doctorName: doctor.name,
-      patientId,
-      patientName: patientName || (req.user ? req.user.name : 'Patient'),
-      patientPhone: patientPhone || (req.user ? req.user.phone : ''),
-      patientEmail: patientEmail || (req.user ? req.user.email : ''),
+      patientId: resolvedPatientId,
+      patientName: resolvedPatientName,
+      patientPhone: resolvedPatientPhone,
+      patientEmail: resolvedPatientEmail,
       date: todayDate,
       startTime,
       endTime: endTime || startTime,
@@ -538,11 +582,11 @@ exports.bookAppointment = async (req, res) => {
       clinicId,
       doctorId,
       doctorName: doctor.name,
-      patientId,
+      patientId: resolvedPatientId,
       appointmentId: appt.id.toString(),
-      patientName: patientName || (req.user ? req.user.name : 'Patient'),
-      patientMobile: patientPhone || (req.user ? req.user.phone : ''),
-      patientEmail: patientEmail || (req.user ? req.user.email : ''),
+      patientName: resolvedPatientName,
+      patientMobile: resolvedPatientPhone,
+      patientEmail: resolvedPatientEmail || '',
       queueNumber,
       sequenceNumber: nextSeq,
       date: todayDate,
@@ -557,6 +601,26 @@ exports.bookAppointment = async (req, res) => {
       notes: notes || `Online Appointment (${slotLabel})`
     });
 
+    // Auto-link patient and doctor + write audit log
+    await upsertPatientDoctorLink({
+      patientId: resolvedPatientId,
+      patientEmail: resolvedPatientEmail,
+      patientName: resolvedPatientName,
+      doctorId,
+      doctorUserId: doctor.id || null,
+      doctorName: doctor.name,
+      hospitalId: doctor.hospitalId || clinicId,
+      lastAppointmentId: String(appt.id)
+    });
+
+    await AuditLog.create({
+      userId: (req.user && req.user.id) || (resolvedPatientId && /^\d+$/.test(String(resolvedPatientId)) ? Number(resolvedPatientId) : null),
+      hospitalId: doctor.hospitalId || clinicId,
+      action: 'CLINIC_APPOINTMENT_BOOKED',
+      entityType: 'Appointment',
+      entityId: String(appt.id)
+    });
+
     const waitingAhead = await Queue.count({
       where: {
         clinicId,
@@ -569,8 +633,18 @@ exports.bookAppointment = async (req, res) => {
 
     const timeStatus = resolveAppointmentTimeStatus(todayDate, slotLabel);
 
-    // Broadcast queue update to all doctor/clinic/patient listeners
+    // Broadcast queue update and appointment/notifications to all doctor/clinic/patient listeners
     await broadcastQueueState(req, clinicId, doctorId, todayDate);
+    const formattedAppt = await formatSingleAppointment(appt);
+    emitAppointmentNotifications(req.app && req.app.get('io'), {
+      formattedAppointment: formattedAppt,
+      doctorId,
+      doctorUserId: doctor.id || null,
+      patientId: resolvedPatientId,
+      patientEmail: resolvedPatientEmail,
+      hospitalId: doctor.hospitalId || null,
+      clinicId
+    });
 
     res.json({
       message: `Appointment reserved! You are in the queue as #${queueNumber}.`,
@@ -1155,17 +1229,28 @@ exports.getDoctorQueueQr = async (req, res) => {
     const clinicId = resolveClinicId(req);
     const { doctorId } = req.params;
 
-    const doctor = await User.findOne({ where: { doctorId } }) || { name: 'Dr. Rahul Sharma', specialty: 'General Physician' };
-    const clinicSetting = await ClinicSetting.findOne({ where: { clinicId } }) || { clinicName: 'CarePlus Clinic' };
+    const doctor = (await User.findOne({ where: { doctorId } })) || {
+      name: 'Dr. Rahul Sharma',
+      specialty: 'General Physician'
+    };
+    const clinicSetting = (await ClinicSetting.findOne({ where: { clinicId } })) || {
+      clinicName: 'CarePlus Clinic',
+      enablePhysicalQrQueue: true
+    };
 
-    const token = crypto.createHash('md5').update(`${clinicId}-${doctorId}-${new Date().toISOString().split('T')[0]}`).digest('hex').substring(0, 10);
+    const token = crypto
+      .createHash('md5')
+      .update(`${clinicId}-${doctorId}-${new Date().toISOString().split('T')[0]}`)
+      .digest('hex')
+      .substring(0, 10);
 
     const clientOrigin = req.headers.origin || 'http://localhost:5173';
     const queueUrl = `${clientOrigin}/patient.html?action=qr-join&clinicId=${encodeURIComponent(clinicId)}&doctorId=${encodeURIComponent(doctorId)}&token=${token}`;
-    
-    const qrDataUrl = await QRCode.toDataURL(queueUrl, { width: 320, margin: 2 });
 
-    res.json({
+    const qrDataUrl = await QRCode.toDataURL(queueUrl, { width: 320, margin: 2 });
+    const isActive = clinicSetting.enablePhysicalQrQueue !== false;
+
+    const qrPayload = {
       doctorId,
       doctorName: doctor.name,
       doctorSpecialty: doctor.specialty || 'General OPD',
@@ -1174,7 +1259,13 @@ exports.getDoctorQueueQr = async (req, res) => {
       queueQrToken: token,
       queueUrl,
       qrDataUrl,
-      active: clinicSetting.enablePhysicalQrQueue !== false
+      isActive,
+      active: isActive
+    };
+
+    res.json({
+      ...qrPayload,
+      qr: qrPayload
     });
   } catch (err) {
     console.error('getDoctorQueueQr error:', err);
@@ -1186,14 +1277,25 @@ exports.getDoctorQueueQr = async (req, res) => {
 exports.toggleQueueQr = async (req, res) => {
   try {
     const clinicId = resolveClinicId(req);
-    const { active } = req.body;
+    const rawActive = req.body.isActive !== undefined ? req.body.isActive : req.body.active;
+    const nextActive = typeof rawActive === 'boolean' ? rawActive : Boolean(rawActive);
 
     let setting = await ClinicSetting.findOne({ where: { clinicId } });
     if (setting) {
-      await setting.update({ enablePhysicalQrQueue: Boolean(active) });
+      await setting.update({ enablePhysicalQrQueue: nextActive });
+    } else {
+      setting = await ClinicSetting.create({
+        clinicId,
+        clinicName: 'CarePlus Clinic',
+        enablePhysicalQrQueue: nextActive
+      });
     }
 
-    res.json({ message: `Physical QR queue is now ${active ? 'enabled' : 'disabled'}`, active: Boolean(active) });
+    res.json({
+      message: `Physical QR queue is now ${nextActive ? 'enabled' : 'disabled'}`,
+      isActive: nextActive,
+      active: nextActive
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

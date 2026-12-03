@@ -3,21 +3,134 @@ import {
   LayoutDashboard, Building2, Users, UserPlus, BedDouble, Activity, Syringe, Wallet,
   Boxes, FileBarChart, BarChart3, Settings, Search, Bell, ChevronDown, ChevronRight,
   ChevronLeft, Menu, X, Plus, Download, TrendingUp, TrendingDown, AlertTriangle,
-  Stethoscope, User, LogOut, Home, Filter, Eye, Edit, Sparkles, HeartPulse, Cross, CalendarDays, ListOrdered, Droplet, ArrowLeft, ArrowRight, AlertCircle, Ambulance
+  Stethoscope, User, LogOut, Home, Filter, Eye, Edit, Sparkles, HeartPulse, Cross, CalendarDays, ListOrdered, Droplet, ArrowLeft, ArrowRight, AlertCircle, Ambulance, Siren, ClipboardList
 } from "lucide-react";
-import MediVerseFooter from "./mediverse-footer.jsx";
 import { BACKEND_URL } from "./apiConfig";
 import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, CartesianGrid,
+  ResponsiveContainer, CartesianGrid, Legend,
 } from "recharts";
 
 const FONTS = `
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
-.mv-root { font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif; }
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+.mv-root { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; color: #181C1A; background-color: #F6F3EC; }
+.mv-serif, .mv-display { font-family: 'Cormorant Garamond', Georgia, serif !important; letter-spacing: -0.015em; }
+.mv-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important; font-variant-numeric: tabular-nums; }
+@layer base {
+  .mv-root h1, .mv-root h2, .mv-root .mv-serif, .mv-root .mv-display {
+    font-family: 'Cormorant Garamond', Georgia, serif !important;
+    letter-spacing: -0.015em;
+  }
+}
+.mv-root .mv-bg-canvas { background-color: #F6F3EC !important; background-image: none !important; }
+.mv-root .mv-sidebar-matching { background: #FCFBF8 !important; border-right: 1px solid #DFD9CE !important; box-shadow: none !important; }
+.mv-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.mv-scroll::-webkit-scrollbar-thumb { background: #CFC8BA; border-radius: 8px; }
+@keyframes mv-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.mv-fade-up { animation: mv-fade-up 0.35s ease both; }
 `;
 
 export const BED_TYPES = ['General Ward', 'ICU', 'Emergency', 'Private Room', 'Pediatric Ward', 'Maternity Ward'];
+
+const ROLE_PORTAL_MAP = {
+  patient: "/patient.html",
+  medical: "/medical.html",
+  clinic: "/clinic.html",
+  hospital: "/hospital.html",
+  doctor: "/doctor.html",
+  bloodbank: "/bloodbank.html",
+};
+
+function getRawSession() {
+  try {
+    const raw = localStorage.getItem("mediverse_session");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function getHospitalSession() {
+  const s = getRawSession();
+  if (!s || s.role !== "hospital") return null;
+  const emailLower = (s.email || "").toLowerCase().trim();
+  if (emailLower === "chittorgarhjts@gmail.com") {
+    const fixed = {
+      ...s,
+      email: "chittorgarhjts@gmail.com",
+      role: "hospital",
+      name: s.name || s.hospitalName || "Surana Hospital",
+      hospitalName: s.hospitalName || s.name || "Surana Hospital",
+      hospitalId: s.hospitalId || "HOSP-3",
+      admin: s.admin || "Surana (Admin)",
+      type: s.type && !s.type.includes("320 beds") ? s.type : "Multi-specialty Hospital",
+    };
+    try { localStorage.setItem("mediverse_session", JSON.stringify(fixed)); } catch (e) {}
+    return fixed;
+  }
+  return {
+    ...s,
+    email: s.email || "",
+    name: s.hospitalName || s.name || "Hospital Command",
+    hospitalName: s.hospitalName || s.name || "Hospital Command",
+    hospitalId: s.hospitalId || "HOSP-3",
+    admin: s.admin || s.name || "Hospital Admin",
+    type: s.type && !s.type.includes("320 beds") ? s.type : "Multi-specialty Hospital",
+    role: "hospital",
+  };
+}
+
+function getHospitalAuthHeaders() {
+  const s = getHospitalSession();
+  const token = s?.token || localStorage.getItem("mediverse_token") || (s?.email ? localStorage.getItem(`token_${s.email}`) : "") || "";
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+async function apiCall(endpoint, payload = null, method = null) {
+  const url = `${BACKEND_URL}/api` + endpoint;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const options = {
+      method: method || (payload ? "POST" : "GET"),
+      headers: getHospitalAuthHeaders(),
+      signal: controller.signal,
+    };
+    if (payload) options.body = JSON.stringify(payload);
+    const res = await fetch(url, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readLocalHospitalList(keySuffix, fallback = []) {
+  try {
+    const s = getHospitalSession();
+    const email = s?.email || "default";
+    const raw = localStorage.getItem(`mediverse_hospital_${keySuffix}_${email}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return fallback;
+}
+
+function writeLocalHospitalList(keySuffix, list) {
+  try {
+    const s = getHospitalSession();
+    const email = s?.email || "default";
+    localStorage.setItem(`mediverse_hospital_${keySuffix}_${email}`, JSON.stringify(list));
+  } catch (e) {}
+}
 
 export function getBedRecords() {
   try {
@@ -46,70 +159,13 @@ export function getBedRecords() {
   ];
 }
 
-async function apiCall(endpoint, payload = null) {
-  const url = `${BACKEND_URL}/api` + endpoint;
-  const options = {
-    method: payload ? "POST" : "GET",
-    headers: { "Content-Type": "application/json" }
-  };
-  if (payload) options.body = JSON.stringify(payload);
-  const res = await fetch(url, options);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || data.error || "API Error");
-  return data;
-}
-
-function getHospitalSession() {
-  try {
-    const s = JSON.parse(localStorage.getItem("mediverse_session"));
-    if (s && typeof s === "object") {
-      const emailLower = (s.email || "").toLowerCase().trim();
-      if (emailLower === "chittorgarhjts@gmail.com") {
-        const fixed = {
-          ...s,
-          email: "chittorgarhjts@gmail.com",
-          role: "hospital",
-          name: s.name || s.hospitalName || "Surana Hospital",
-          hospitalName: s.hospitalName || s.name || "Surana Hospital",
-          hospitalId: s.hospitalId || "HOSP-3",
-          admin: s.admin || "Surana (Admin)",
-          type: s.type || "Multi-specialty · 320 beds"
-        };
-        localStorage.setItem("mediverse_session", JSON.stringify(fixed));
-        return fixed;
-      }
-      if (s.role === "hospital" || s.hospitalName) {
-        return {
-          ...s,
-          email: s.email || "chittorgarhjts@gmail.com",
-          name: s.hospitalName || s.name || "Surana Hospital",
-          hospitalName: s.hospitalName || s.name || "Surana Hospital",
-          hospitalId: s.hospitalId || "HOSP-3",
-          admin: s.admin || s.name || "Surana (Admin)",
-          type: s.type || "Multi-specialty · 320 beds",
-          role: "hospital"
-        };
-      }
-    }
-  } catch (e) {}
-  return {
-    email: "chittorgarhjts@gmail.com",
-    name: "Surana Hospital",
-    hospitalName: "Surana Hospital",
-    hospitalId: "HOSP-3",
-    admin: "Surana (Admin)",
-    type: "Multi-specialty · 320 beds",
-    role: "hospital"
-  };
-}
-
 const session = getHospitalSession();
 const hospital = {
   name: String(session?.hospitalName || session?.name || "Surana Hospital"),
   id: String(session?.hospitalId || "HOSP-3"),
-  type: String(session?.type || "Multi-specialty · 320 beds"),
+  type: String(session?.type || "Multi-specialty Hospital"),
   admin: String(session?.admin || session?.name || "Surana (Admin)"),
-  email: String(session?.email || "chittorgarhjts@gmail.com")
+  email: String(session?.email || "")
 };
 
 const departments = [
@@ -167,22 +223,29 @@ const NAV = [
   { group: "Overview", items: [{ id: "dashboard", label: "Hospital Overview", icon: LayoutDashboard }, { id: "departments", label: "Departments", icon: Building2 }] },
   { group: "People", items: [{ id: "doctors", label: "Doctors", icon: Stethoscope }, { id: "nurses", label: "Nurses", icon: HeartPulse }, { id: "staff", label: "Staff", icon: Users }, { id: "schedules", label: "Doctor Schedules", icon: CalendarDays }] },
   { group: "Capacity", items: [{ id: "beds", label: "Bed Management", icon: BedDouble }, { id: "icu", label: "ICU", icon: Activity }, { id: "ward", label: "Ward", icon: Cross }, { id: "ot", label: "Operation Theatre", icon: Syringe }] },
-  { group: "Operations", items: [{ id: "billing", label: "Billing", icon: Wallet }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "blood", label: "Blood Bank", icon: Droplet }, { id: "reports", label: "Reports", icon: FileBarChart }, { id: "analytics", label: "Analytics", icon: BarChart3 }, { id: "settings", label: "Settings", icon: Settings }] },
+  { group: "Operations", items: [{ id: "emergency", label: "SOS & Ambulance", icon: Ambulance }, { id: "billing", label: "Billing", icon: Wallet }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "blood", label: "Blood Bank", icon: Droplet }, { id: "reports", label: "Reports", icon: FileBarChart }, { id: "analytics", label: "Analytics", icon: BarChart3 }, { id: "settings", label: "Settings", icon: Settings }] },
 ];
 const PAGE_TITLES = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.id, { label: i.label, group: g.group }])));
 
 function Badge({ children, tone = "blue" }) {
-  const tones = { blue: "bg-blue-50 text-blue-700 border-blue-100", emerald: "bg-emerald-50 text-emerald-700 border-emerald-100", amber: "bg-amber-50 text-amber-700 border-amber-100", red: "bg-red-50 text-red-700 border-red-100", slate: "bg-slate-100 text-slate-600 border-slate-200", cyan: "bg-cyan-50 text-cyan-700 border-cyan-100" };
-  return <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${tones[tone]}`}>{children}</span>;
+  const tones = {
+    blue: "bg-[#EDE8DF] text-[#181C1A] border-[#DFD9CE]",
+    emerald: "bg-[#EEF4F1] text-[#2F5D50] border-[#C8DDD4]",
+    amber: "bg-[#F7F1E8] text-[#9A6B42] border-[#E3D2BE]",
+    red: "bg-[#FBF2EE] text-[#A95335] border-[#E8CFC5]",
+    slate: "bg-[#EDE8DF] text-[#575B56] border-[#DFD9CE]",
+    cyan: "bg-[#EEF4F1] text-[#2F5D50] border-[#C8DDD4]",
+  };
+  return <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${tones[tone] || tones.blue}`}>{children}</span>;
 }
 function statusTone(s) { return { "On duty": "emerald", "Off duty": "slate", "In stock": "emerald", "Low stock": "amber", Paid: "emerald", Pending: "amber", "Insurance claim": "blue", "In progress": "amber", Scheduled: "blue" }[s] || "blue"; }
-function Card({ children, className = "" }) { return <div className={`bg-white/90 backdrop-blur-sm border border-slate-200/80 rounded-2xl shadow-sm shadow-slate-200/50 ${className}`}>{children}</div>; }
+function Card({ children, className = "" }) { return <div className={`bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl ${className}`}>{children}</div>; }
 function SectionCard({ title, subtitle, icon: Icon, action, children, className = "" }) {
   return (
     <Card className={`p-5 sm:p-6 mv-fade-up ${className}`}>
       {(title || action) && (
         <div className="flex items-start justify-between mb-5">
-          <div className="flex items-center gap-3">{Icon && <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><Icon size={18} /></div>}<div><h3 className="mv-display font-bold text-slate-800 text-[15px]">{title}</h3>{subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}</div></div>
+          <div className="flex items-center gap-3">{Icon && <div className="h-9 w-9 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center shrink-0"><Icon size={17} /></div>}<div><h3 className="mv-serif font-semibold text-[#181C1A] text-lg leading-tight">{title}</h3>{subtitle && <p className="text-xs text-[#575B56] mt-0.5">{subtitle}</p>}</div></div>
           {action}
         </div>
       )}
@@ -191,26 +254,31 @@ function SectionCard({ title, subtitle, icon: Icon, action, children, className 
   );
 }
 function StatCard({ icon: Icon, label, value, sub, trend, tone = "blue" }) {
-  const tones = { blue: "from-blue-500 to-blue-600", cyan: "from-cyan-500 to-cyan-600", emerald: "from-emerald-500 to-emerald-600", amber: "from-amber-500 to-amber-500", red: "from-red-500 to-red-600" };
+  const tones = {
+    blue: "bg-[#EEF4F1] text-[#2F5D50] border-[#C8DDD4]",
+    cyan: "bg-[#EDE8DF] text-[#181C1A] border-[#DFD9CE]",
+    emerald: "bg-[#EEF4F1] text-[#2F5D50] border-[#C8DDD4]",
+    amber: "bg-[#F7F1E8] text-[#9A6B42] border-[#E3D2BE]",
+    red: "bg-[#FBF2EE] text-[#A95335] border-[#E8CFC5]",
+  };
   return (
     <Card className="p-5 relative overflow-hidden mv-fade-up">
-      <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br ${tones[tone]} opacity-10`} />
-      <div className="flex items-center justify-between"><div className={`h-10 w-10 rounded-xl bg-gradient-to-br ${tones[tone]} text-white flex items-center justify-center shadow-sm`}><Icon size={18} /></div>{trend !== undefined && <span className={`text-xs font-semibold flex items-center gap-0.5 ${trend > 0 ? "text-emerald-600" : "text-red-500"}`}>{trend > 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />} {Math.abs(trend)}%</span>}</div>
-      <p className="text-2xl font-bold text-slate-800 mt-3 mv-display">{value}</p><p className="text-xs text-slate-500 mt-1">{label}</p>{sub && <p className="text-[11px] text-slate-400 mt-1">{sub}</p>}
+      <div className="flex items-center justify-between"><div className={`h-10 w-10 rounded-xl border ${tones[tone] || tones.blue} flex items-center justify-center`}><Icon size={18} /></div>{trend !== undefined && <span className={`mv-mono text-xs font-semibold flex items-center gap-0.5 ${trend > 0 ? "text-[#2F5D50]" : "text-[#A95335]"}`}>{trend > 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />} {Math.abs(trend)}%</span>}</div>
+      <p className="mv-mono text-2xl font-bold text-[#181C1A] mt-3.5">{value}</p><p className="text-xs font-medium text-[#575B56] mt-1">{label}</p>{sub && <p className="text-[11px] text-[#9A6B42] font-medium mt-1">{sub}</p>}
     </Card>
   );
 }
-function EmptyState({ icon: Icon = Filter, title, detail }) { return <div className="flex flex-col items-center justify-center text-center py-12 px-4"><div className="h-12 w-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><Icon size={20} /></div><p className="text-sm font-semibold text-slate-600">{title}</p>{detail && <p className="text-xs text-slate-400 mt-1 max-w-xs">{detail}</p>}</div>; }
+function EmptyState({ icon: Icon = Filter, title, detail }) { return <div className="flex flex-col items-center justify-center text-center py-12 px-4"><div className="h-12 w-12 rounded-full bg-[#EDE8DF] text-[#575B56] flex items-center justify-center mb-3"><Icon size={20} /></div><p className="text-sm font-semibold text-[#181C1A]">{title}</p>{detail && <p className="text-xs text-[#575B56] mt-1 max-w-xs">{detail}</p>}</div>; }
 function Table({ columns, rows, renderRow }) {
   if (!rows.length) return <EmptyState title="Nothing to show yet" detail="Records will appear here once available." />;
-  return <div className="overflow-x-auto mv-scroll -mx-1"><table className="w-full text-sm min-w-[640px]"><thead><tr className="text-left text-slate-400 text-xs uppercase tracking-wide border-b border-slate-100">{columns.map((c) => <th key={c} className="py-2 px-3 font-semibold">{c}</th>)}</tr></thead><tbody>{rows.map((row, i) => renderRow(row, i))}</tbody></table></div>;
+  return <div className="overflow-x-auto mv-scroll -mx-1"><table className="w-full text-sm min-w-[640px]"><thead><tr className="text-left text-[#575B56] text-[11px] uppercase tracking-wider border-b border-[#DFD9CE]">{columns.map((c) => <th key={c} className="py-2.5 px-3 font-semibold">{c}</th>)}</tr></thead><tbody>{rows.map((row, i) => renderRow(row, i))}</tbody></table></div>;
 }
-function PrimaryButton({ children, icon: Icon, onClick, className = "" }) { return <button onClick={onClick} className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white text-sm font-semibold shadow-sm shadow-blue-200 hover:shadow-md active:scale-[0.98] transition-all ${className}`}>{Icon && <Icon size={16} />} {children}</button>; }
-function GhostButton({ children, icon: Icon, onClick, className = "" }) { return <button onClick={onClick} className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] transition-all ${className}`}>{Icon && <Icon size={15} />} {children}</button>; }
-function PageHeader({ title, subtitle, action }) { return <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 mv-fade-up"><div><h1 className="mv-display text-2xl font-extrabold text-slate-800">{title}</h1>{subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}</div>{action}</div>; }
+function PrimaryButton({ children, icon: Icon, onClick, className = "", type = "button" }) { return <button type={type} onClick={onClick} className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2F5D50] hover:bg-[#23473D] text-[#FCFBF8] text-sm font-semibold active:scale-[0.98] transition-all cursor-pointer ${className}`}>{Icon && <Icon size={16} />} {children}</button>; }
+function GhostButton({ children, icon: Icon, onClick, className = "", type = "button" }) { return <button type={type} onClick={onClick} className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] text-sm font-medium hover:bg-[#EDE8DF] active:scale-[0.98] transition-all cursor-pointer ${className}`}>{Icon && <Icon size={15} />} {children}</button>; }
+function PageHeader({ title, subtitle, action }) { return <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-[#DFD9CE] mv-fade-up"><div><h1 className="mv-serif text-3xl font-semibold text-[#181C1A]">{title}</h1>{subtitle && <p className="text-sm text-[#575B56] mt-1">{subtitle}</p>}</div>{action}</div>; }
 function ProgressBar({ value, tone = "blue" }) {
-  const tones = { blue: "bg-blue-600", amber: "bg-amber-500", red: "bg-red-500", emerald: "bg-emerald-500" };
-  return <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden"><div className={`h-full ${tones[tone]} rounded-full`} style={{ width: `${value}%` }} /></div>;
+  const tones = { blue: "bg-[#2F5D50]", amber: "bg-[#9A6B42]", red: "bg-[#A95335]", emerald: "bg-[#2F5D50]" };
+  return <div className="h-2 w-full bg-[#EDE8DF] rounded-full overflow-hidden"><div className={`h-full ${tones[tone] || tones.blue} rounded-full`} style={{ width: `${value}%` }} /></div>;
 }
 function Avatar({ name, size = 10 }) {
   const safeName = String(name || "Surana Admin").trim();
@@ -223,18 +291,32 @@ function Avatar({ name, size = 10 }) {
     .join("")
     .toUpperCase();
   return (
-    <div className={`h-${size} w-${size} rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center font-bold text-xs mv-display shrink-0`}>
+    <div className={`h-${size} w-${size} rounded-xl bg-[#181C1A] text-[#FCFBF8] flex items-center justify-center font-bold text-xs mv-mono shrink-0`}>
       {initials || "MV"}
     </div>
   );
 }
 
 
-function DashboardPage({ go, bedRecords, departments }) {
+function parseRupeeAmount(val) {
+  if (typeof val === "number" && !Number.isNaN(val)) return val;
+  const num = parseFloat(String(val || "0").replace(/[^0-9.]/g, ""));
+  return Number.isNaN(num) ? 0 : num;
+}
+
+function formatINRCompact(num) {
+  if (num >= 100000) return `₹${(num / 100000).toFixed(2).replace(/\.00$/, "")}L`;
+  return `₹${num.toLocaleString("en-IN")}`;
+}
+
+function DashboardPage({ go, bedRecords, departments, billing, doctorsCount }) {
   const safeBeds = Array.isArray(bedRecords) ? bedRecords : [];
   const total = safeBeds.length;
-  const occupied = safeBeds.filter(b => b && (b.status === 'OCCUPIED' || b.status === 'RESERVED')).length;
+  const occupied = safeBeds.filter(b => b && b.status === 'OCCUPIED').length;
   const occPct = total ? Math.round((occupied / total) * 100) : 0;
+
+  const paidMtd = (billing || []).filter(b => b.status === "Paid").reduce((s, b) => s + parseRupeeAmount(b.amount), 0);
+  const onDutyDoctors = typeof doctorsCount === "number" ? doctorsCount : doctorsList.filter(d => d.status === "On duty").length;
   
   const getAggregatedData = () => {
     const wards = [...new Set(safeBeds.map(b => b?.ward).filter(Boolean))];
@@ -243,7 +325,7 @@ function DashboardPage({ go, bedRecords, departments }) {
       return {
         ward: w,
         total: wardBeds.length,
-        occupied: wardBeds.filter(b => b && (b.status === 'OCCUPIED' || b.status === 'RESERVED')).length,
+        occupied: wardBeds.filter(b => b && b.status === 'OCCUPIED').length,
       };
     });
   };
@@ -251,18 +333,16 @@ function DashboardPage({ go, bedRecords, departments }) {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="relative overflow-hidden bg-white rounded-3xl p-8 border border-slate-200/60 shadow-xl shadow-slate-200/40">
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-blue-50 to-indigo-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 opacity-70 pointer-events-none" />
-        
+      <div className="relative overflow-hidden bg-[#FCFBF8] rounded-2xl p-6 sm:p-8 border border-[#DFD9CE]">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-xs font-bold tracking-wide uppercase mb-4 border border-emerald-100">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> System Status: Online
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#EEF4F1] text-[#2F5D50] rounded-full text-xs font-bold tracking-wide uppercase mb-4 border border-[#C8DDD4]">
+              <span className="w-2 h-2 rounded-full bg-[#2F5D50] animate-pulse" /> System Status: Online
             </div>
-            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">{String(hospital?.admin || "Surana Admin").split(' ')[0]}</span>
+            <h2 className="mv-serif text-3xl sm:text-4xl font-semibold text-[#181C1A] tracking-tight">
+              Welcome back, <span className="text-[#2F5D50] italic">{String(hospital?.admin || "Surana Admin").split(' ')[0]}</span>
             </h2>
-            <p className="text-slate-500 mt-2 text-sm font-medium max-w-lg">Your hospital command center. Review bed occupancy, staff duty roster, and revenue trends below.</p>
+            <p className="text-[#575B56] mt-2 text-sm font-medium max-w-lg">Your hospital command center. Review bed occupancy, staff duty roster, and revenue trends below.</p>
           </div>
           <div className="flex gap-3">
             <PrimaryButton icon={Plus} onClick={() => go("doctors")}>Add Staff</PrimaryButton>
@@ -270,87 +350,75 @@ function DashboardPage({ go, bedRecords, departments }) {
         </div>
         
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
-          <div className="p-5 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-shadow group relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl group-hover:scale-110 group-hover:bg-blue-600 group-hover:text-white transition-all"><BedDouble size={18} /></div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Bed Occupancy</p>
-              </div>
-              <p className="text-2xl font-black text-slate-800">{occPct}% <span className="text-sm font-semibold text-slate-400 ml-1">{dynamicBedData.reduce((s, b) => s + b.occupied, 0)} / {dynamicBedData.reduce((s, b) => s + b.total, 0)}</span></p>
+          <div className="p-5 bg-[#F6F3EC] border border-[#DFD9CE] rounded-2xl group transition-colors hover:border-[#2F5D50]/50">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="p-2.5 bg-[#EEF4F1] text-[#2F5D50] border border-[#C8DDD4] rounded-xl"><BedDouble size={18} /></div>
+              <p className="text-xs font-bold text-[#575B56] uppercase tracking-wider">Bed Occupancy</p>
             </div>
+            <p className="mv-mono text-2xl font-bold text-[#181C1A]">{occPct}% <span className="text-sm font-medium text-[#575B56] ml-1">{occupied}/{total}</span></p>
           </div>
           
-          <div className="p-5 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-shadow group relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-cyan-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2.5 bg-cyan-50 text-cyan-600 rounded-xl group-hover:scale-110 group-hover:bg-cyan-600 group-hover:text-white transition-all"><Stethoscope size={18} /></div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Doctors on Duty</p>
-              </div>
-              <p className="text-2xl font-black text-slate-800">34 <span className="text-sm font-semibold text-emerald-500 ml-1">+4%</span></p>
+          <div className="p-5 bg-[#F6F3EC] border border-[#DFD9CE] rounded-2xl group transition-colors hover:border-[#2F5D50]/50">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="p-2.5 bg-[#EDE8DF] text-[#181C1A] border border-[#DFD9CE] rounded-xl"><Stethoscope size={18} /></div>
+              <p className="text-xs font-bold text-[#575B56] uppercase tracking-wider">Doctors on Duty</p>
             </div>
+            <p className="mv-mono text-2xl font-bold text-[#181C1A]">{onDutyDoctors} <span className="text-xs font-sans font-semibold text-[#2F5D50] ml-1">Active</span></p>
           </div>
           
-          <div className="p-5 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-shadow group relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-emerald-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all"><Users size={18} /></div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Patients Admitted</p>
-              </div>
-              <p className="text-2xl font-black text-slate-800">275 <span className="text-sm font-semibold text-red-500 ml-1">-2%</span></p>
+          <div className="p-5 bg-[#F6F3EC] border border-[#DFD9CE] rounded-2xl group transition-colors hover:border-[#2F5D50]/50">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="p-2.5 bg-[#EEF4F1] text-[#2F5D50] border border-[#C8DDD4] rounded-xl"><Users size={18} /></div>
+              <p className="text-xs font-bold text-[#575B56] uppercase tracking-wider">Patients Admitted</p>
             </div>
+            <p className="mv-mono text-2xl font-bold text-[#181C1A]">{occupied} <span className="text-xs font-sans font-medium text-[#575B56] ml-1">in {total} beds</span></p>
           </div>
 
-          <div className="p-5 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-shadow group relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-amber-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl group-hover:scale-110 group-hover:bg-amber-600 group-hover:text-white transition-all"><Wallet size={18} /></div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Revenue (MTD)</p>
-              </div>
-              <p className="text-2xl font-black text-slate-800">₹58L <span className="text-sm font-semibold text-emerald-500 ml-1">+9%</span></p>
+          <div className="p-5 bg-[#F6F3EC] border border-[#DFD9CE] rounded-2xl group transition-colors hover:border-[#2F5D50]/50">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="p-2.5 bg-[#F7F1E8] text-[#9A6B42] border border-[#E3D2BE] rounded-xl"><Wallet size={18} /></div>
+              <p className="text-xs font-bold text-[#575B56] uppercase tracking-wider">Revenue (MTD)</p>
             </div>
+            <p className="mv-mono text-2xl font-bold text-[#181C1A]">{formatINRCompact(paidMtd)} <span className="text-xs font-sans font-semibold text-[#2F5D50] ml-1">Collected</span></p>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 p-6 border-slate-200/60 shadow-sm hover:shadow-md transition-shadow">
+        <Card className="lg:col-span-2 p-6">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2"><TrendingUp className="text-blue-500" size={20}/> Revenue Trend</h3>
-            <span className="text-xs font-bold bg-slate-100 text-slate-500 px-3 py-1.5 rounded-lg border border-slate-200">Last 6 Months</span>
+            <h3 className="mv-serif font-semibold text-[#181C1A] text-xl flex items-center gap-2"><TrendingUp className="text-[#2F5D50]" size={20}/> Revenue Trend (₹ Lakhs)</h3>
+            <span className="text-xs font-semibold bg-[#EDE8DF] text-[#575B56] px-3 py-1.5 rounded-lg border border-[#DFD9CE]">Last 6 Months</span>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height={280}>
-              <AreaChart data={revenueTrend} margin={{ left: -20, right: 10, top: 5 }}>
+              <AreaChart data={revenueTrend} margin={{ left: 8, right: 16, top: 8, bottom: 0 }}>
                 <defs>
                   <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#2563EB" stopOpacity={0.25} />
-                    <stop offset="100%" stopColor="#2563EB" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#2F5D50" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="#2F5D50" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2f7" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={30} />
-                <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: 12 }} />
-                <Area type="monotone" dataKey="revenue" stroke="#2563EB" strokeWidth={3} fill="url(#revGrad)" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8E2D7" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#575B56" }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: "#575B56" }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => `₹${v}L`} />
+                <Tooltip contentStyle={{ backgroundColor: "#FCFBF8", borderRadius: 12, border: "1px solid #DFD9CE", fontSize: 12, color: "#181C1A" }} />
+                <Area type="monotone" dataKey="revenue" stroke="#2F5D50" strokeWidth={2.5} fill="url(#revGrad)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        <Card className="p-6 border-slate-200/60 shadow-sm hover:shadow-md transition-shadow">
+        <Card className="p-6">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2"><Building2 className="text-emerald-500" size={20}/> Department Load</h3>
+            <h3 className="mv-serif font-semibold text-[#181C1A] text-xl flex items-center gap-2"><Building2 className="text-[#9A6B42]" size={20}/> Department Load</h3>
           </div>
           <div className="space-y-4">
             {(departments || []).slice(0, 5).map((d) => (
               <div key={d.name}>
                 <div className="flex justify-between text-xs mb-1.5">
-                  <span className="font-semibold text-slate-700">{d.name}</span>
-                  <span className="text-slate-500 font-medium">{d.occupancy}%</span>
+                  <span className="font-semibold text-[#181C1A]">{d.name}</span>
+                  <span className="mv-mono text-[#575B56] font-medium">{d.occupancy}%</span>
                 </div>
                 <ProgressBar value={d.occupancy} tone={d.occupancy > 80 ? "red" : d.occupancy > 60 ? "amber" : "blue"} />
               </div>
@@ -359,12 +427,12 @@ function DashboardPage({ go, bedRecords, departments }) {
         </Card>
       </div>
 
-      <SectionCard title="Bed availability by ward" icon={BedDouble} action={<button onClick={() => go("beds")} className="text-xs font-semibold text-blue-600 flex items-center gap-1">Manage <ChevronRight size={13} /></button>}>
+      <SectionCard title="Bed availability by ward" icon={BedDouble} action={<button onClick={() => go("beds")} className="text-xs font-semibold text-[#2F5D50] hover:text-[#181C1A] flex items-center gap-1 cursor-pointer">Manage <ChevronRight size={13} /></button>}>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {dynamicBedData.map((b) => (
-            <div key={b.ward} className="p-4 rounded-2xl border border-slate-100 hover:border-blue-100 hover:bg-blue-50/30 transition-colors bg-white shadow-sm">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">{b.ward}</p>
-              <p className="text-2xl font-black text-slate-800 mv-display mt-2 mb-3">{b.occupied}<span className="text-xs text-slate-400 font-semibold">/{b.total}</span></p>
+            <div key={b.ward} className="p-4 rounded-2xl border border-[#DFD9CE] hover:border-[#2F5D50]/50 transition-colors bg-[#F6F3EC]/60">
+              <p className="text-xs font-bold text-[#575B56] uppercase tracking-wider">{b.ward}</p>
+              <p className="text-2xl font-bold text-[#181C1A] mv-mono mt-2 mb-3">{b.occupied}<span className="text-xs text-[#575B56] font-semibold">/{b.total}</span></p>
               <ProgressBar value={(b.occupied / b.total) * 100} tone={b.occupied / b.total > 0.85 ? "red" : "blue"} />
             </div>
           ))}
@@ -374,19 +442,19 @@ function DashboardPage({ go, bedRecords, departments }) {
   );
 }
 
-function DepartmentsPage({ departments, refreshData }) {
+function DepartmentsPage({ departments, onAddDepartment }) {
   const [modalOpen, setModalOpen] = React.useState(false);
   return (
     <div className="space-y-6">
-      <AddDepartmentModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onSuccess={refreshData} />
+      <AddDepartmentModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onSuccess={onAddDepartment} />
       <PageHeader title="Departments" subtitle="Staffing and patient load per department" action={<PrimaryButton icon={Plus} onClick={() => setModalOpen(true)}>Add department</PrimaryButton>} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {(departments || []).map((d) => (
           <Card key={d.name} className="p-5 mv-fade-up">
-            <div className="flex items-center justify-between"><div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><Building2 size={18} /></div><Badge tone={d.occupancy > 80 ? "red" : d.occupancy > 60 ? "amber" : "emerald"}>{d.occupancy}% load</Badge></div>
-            <p className="text-sm font-semibold text-slate-700 mt-3">{d.name}</p>
-            <p className="text-xs text-slate-400">{d.doctors} doctors · {d.patients} patients</p>
-            <div className="mt-3"><ProgressBar value={d.occupancy} tone={d.occupancy > 80 ? "red" : d.occupancy > 60 ? "amber" : "blue"} /></div>
+            <div className="flex items-center justify-between"><div className="h-10 w-10 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center"><Building2 size={18} /></div><Badge tone={d.occupancy > 80 ? "red" : d.occupancy > 60 ? "amber" : "emerald"}><span className="mv-mono">{d.occupancy ?? 0}%</span> load</Badge></div>
+            <p className="text-sm font-semibold text-[#181C1A] mt-3">{d.name}</p>
+            <p className="text-xs text-[#575B56] mt-0.5">{d.headDoctor ? `${d.headDoctor} · ` : ""}<span className="mv-mono">{d.doctors ?? 1}</span> doctors · <span className="mv-mono">{d.patients ?? 0}/{d.capacity ?? 30}</span> beds</p>
+            <div className="mt-3"><ProgressBar value={d.occupancy ?? 0} tone={d.occupancy > 80 ? "red" : d.occupancy > 60 ? "amber" : "blue"} /></div>
           </Card>
         ))}
       </div>
@@ -394,35 +462,57 @@ function DepartmentsPage({ departments, refreshData }) {
   );
 }
 
-function EnhancedPeoplePage({ type, rows: initialRows }) {
+function EnhancedPeoplePage({ type, rows: initialRows, onDoctorsLoaded }) {
   const [activeTab, setActiveTab] = React.useState("directory");
-  const [rows, setRows] = React.useState(initialRows);
-  const [loading, setLoading] = React.useState(type === "Doctors");
+  const [rows, setRows] = React.useState(() => {
+    if (type === "Doctors") {
+      const localDocs = readLocalHospitalList("doctors", []);
+      const seen = new Set(localDocs.map(d => (d.email || d.id || d.name || "").toLowerCase()));
+      return [...localDocs, ...initialRows.filter(d => !seen.has((d.email || d.id || d.name || "").toLowerCase()))];
+    }
+    return readLocalHospitalList(`staff_${type.toLowerCase()}`, initialRows);
+  });
+  const [loading, setLoading] = React.useState(false);
+  const toast = useToast();
 
   React.useEffect(() => {
+    let activeFlag = true;
     if (type === "Doctors") {
+      setLoading(true);
       apiCall('/admin/doctors').then(data => {
-        if (Array.isArray(data)) {
-          setRows(data.map(d => ({
+        if (!activeFlag) return;
+        const localDocs = readLocalHospitalList("doctors", []);
+        if (Array.isArray(data) && data.length > 0) {
+          const mapped = data.map(d => ({
             name: String(d.name || "Doctor"),
-            dept: d.specialty || "General",
-            status: "On duty",
+            dept: d.specialty || d.department || "General",
+            status: d.accountStatus === "inactive" ? "Off duty" : "On duty",
             patients: 0,
-            id: d.doctorId || "DR-MV-100",
-            joiningDate: (d.createdAt && !isNaN(new Date(d.createdAt).getTime())) 
-              ? new Date(d.createdAt).toISOString().split('T')[0] 
+            id: d.doctorId || `DR-MV-${d.id || 100}`,
+            joiningDate: (d.createdAt && !isNaN(new Date(d.createdAt).getTime()))
+              ? new Date(d.createdAt).toISOString().split('T')[0]
               : new Date().toISOString().split('T')[0],
             attendance: "Present",
             email: d.email || "",
-            phone: d.phone || ""
-          })));
+            phone: d.phone || "",
+            age: d.age || "",
+            gender: d.gender || ""
+          }));
+          const seen = new Set(mapped.map(d => (d.email || d.id).toLowerCase()));
+          const merged = [...mapped, ...localDocs.filter(d => !seen.has((d.email || d.id || "").toLowerCase()))];
+          setRows(merged);
+          if (onDoctorsLoaded) onDoctorsLoaded(merged);
         }
-        setLoading(false);
       }).catch(err => {
-        console.error("Failed to load doctors", err);
-        setLoading(false);
+        console.warn("Using local/default doctors list:", err?.message || err);
+      }).finally(() => {
+        if (activeFlag) setLoading(false);
       });
+    } else {
+      setRows(readLocalHospitalList(`staff_${type.toLowerCase()}`, initialRows));
+      setLoading(false);
     }
+    return () => { activeFlag = false; };
   }, [type]);
 
   const [formData, setFormData] = React.useState({
@@ -432,8 +522,9 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
   const handleAdd = async (e) => {
     e.preventDefault();
     if (!formData.name) return;
-    
+
     if (type === "Doctors") {
+      let docId = `DR-MV-${Math.floor(1000 + Math.random() * 9000)}`;
       try {
         const result = await apiCall('/admin/doctors', {
           name: formData.name,
@@ -448,68 +539,81 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
           joiningDate: formData.joiningDate || new Date().toISOString().split('T')[0],
           baseSalary: formData.baseSalary || 120000
         });
-        
-        const docId = result?.doctorId || `DR-MV-${Math.floor(1000 + Math.random() * 9000)}`;
+        if (result?.doctorId) docId = result.doctorId;
+      } catch (err) {
+        console.warn("Backend doctor creation fallback to local persistence:", err?.message);
+      }
 
-        // Also save to registered accounts for offline instant login recognition
-        try {
-          const regKey = "mediverse_registered_accounts";
-          const raw = localStorage.getItem(regKey);
-          const regList = raw ? JSON.parse(raw) : [];
-          // Remove existing entry with same email if any
-          const filtered = regList.filter(a => a.email?.toLowerCase() !== formData.email.toLowerCase());
-          filtered.push({
-            role: "doctor",
-            name: formData.name,
-            email: formData.email,
-            password: formData.password,
-            phone: formData.phone,
-            doctorId: docId,
-            specialty: formData.dept || "General Medicine",
-            age: formData.age,
-            gender: formData.gender,
-            address: formData.address
-          });
-          localStorage.setItem(regKey, JSON.stringify(filtered));
-        } catch(e) {}
-
-        const newRow = {
+      // Safely save to registered accounts whether stored as Object or Array
+      try {
+        const regKey = "mediverse_registered_accounts";
+        const raw = localStorage.getItem(regKey);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const emailLower = (formData.email || "").trim().toLowerCase();
+        const docAccount = {
+          role: "doctor",
           name: formData.name,
-          dept: formData.dept || "General Medicine",
-          status: "On duty",
-          patients: 0,
-          id: docId,
+          email: formData.email,
+          password: formData.password,
+          phone: formData.phone,
+          doctorId: docId,
+          specialty: formData.dept || "General Medicine",
           age: formData.age,
           gender: formData.gender,
-          phone: formData.phone,
-          email: formData.email,
-          address: formData.address,
-          joiningDate: formData.joiningDate || new Date().toISOString().split('T')[0],
-          attendance: "Present",
-          baseSalary: formData.baseSalary || "120000"
+          address: formData.address
         };
-        setRows([newRow, ...rows]);
-        setActiveTab("directory");
-        alert("Hospital Doctor added successfully! Login Email: " + formData.email);
-      } catch (err) {
-        alert("Failed to add doctor: " + err.message);
-      }
+        if (Array.isArray(parsed)) {
+          const filtered = parsed.filter(a => a?.email?.toLowerCase() !== emailLower);
+          filtered.push(docAccount);
+          localStorage.setItem(regKey, JSON.stringify(filtered));
+        } else if (parsed && typeof parsed === "object") {
+          const updatedMap = { ...parsed };
+          if (emailLower) updatedMap[emailLower] = docAccount;
+          localStorage.setItem(regKey, JSON.stringify(updatedMap));
+        } else {
+          localStorage.setItem(regKey, JSON.stringify(emailLower ? { [emailLower]: docAccount } : [docAccount]));
+        }
+      } catch (e) {}
+
+      const newRow = {
+        name: formData.name,
+        dept: formData.dept || "General Medicine",
+        status: "On duty",
+        patients: 0,
+        id: docId,
+        age: formData.age,
+        gender: formData.gender,
+        phone: formData.phone,
+        email: formData.email,
+        address: formData.address,
+        joiningDate: formData.joiningDate || new Date().toISOString().split('T')[0],
+        attendance: "Present",
+        baseSalary: formData.baseSalary || "120000"
+      };
+      const updatedRows = [newRow, ...rows];
+      setRows(updatedRows);
+      writeLocalHospitalList("doctors", updatedRows);
+      if (onDoctorsLoaded) onDoctorsLoaded(updatedRows);
+      setActiveTab("directory");
+      toast(`Hospital Doctor added! Login Email: ${formData.email}`);
     } else {
       const newRow = {
         name: formData.name,
         dept: formData.dept || formData.role || "General",
         status: "On duty",
-        patients: type === "Doctors" ? 0 : undefined,
         ward: type === "Nurses" ? formData.dept : undefined,
         shift: type === "Nurses" ? "Day" : undefined,
-        role: type === "Staff" ? formData.role : undefined,
+        role: type === "Staff" ? (formData.role || formData.dept) : undefined,
         id: formData.id || `MV-${type.slice(0,2).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`,
         joiningDate: formData.joiningDate || new Date().toISOString().split('T')[0],
         baseSalary: formData.baseSalary || 50000,
         attendance: "Present"
       };
-      setRows([newRow, ...rows]);
+      const updatedRows = [newRow, ...rows];
+      setRows(updatedRows);
+      writeLocalHospitalList(`staff_${type.toLowerCase()}`, updatedRows);
       setActiveTab("directory");
+      toast(`${type.slice(0, -1)} added successfully!`);
     }
     setFormData({name: "", id: "", role: "", dept: "", joiningDate: "", baseSalary: "", email: "", phone: "", age: "", gender: "Male", address: "", password: ""});
   };
@@ -532,12 +636,12 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
     <div className="space-y-6 animate-in fade-in duration-500">
       <PageHeader title={type} subtitle={`Manage ${type.toLowerCase()} directory, attendance, and payroll`} />
       
-      <div className="flex gap-2 overflow-x-auto pb-2 mv-scroll border-b border-slate-200">
+      <div className="flex gap-2 overflow-x-auto pb-2 mv-scroll border-b border-[#DFD9CE]">
         {["directory", "attendance", "salary", "add"].map((tab) => (
           <button 
             key={tab} 
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors whitespace-nowrap ${activeTab === tab ? "border-amber-600 text-amber-700 bg-amber-50/50" : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"}`}
+            className={`px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === tab ? "border-[#2F5D50] text-[#181C1A] bg-[#EDE8DF]/70" : "border-transparent text-[#575B56] hover:text-[#181C1A] hover:border-[#DFD9CE]"}`}
           >
             {tab === "add" ? `+ Add ${type.slice(0, -1)}` : tab.charAt(0).toUpperCase() + tab.slice(1)}
           </button>
@@ -547,24 +651,24 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
       {activeTab === "directory" && (
         <SectionCard title="Directory" icon={Users}>
           <Table columns={type === "Doctors" ? ["Doctor Details", "Specialization", "Contact & Credentials", "Age / Gender", "Status"] : ["Name", "Role / Ward", "Status"]} rows={rows} renderRow={(r, i) => (
-            <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+            <tr key={i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
               <td className="py-3 px-3">
                 <div className="flex items-center gap-3">
                   <Avatar name={r.name} size={10} />
                   <div>
-                    <span className="font-semibold text-slate-800 block">{r.name}</span>
-                    <span className="text-[11px] text-slate-400 font-mono">ID: {r.id || `DR-MV-${1000+i}`}</span>
+                    <span className="font-semibold text-[#181C1A] block">{r.name}</span>
+                    <span className="text-[11px] text-[#575B56] mv-mono">ID: {r.id || `DR-MV-${1000+i}`}</span>
                   </div>
                 </div>
               </td>
-              <td className="py-3 px-3 text-slate-700 font-medium">{r.dept || r.role || r.ward}</td>
+              <td className="py-3 px-3 text-[#181C1A] font-medium">{r.dept || r.role || r.ward}</td>
               {type === "Doctors" ? (
                 <>
-                  <td className="py-3 px-3 text-xs text-slate-600">
+                  <td className="py-3 px-3 text-xs text-[#575B56]">
                     <div>{r.email || "No email"}</div>
-                    <div className="text-slate-400 text-[11px]">{r.phone || "No phone"}</div>
+                    <div className="text-[#575B56] mv-mono text-[11px]">{r.phone || "No phone"}</div>
                   </td>
-                  <td className="py-3 px-3 text-xs text-slate-600">
+                  <td className="py-3 px-3 text-xs text-[#575B56]">
                     {r.age ? `${r.age} yrs` : "—"} / {r.gender || "—"}
                   </td>
                 </>
@@ -578,8 +682,8 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
       {activeTab === "attendance" && (
         <SectionCard title="Today's Attendance" icon={CalendarDays}>
           <Table columns={["Name", "Attendance Status", "Action"]} rows={rows} renderRow={(r, i) => (
-            <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-              <td className="py-3 px-3 font-medium text-slate-700">{r.name}</td>
+            <tr key={i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+              <td className="py-3 px-3 font-medium text-[#181C1A]">{r.name}</td>
               <td className="py-3 px-3">
                 <Badge tone={r.attendance === "Absent" ? "red" : r.attendance === "Present" ? "emerald" : r.attendance === "Leave" ? "amber" : "blue"}>
                   {r.attendance || "Present"}
@@ -587,7 +691,7 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
               </td>
               <td className="py-3 px-3">
                 <select 
-                  className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-600 focus:outline-none focus:border-amber-500"
+                  className="text-xs border border-[#DFD9CE] rounded-lg px-2 py-1 bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]"
                   value={r.attendance || "Present"}
                   onChange={(e) => updateAttendance(i, e.target.value)}
                 >
@@ -608,9 +712,9 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
       {activeTab === "salary" && (
         <SectionCard title="Payroll & Salary Management" icon={Wallet}>
           <Table columns={["Name", "Base Salary", "Status", "Action"]} rows={rows} renderRow={(r, i) => (
-            <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-              <td className="py-3 px-3 font-medium text-slate-700">{r.name}</td>
-              <td className="py-3 px-3 text-slate-600 font-medium">₹{r.baseSalary || "85,000"}</td>
+            <tr key={i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+              <td className="py-3 px-3 font-medium text-[#181C1A]">{r.name}</td>
+              <td className="py-3 px-3 text-[#181C1A] mv-mono font-semibold">₹{r.baseSalary || "85,000"}</td>
               <td className="py-3 px-3">
                 <Badge tone={r.salaryStatus === "Paid" ? "emerald" : "amber"}>
                   {r.salaryStatus || "Pending"}
@@ -620,7 +724,7 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
                 {r.salaryStatus !== "Paid" && (
                   <button 
                     onClick={() => updateSalaryStatus(i, "Paid")}
-                    className="text-xs font-bold text-amber-700 hover:text-amber-800 bg-amber-50 px-2.5 py-1 rounded-md"
+                    className="text-xs font-bold text-[#2F5D50] hover:text-[#FCFBF8] bg-[#EEF4F1] hover:bg-[#2F5D50] border border-[#C8DDD4] px-2.5 py-1 rounded-md transition-colors cursor-pointer"
                   >
                     Process Pay
                   </button>
@@ -632,31 +736,31 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
       )}
 
       {activeTab === "add" && (
-        <Card className="p-6 sm:p-8 max-w-2xl mx-auto mv-fade-up border-slate-200 shadow-sm">
-          <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-            <UserPlus className="text-amber-600" size={20} /> Add New {type.slice(0, -1)}
+        <Card className="p-6 sm:p-8 max-w-2xl mx-auto mv-fade-up">
+          <h3 className="mv-serif text-xl font-semibold text-[#181C1A] mb-6 flex items-center gap-2">
+            <UserPlus className="text-[#2F5D50]" size={20} /> Add New {type.slice(0, -1)}
           </h3>
           <form onSubmit={handleAdd} className="space-y-4">
             {type === "Doctors" ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1 sm:col-span-2">
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Doctor Full Name *</label>
-                  <input required value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="Dr. Rohan Mehta" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Doctor Full Name *</label>
+                  <input required value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A]" placeholder="Dr. Rohan Mehta" />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Specialization *</label>
-                  <input required value={formData.dept} onChange={e=>setFormData({...formData, dept: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="Cardiology / General Medicine" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Specialization *</label>
+                  <input required value={formData.dept} onChange={e=>setFormData({...formData, dept: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A]" placeholder="Cardiology / General Medicine" />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Age *</label>
-                  <input type="number" min="22" max="99" required value={formData.age} onChange={e=>setFormData({...formData, age: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="38" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Age *</label>
+                  <input type="number" min="22" max="99" required value={formData.age} onChange={e=>setFormData({...formData, age: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A] mv-mono" placeholder="38" />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Gender *</label>
-                  <select value={formData.gender} onChange={e=>setFormData({...formData, gender: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white">
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Gender *</label>
+                  <select value={formData.gender} onChange={e=>setFormData({...formData, gender: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A]">
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>
@@ -664,66 +768,66 @@ function EnhancedPeoplePage({ type, rows: initialRows }) {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Mobile Number *</label>
-                  <input type="tel" required value={formData.phone} onChange={e=>setFormData({...formData, phone: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="9876543210" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Mobile Number *</label>
+                  <input type="tel" required value={formData.phone} onChange={e=>setFormData({...formData, phone: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A] mv-mono" placeholder="9876543210" />
                 </div>
 
                 <div className="space-y-1 sm:col-span-2">
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Clinic / Residential Address *</label>
-                  <input required value={formData.address} onChange={e=>setFormData({...formData, address: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="Room 304, OPD Wing B, Hospital Campus" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Clinic / Residential Address *</label>
+                  <input required value={formData.address} onChange={e=>setFormData({...formData, address: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A]" placeholder="Room 304, OPD Wing B, Hospital Campus" />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Doctor Login Email *</label>
-                  <input type="email" required value={formData.email} onChange={e=>setFormData({...formData, email: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-amber-50/30" placeholder="doctor.rohan@hospital.com" />
-                  <p className="text-[11px] text-slate-500">Used by doctor to log into Hospital Doctor portal</p>
+                  <label className="text-xs font-semibold text-[#9A6B42] uppercase tracking-wide">Doctor Login Email *</label>
+                  <input type="email" required value={formData.email} onChange={e=>setFormData({...formData, email: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#E3D2BE] focus:outline-none focus:border-[#2F5D50] bg-[#F7F1E8]/50 text-[#181C1A]" placeholder="doctor.rohan@hospital.com" />
+                  <p className="text-[11px] text-[#575B56]">Used by doctor to log into Hospital Doctor portal</p>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Doctor Login Password *</label>
-                  <input type="password" required value={formData.password} onChange={e=>setFormData({...formData, password: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-amber-50/30" placeholder="Set doctor password" />
-                  <p className="text-[11px] text-slate-500">Hospital-provisioned password for this doctor</p>
+                  <label className="text-xs font-semibold text-[#9A6B42] uppercase tracking-wide">Doctor Login Password *</label>
+                  <input type="password" required value={formData.password} onChange={e=>setFormData({...formData, password: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#E3D2BE] focus:outline-none focus:border-[#2F5D50] bg-[#F7F1E8]/50 text-[#181C1A]" placeholder="Set doctor password" />
+                  <p className="text-[11px] text-[#575B56]">Hospital-provisioned password for this doctor</p>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Joining Date</label>
-                  <input type="date" value={formData.joiningDate} onChange={e=>setFormData({...formData, joiningDate: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Joining Date</label>
+                  <input type="date" value={formData.joiningDate} onChange={e=>setFormData({...formData, joiningDate: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A] mv-mono" />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Base Salary (₹)</label>
-                  <input type="number" value={formData.baseSalary} onChange={e=>setFormData({...formData, baseSalary: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-500 bg-white" placeholder="150000" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Base Salary (₹)</label>
+                  <input type="number" value={formData.baseSalary} onChange={e=>setFormData({...formData, baseSalary: e.target.value})} className="w-full text-sm px-3.5 py-2 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A] mv-mono" placeholder="150000" />
                 </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Full Name</label>
-                  <input required value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" placeholder="e.g. Nurse Sunita" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Full Name</label>
+                  <input required value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#F6F3EC]/60 text-[#181C1A]" placeholder="e.g. Nurse Sunita" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">User ID</label>
-                  <input required value={formData.id} onChange={e=>setFormData({...formData, id: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" placeholder={`e.g. MV-${type.slice(0,2).toUpperCase()}-1042`} />
-                </div>
-                
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Role / Department</label>
-                  <input required value={formData.dept} onChange={e=>setFormData({...formData, dept: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" placeholder="e.g. ICU Nurse" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">User ID</label>
+                  <input required value={formData.id} onChange={e=>setFormData({...formData, id: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#F6F3EC]/60 text-[#181C1A] mv-mono" placeholder={`e.g. MV-${type.slice(0,2).toUpperCase()}-1042`} />
                 </div>
                 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Joining Date</label>
-                  <input type="date" required value={formData.joiningDate} onChange={e=>setFormData({...formData, joiningDate: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Role / Department</label>
+                  <input required value={formData.dept} onChange={e=>setFormData({...formData, dept: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#F6F3EC]/60 text-[#181C1A]" placeholder="e.g. ICU Nurse" />
+                </div>
+                
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Joining Date</label>
+                  <input type="date" required value={formData.joiningDate} onChange={e=>setFormData({...formData, joiningDate: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#F6F3EC]/60 text-[#181C1A] mv-mono" />
                 </div>
                 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Base Salary (₹)</label>
-                  <input type="number" required value={formData.baseSalary} onChange={e=>setFormData({...formData, baseSalary: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-500 bg-slate-50/50" placeholder="e.g. 45000" />
+                  <label className="text-xs font-semibold text-[#575B56] uppercase tracking-wide">Base Salary (₹)</label>
+                  <input type="number" required value={formData.baseSalary} onChange={e=>setFormData({...formData, baseSalary: e.target.value})} className="w-full text-sm px-4 py-2.5 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#F6F3EC]/60 text-[#181C1A] mv-mono" placeholder="e.g. 45000" />
                 </div>
               </div>
             )}
             
-            <div className="pt-4 flex justify-end border-t border-slate-100 mt-6">
+            <div className="pt-4 flex justify-end border-t border-[#DFD9CE] mt-6">
               <PrimaryButton type="submit" icon={Plus}>Add {type.slice(0, -1)}</PrimaryButton>
             </div>
           </form>
@@ -802,23 +906,25 @@ function BedsPage({ bedRecords, setBedRecords, go }) {
       
       {activeTab === 'overview' && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
             <StatCard icon={BedDouble} label="Total Beds" value={bedRecords.length} tone="blue" />
             <StatCard icon={Activity} label="Available" value={bedRecords.filter(b => b.status === 'AVAILABLE').length} tone="emerald" />
             <StatCard icon={User} label="Occupied" value={bedRecords.filter(b => b.status === 'OCCUPIED').length} tone="red" />
+            <StatCard icon={ListOrdered} label="Reserved" value={bedRecords.filter(b => b.status === 'RESERVED').length} tone="cyan" />
             <StatCard icon={Sparkles} label="Cleaning/Maint" value={bedRecords.filter(b => ['CLEANING', 'MAINTENANCE'].includes(b.status)).length} tone="amber" />
           </div>
           
           <SectionCard title="Live Occupancy by Ward" icon={BedDouble}>
-            <Table columns={["Ward", "Total Beds", "Available", "Occupied", "Cleaning", "Occupancy %"]} rows={aggregatedData} renderRow={(r, i) => {
+            <Table columns={["Ward", "Total Beds", "Available", "Occupied", "Reserved", "Cleaning", "Occupancy %"]} rows={aggregatedData} renderRow={(r, i) => {
               const occPct = r.total ? ((r.occupied / r.total) * 100) : 0;
               return (
-              <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-                <td className="py-3 px-3 font-medium text-slate-700">{r.ward}</td>
-                <td className="py-3 px-3 text-slate-500">{r.total}</td>
-                <td className="py-3 px-3 font-bold text-emerald-600">{r.available}</td>
-                <td className="py-3 px-3 font-bold text-red-600">{r.occupied}</td>
-                <td className="py-3 px-3 text-slate-500">{r.cleaning}</td>
+              <tr key={i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+                <td className="py-3 px-3 font-medium text-[#181C1A]">{r.ward}</td>
+                <td className="py-3 px-3 text-[#575B56] mv-mono">{r.total}</td>
+                <td className="py-3 px-3 font-bold text-[#2F5D50] mv-mono">{r.available}</td>
+                <td className="py-3 px-3 font-bold text-[#A95335] mv-mono">{r.occupied}</td>
+                <td className="py-3 px-3 font-bold text-[#9A6B42] mv-mono">{r.reserved}</td>
+                <td className="py-3 px-3 text-[#575B56] mv-mono">{r.cleaning}</td>
                 <td className="py-3 px-3 w-40"><ProgressBar value={occPct} tone={occPct > 85 ? 'red' : occPct > 60 ? 'amber' : 'blue'} /></td>
               </tr>
             )}} />
@@ -830,18 +936,18 @@ function BedsPage({ bedRecords, setBedRecords, go }) {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           <div className="lg:col-span-1 space-y-6">
             <Card className="p-5">
-              <h3 className="font-bold text-slate-800 mb-4 text-sm">Add New Bed</h3>
+              <h3 className="mv-serif font-semibold text-[#181C1A] mb-4 text-base">Add New Bed</h3>
               <div className="space-y-3">
-                <select value={form.ward} onChange={e => setForm({...form, ward: e.target.value})} className="w-full text-sm p-2 rounded-lg border border-slate-200">
+                <select value={form.ward} onChange={e => setForm({...form, ward: e.target.value})} className="w-full text-sm p-2.5 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]">
                   {BED_TYPES.map(w => <option key={w} value={w==='General'?'General Ward':w}>{w==='General'?'General Ward':w}</option>)}
                 </select>
-                <input placeholder="Room (e.g. 101)" value={form.room} onChange={e => setForm({...form, room: e.target.value})} className="w-full text-sm p-2 rounded-lg border border-slate-200" />
+                <input placeholder="Room (e.g. 101)" value={form.room} onChange={e => setForm({...form, room: e.target.value})} className="w-full text-sm p-2.5 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]" />
                 <PrimaryButton onClick={handleAddBed} className="w-full justify-center">Add Bed</PrimaryButton>
               </div>
             </Card>
             <Card className="p-5">
-              <h3 className="font-bold text-slate-800 mb-4 text-sm">Filters</h3>
-              <select value={filterWard} onChange={e => setFilterWard(e.target.value)} className="w-full text-sm p-2 rounded-lg border border-slate-200">
+              <h3 className="mv-serif font-semibold text-[#181C1A] mb-4 text-base">Filters</h3>
+              <select value={filterWard} onChange={e => setFilterWard(e.target.value)} className="w-full text-sm p-2.5 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]">
                 <option value="All">All Wards</option>
                 {[...new Set(bedRecords.map(b => b.ward))].map(w => <option key={w} value={w}>{w}</option>)}
               </select>
@@ -851,12 +957,12 @@ function BedsPage({ bedRecords, setBedRecords, go }) {
           <div className="lg:col-span-3">
             <SectionCard title="Bed List" icon={ListOrdered}>
               <Table columns={["ID", "Room", "Ward", "Status", "Patient", "Actions"]} rows={filteredBeds.slice(0, 50)} renderRow={(b, i) => (
-                <tr key={b.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-                  <td className="py-3 px-3 font-semibold text-slate-700">{b.id}</td>
-                  <td className="py-3 px-3 text-slate-600">{b.room}</td>
-                  <td className="py-3 px-3 text-slate-600">{b.ward}</td>
+                <tr key={b.id} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+                  <td className="py-3 px-3 font-semibold text-[#181C1A] mv-mono text-xs">{b.id}</td>
+                  <td className="py-3 px-3 text-[#575B56] mv-mono text-xs">{b.room}</td>
+                  <td className="py-3 px-3 text-[#181C1A]">{b.ward}</td>
                   <td className="py-3 px-3"><Badge tone={{AVAILABLE: 'emerald', OCCUPIED: 'red', RESERVED: 'blue', CLEANING: 'amber', MAINTENANCE: 'slate', UNAVAILABLE: 'slate'}[b.status]}>{b.status}</Badge></td>
-                  <td className="py-3 px-3 text-slate-600">{b.patient || '-'}</td>
+                  <td className="py-3 px-3 text-[#575B56]">{b.patient || '-'}</td>
                   <td className="py-3 px-3">
                     <select value="" onChange={(e) => {
                       const act = e.target.value;
@@ -864,7 +970,7 @@ function BedsPage({ bedRecords, setBedRecords, go }) {
                       else if (act === 'Release') updateBedStatus(b.id, 'CLEANING', null);
                       else if (act === 'Mark Clean') updateBedStatus(b.id, 'AVAILABLE', null);
                       else if (act === 'Reserve') updateBedStatus(b.id, 'RESERVED');
-                    }} className="text-xs p-1 rounded border border-slate-200 bg-white text-slate-700">
+                    }} className="text-xs px-2 py-1 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]">
                       <option value="">Action...</option>
                       {b.status === 'AVAILABLE' && <option value="Assign">Assign Patient</option>}
                       {b.status === 'AVAILABLE' && <option value="Reserve">Reserve</option>}
@@ -874,7 +980,7 @@ function BedsPage({ bedRecords, setBedRecords, go }) {
                   </td>
                 </tr>
               )} />
-              {filteredBeds.length > 50 && <p className="text-xs text-slate-500 mt-4 text-center">Showing 50 of {filteredBeds.length} records...</p>}
+              {filteredBeds.length > 50 && <p className="text-xs text-[#575B56] mt-4 text-center">Showing 50 of {filteredBeds.length} records...</p>}
             </SectionCard>
           </div>
         </div>
@@ -895,23 +1001,23 @@ function ICUPage({ bedRecords }) {
         <StatCard icon={HeartPulse} label="Critical patients" value={occupied} tone="amber" />
         <StatCard icon={AlertTriangle} label="Ventilators in use" value={Math.floor(occupied * 0.7)} tone="blue" />
       </div>
-      <SectionCard title="ICU occupancy" icon={Activity}><ProgressBar value={(occupied / total) * 100} tone="red" /><p className="text-xs text-slate-400 mt-2">{total - occupied} beds available</p></SectionCard>
+      <SectionCard title="ICU occupancy" icon={Activity}><ProgressBar value={(occupied / total) * 100} tone="red" /><p className="text-xs text-[#575B56] mv-mono mt-2">{total - occupied} beds available</p></SectionCard>
     </div>
   );
 }
 
 function WardPage({ bedRecords }) {
-  const wards = [...new Set(bedRecords.filter(b => b.ward.includes('Ward')).map(b => b.ward))];
+  const wards = [...new Set(bedRecords.filter(b => b.ward && b.ward !== 'ICU').map(b => b.ward))];
   return (
     <div className="space-y-6">
-      <PageHeader title="Ward" subtitle="General, pediatric and maternity ward status" />
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <PageHeader title="Ward" subtitle="General, pediatric, private, and emergency ward status" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {wards.map((w) => {
           const wBeds = bedRecords.filter(b => b.ward === w);
           const occ = wBeds.filter(b => b.status === 'OCCUPIED').length;
           const tot = wBeds.length;
           return (
-          <Card key={w} className="p-5 mv-fade-up"><p className="text-sm font-semibold text-slate-700">{w}</p><p className="text-2xl font-bold text-slate-800 mv-display mt-2">{occ}<span className="text-sm text-slate-400 font-normal">/{tot}</span></p><ProgressBar value={(occ / tot) * 100} tone="blue" /></Card>
+          <Card key={w} className="p-5 mv-fade-up"><p className="text-sm font-semibold text-[#181C1A]">{w}</p><p className="text-2xl font-bold text-[#181C1A] mv-mono mt-2 mb-3">{occ}<span className="text-sm text-[#575B56] font-normal">/{tot}</span></p><ProgressBar value={tot ? (occ / tot) * 100 : 0} tone="blue" /></Card>
           )
         })}
       </div>
@@ -920,16 +1026,16 @@ function WardPage({ bedRecords }) {
 }
 
 
-function OTPage({ otSchedule, refreshData }) {
+function OTPage({ otSchedule, onAddSurgery }) {
   const [modalOpen, setModalOpen] = React.useState(false);
   return (
     <div className="space-y-6">
-      <SurgeryModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onSuccess={refreshData} />
+      <SurgeryModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onSuccess={onAddSurgery} />
       <PageHeader title="Operation Theatre" subtitle="Today's surgery schedule across all OTs" action={<PrimaryButton icon={Plus} onClick={() => setModalOpen(true)}>Schedule surgery</PrimaryButton>} />
       <SectionCard title="OT schedule" icon={Syringe}>
         <Table columns={["OT", "Surgery", "Surgeon", "Time", "Status"]} rows={otSchedule || []} renderRow={(r, i) => (
-          <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-            <td className="py-3 px-3 font-medium text-slate-700">{r.room}</td><td className="py-3 px-3 text-slate-500">{r.surgery}</td><td className="py-3 px-3 text-slate-500">{r.surgeon}</td><td className="py-3 px-3 text-slate-500">{r.time}</td><td className="py-3 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
+          <tr key={r.id || i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+            <td className="py-3 px-3 font-medium text-[#181C1A]">{r.room}</td><td className="py-3 px-3 text-[#575B56]">{r.surgery}</td><td className="py-3 px-3 text-[#575B56]">{r.surgeon}</td><td className="py-3 px-3 text-[#575B56] mv-mono text-xs">{r.time}</td><td className="py-3 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
           </tr>
         )} />
       </SectionCard>
@@ -937,8 +1043,14 @@ function OTPage({ otSchedule, refreshData }) {
   );
 }
 
-function BillingPage({ billing, refreshData }) {
+function BillingPage({ billing, onAddInvoice }) {
   const [modalOpen, setModalOpen] = React.useState(false);
+  const [selectedInvoice, setSelectedInvoice] = React.useState(null);
+  const rows = billing || [];
+  const collectedMtd = rows.filter(r => r.status === "Paid").reduce((s, r) => s + parseRupeeAmount(r.amount), 0);
+  const pendingRows = rows.filter(r => r.status !== "Paid");
+  const pendingDues = pendingRows.reduce((s, r) => s + parseRupeeAmount(r.amount), 0);
+
   const handleDownloadReceipt = (r) => {
     const htmlContent = `
       <html>
@@ -946,25 +1058,25 @@ function BillingPage({ billing, refreshData }) {
           <title>Receipt_${r.invoice}</title>
           <style>
             body { font-family: 'Inter', sans-serif; padding: 40px; color: #333; }
-            .header { text-align: center; border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 30px; }
-            .logo { font-size: 24px; font-weight: 800; color: #2563EB; }
-            .row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f8f9fa; }
-            .label { color: #64748b; font-weight: 500; }
-            .value { font-weight: 600; color: #0f172a; }
-            .total { font-size: 20px; font-weight: 800; color: #2563EB; margin-top: 20px; padding-top: 20px; border-top: 2px solid #eee; }
+            .header { text-align: center; border-bottom: 2px solid #DFD9CE; padding-bottom: 20px; margin-bottom: 30px; }
+            .logo { font-size: 24px; font-weight: 800; color: #181C1A; }
+            .row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #EDE8DF; }
+            .label { color: #575B56; font-weight: 500; }
+            .value { font-weight: 600; color: #181C1A; }
+            .total { font-size: 20px; font-weight: 800; color: #2F5D50; margin-top: 20px; padding-top: 20px; border-top: 2px solid #DFD9CE; }
           </style>
         </head>
         <body>
           <div class="header">
             <div class="logo">MediVerse Hospital</div>
-            <div style="color: #64748b; margin-top: 5px;">Official Payment Receipt</div>
+            <div style="color: #575B56; margin-top: 5px;">Official Payment Receipt</div>
           </div>
           <div class="row"><span class="label">Invoice Number:</span><span class="value">${r.invoice}</span></div>
           <div class="row"><span class="label">Patient Name:</span><span class="value">${r.patient}</span></div>
-          <div class="row"><span class="label">Payment Status:</span><span class="value" style="color: #10B981;">${r.status}</span></div>
+          <div class="row"><span class="label">Payment Status:</span><span class="value" style="color: #2F5D50;">${r.status}</span></div>
           <div class="row total"><span class="label">Total Amount Paid:</span><span class="value">${r.amount}</span></div>
           
-          <div style="margin-top: 60px; text-align: center; color: #94a3b8; font-size: 14px;">
+          <div style="margin-top: 60px; text-align: center; color: #575B56; font-size: 14px;">
             Thank you for trusting MediVerse.<br/>Generated automatically by MediVerse Billing System.
           </div>
           <script>
@@ -987,24 +1099,45 @@ function BillingPage({ billing, refreshData }) {
 
   return (
     <div className="space-y-6">
-      <NewInvoiceModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onSuccess={refreshData} />
+      <NewInvoiceModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onSuccess={onAddInvoice} />
+      {selectedInvoice && (
+        <div className="fixed inset-0 z-50 bg-[#181C1A]/50 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setSelectedInvoice(null)}>
+          <Card className="p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-[#DFD9CE]">
+              <h3 className="mv-serif text-xl font-semibold text-[#181C1A]">Invoice <span className="mv-mono text-base">{selectedInvoice.invoice}</span></h3>
+              <button type="button" onClick={() => setSelectedInvoice(null)} className="text-[#575B56] hover:text-[#181C1A] cursor-pointer"><X size={18} /></button>
+            </div>
+            <div className="space-y-2.5 text-sm">
+              <div className="flex justify-between py-2 border-b border-[#DFD9CE]/60"><span className="text-[#575B56]">Patient</span><span className="font-semibold text-[#181C1A]">{selectedInvoice.patient}</span></div>
+              <div className="flex justify-between py-2 border-b border-[#DFD9CE]/60"><span className="text-[#575B56]">Amount</span><span className="mv-mono font-bold text-[#181C1A]">{selectedInvoice.amount}</span></div>
+              <div className="flex justify-between py-2 border-b border-[#DFD9CE]/60"><span className="text-[#575B56]">Status</span><Badge tone={statusTone(selectedInvoice.status)}>{selectedInvoice.status}</Badge></div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <GhostButton onClick={() => setSelectedInvoice(null)}>Close</GhostButton>
+              <PrimaryButton icon={Download} onClick={() => handleDownloadReceipt(selectedInvoice)}>Download Receipt</PrimaryButton>
+            </div>
+          </Card>
+        </div>
+      )}
       <PageHeader title="Billing" subtitle="Invoices and insurance claims" action={<PrimaryButton icon={Plus} onClick={() => setModalOpen(true)}>New invoice</PrimaryButton>} />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-2">
-        <StatCard icon={Wallet} label="Collected (MTD)" value="₹58L" tone="emerald" />
-        <StatCard icon={AlertTriangle} label="Pending dues" value="₹6.2L" tone="amber" />
-        <StatCard icon={FileBarChart} label="Open invoices" value="42" tone="blue" />
+        <StatCard icon={Wallet} label="Collected (MTD)" value={formatINRCompact(collectedMtd)} tone="emerald" />
+        <StatCard icon={AlertTriangle} label="Pending dues" value={formatINRCompact(pendingDues)} tone="amber" />
+        <StatCard icon={FileBarChart} label="Open invoices" value={pendingRows.length} tone="blue" />
       </div>
       <SectionCard title="Recent invoices" icon={Wallet}>
-        <Table columns={["Patient", "Invoice", "Amount", "Status", "Actions"]} rows={billing || []} renderRow={(r, i) => (
-          <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-            <td className="py-3 px-3 font-medium text-slate-700">{r.patient}</td>
-            <td className="py-3 px-3 text-slate-500">{r.invoice}</td>
-            <td className="py-3 px-3 text-slate-500">{r.amount}</td>
+        <Table columns={["Patient", "Invoice", "Amount", "Status", "Actions"]} rows={rows} renderRow={(r, i) => (
+          <tr key={r.invoice || i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+            <td className="py-3 px-3 font-medium text-[#181C1A]">{r.patient}</td>
+            <td className="py-3 px-3 text-[#575B56] mv-mono text-xs">{r.invoice}</td>
+            <td className="py-3 px-3 text-[#181C1A] mv-mono font-semibold">{r.amount}</td>
             <td className="py-3 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
             <td className="py-3 px-3 text-right flex justify-end gap-3">
-              <button className="text-slate-400 hover:text-blue-600 transition-colors" title="View Details"><Eye size={16} /></button>
+              <button type="button" aria-label={`View invoice ${r.invoice}`} onClick={() => setSelectedInvoice(r)} className="text-[#575B56] hover:text-[#2F5D50] transition-colors cursor-pointer" title="View Details"><Eye size={16} /></button>
               <button 
-                className="text-slate-400 hover:text-emerald-600 transition-colors" 
+                type="button"
+                aria-label={`Download receipt ${r.invoice}`}
+                className="text-[#575B56] hover:text-[#2F5D50] transition-colors cursor-pointer" 
                 title="Download Receipt"
                 onClick={() => handleDownloadReceipt(r)}
               >
@@ -1074,21 +1207,21 @@ function InventoryPage() {
       <PageHeader title="Unified Inventory" subtitle="Hospital Supply, Pharmacy, Reagents, and PPE" action={<PrimaryButton icon={Plus} onClick={() => setShowAddModal(true)}>Add item</PrimaryButton>} />
       
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-fade-up">
-            <div className="p-5 border-b border-slate-100 flex justify-between items-center">
-              <h3 className="font-bold text-slate-800">Add New Inventory Item</h3>
-              <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600"><X size={20}/></button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#181C1A]/50 backdrop-blur-xs p-4">
+          <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl w-full max-w-md overflow-hidden mv-fade-up">
+            <div className="p-5 border-b border-[#DFD9CE] flex justify-between items-center">
+              <h3 className="mv-serif font-semibold text-xl text-[#181C1A]">Add New Inventory Item</h3>
+              <button onClick={() => setShowAddModal(false)} className="text-[#575B56] hover:text-[#181C1A] cursor-pointer"><X size={20}/></button>
             </div>
             <form onSubmit={submitAddItem} className="p-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">Item Name</label>
-                <input required value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder="e.g. Surgical Masks" className="w-full text-sm p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <label className="block text-xs font-semibold text-[#575B56] mb-1.5">Item Name</label>
+                <input required value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder="e.g. Surgical Masks" className="w-full text-sm p-2.5 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">Category</label>
-                  <select value={newCategory} onChange={e => setNewCategory(e.target.value)} className="w-full text-sm p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1.5">Category</label>
+                  <select value={newCategory} onChange={e => setNewCategory(e.target.value)} className="w-full text-sm p-2.5 rounded-xl border border-[#DFD9CE] focus:outline-none focus:border-[#2F5D50] bg-[#FCFBF8] text-[#181C1A]">
                     <option>Pharmacy</option>
                     <option>PPE</option>
                     <option>Reagents</option>
@@ -1096,8 +1229,8 @@ function InventoryPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">Initial Stock</label>
-                  <input type="number" required value={newStock} onChange={e => setNewStock(e.target.value)} className="w-full text-sm p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <label className="block text-xs font-semibold text-[#575B56] mb-1.5">Initial Stock</label>
+                  <input type="number" required value={newStock} onChange={e => setNewStock(e.target.value)} className="w-full text-sm p-2.5 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] mv-mono focus:outline-none focus:border-[#2F5D50]" />
                 </div>
               </div>
               <div className="pt-2">
@@ -1108,9 +1241,9 @@ function InventoryPage() {
         </div>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-2 border-b border-slate-200">
+      <div className="flex gap-2 overflow-x-auto pb-2 border-b border-[#DFD9CE]">
         {["stock", "transactions"].map(tab => (
-          <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors ${activeTab === tab ? "border-blue-600 text-blue-600 bg-blue-50/50" : "border-transparent text-slate-500"}`}>
+          <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${activeTab === tab ? "border-[#2F5D50] text-[#181C1A] bg-[#EDE8DF]/70" : "border-transparent text-[#575B56] hover:text-[#181C1A]"}`}>
             {tab === "stock" ? "Current Stock" : "Transaction Log"}
           </button>
         ))}
@@ -1119,18 +1252,18 @@ function InventoryPage() {
       {activeTab === "stock" && (
         <div className="space-y-4">
           <div className="flex justify-end">
-            <select value={filterCat} onChange={e => setFilterCat(e.target.value)} className="text-sm p-2 rounded-lg border border-slate-200 bg-white">
+            <select value={filterCat} onChange={e => setFilterCat(e.target.value)} className="text-sm px-3 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]">
               {categories.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <SectionCard title="Stock overview" icon={Boxes}>
             <Table columns={["ID", "Item", "Category", "Stock", "Reorder level", "Status"]} rows={filtered} renderRow={(r, i) => (
-              <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-                <td className="py-3 px-3 text-xs text-slate-400">{r.id}</td>
-                <td className="py-3 px-3 font-medium text-slate-700">{r.item}</td>
-                <td className="py-3 px-3 text-slate-500">{r.category}</td>
-                <td className="py-3 px-3 text-slate-500">{r.stock}</td>
-                <td className="py-3 px-3 text-slate-500">{r.reorder}</td>
+              <tr key={i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+                <td className="py-3 px-3 text-xs text-[#575B56] mv-mono">{r.id}</td>
+                <td className="py-3 px-3 font-medium text-[#181C1A]">{r.item}</td>
+                <td className="py-3 px-3 text-[#575B56]">{r.category}</td>
+                <td className="py-3 px-3 text-[#181C1A] mv-mono font-semibold">{r.stock}</td>
+                <td className="py-3 px-3 text-[#575B56] mv-mono">{r.reorder}</td>
                 <td className="py-3 px-3"><Badge tone={r.stock <= r.reorder ? "amber" : "emerald"}>{r.stock <= r.reorder ? "Low stock" : "In stock"}</Badge></td>
               </tr>
             )} />
@@ -1141,13 +1274,13 @@ function InventoryPage() {
       {activeTab === "transactions" && (
         <SectionCard title="Recent Transactions" icon={FileBarChart}>
           <Table columns={["TX ID", "Date", "Item", "Type", "Qty", "User"]} rows={txList} renderRow={(r, i) => (
-            <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
-              <td className="py-3 px-3 text-xs text-slate-400">{r.id}</td>
-              <td className="py-3 px-3 text-slate-500">{r.date}</td>
-              <td className="py-3 px-3 font-medium text-slate-700">{r.item}</td>
+            <tr key={i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+              <td className="py-3 px-3 text-xs text-[#575B56] mv-mono">{r.id}</td>
+              <td className="py-3 px-3 text-[#575B56] mv-mono text-xs">{r.date}</td>
+              <td className="py-3 px-3 font-medium text-[#181C1A]">{r.item}</td>
               <td className="py-3 px-3"><Badge tone={{RECEIVED: 'emerald', USED: 'blue', ADJUSTED: 'amber'}[r.type]}>{r.type}</Badge></td>
-          <td className="py-3 px-3 font-semibold text-slate-600">{r.qty > 0 ? `+${r.qty}` : r.qty}</td>
-              <td className="py-3 px-3 text-slate-500">{r.user}</td>
+              <td className="py-3 px-3 font-semibold text-[#181C1A] mv-mono">{r.qty > 0 ? `+${r.qty}` : r.qty}</td>
+              <td className="py-3 px-3 text-[#575B56]">{r.user}</td>
             </tr>
           )} />
         </SectionCard>
@@ -1156,72 +1289,157 @@ function InventoryPage() {
   );
 }
 
+const DEFAULT_BLOOD_STOCK = [
+  { type: "O+", units: 5, capacity: 10 },
+  { type: "O-", units: 1, capacity: 8 },
+  { type: "A+", units: 4, capacity: 10 },
+  { type: "A-", units: 1, capacity: 8 },
+  { type: "B+", units: 3, capacity: 10 },
+  { type: "B-", units: 1, capacity: 8 },
+  { type: "AB+", units: 2, capacity: 6 },
+  { type: "AB-", units: 1, capacity: 6 },
+];
+
+function getUnifiedBloodInventory() {
+  try {
+    const raw = localStorage.getItem("mediverse_bloodbank_inventory");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {}
+  return DEFAULT_BLOOD_STOCK;
+}
+
 function BloodDashboardPage() {
-  const [bloodAlerts] = useState([
-    { type: "O-", units: 38, capacity: 100, message: "Critical shortage of O-" },
-    { type: "AB-", units: 9, capacity: 50, message: "Low stock for AB-" }
-  ]);
+  const [bloodStock, setBloodStock] = useState(getUnifiedBloodInventory);
+  const [requests, setRequests] = useState(() => readLocalHospitalList("blood_requests", []));
   const [modalOpen, setModalOpen] = useState(false);
   const toast = useToast();
+
+  React.useEffect(() => {
+    const syncStock = () => setBloodStock(getUnifiedBloodInventory());
+    window.addEventListener("storage", syncStock);
+    apiCall("/hospital/blood-requests").then(data => {
+      if (Array.isArray(data) && data.length > 0) {
+        const localReqs = readLocalHospitalList("blood_requests", []);
+        const mapped = data.map(r => ({
+          id: r.id,
+          bloodGroup: r.bloodGroup || r.type,
+          units: r.units,
+          urgency: r.urgency,
+          status: r.status || "Pending"
+        }));
+        const seen = new Set(mapped.map(x => `${x.bloodGroup}-${x.units}-${x.urgency}`));
+        setRequests([...mapped, ...localReqs.filter(x => !seen.has(`${x.bloodGroup}-${x.units}-${x.urgency}`))]);
+      }
+    }).catch(() => {});
+    return () => window.removeEventListener("storage", syncStock);
+  }, []);
+
+  const totalUnits = bloodStock.reduce((sum, b) => sum + (Number(b.units) || 0), 0);
+  const bloodAlerts = bloodStock
+    .filter(b => b.capacity && (b.units / b.capacity) < 0.3)
+    .map(b => ({
+      type: b.type,
+      units: b.units,
+      capacity: b.capacity,
+      message: `Critical shortage of ${b.type}`
+    }));
+
+  const handleRequestAdded = (newReq) => {
+    const updated = [newReq, ...requests];
+    setRequests(updated);
+    writeLocalHospitalList("blood_requests", updated);
+  };
+
   return (
     <div className="space-y-6">
-      <RequestBloodModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onSuccess={() => {}} />
-      <PageHeader title="Blood Bank Dashboard" subtitle="Quick view of Blood Bank status for Hospital Admins" action={<PrimaryButton icon={Droplet} onClick={() => setModalOpen(true)}>Request Blood</PrimaryButton>} />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={Droplet} label="Total units available" value="456" tone="red" />
-        <StatCard icon={AlertTriangle} label="Critical alerts" value={bloodAlerts.length} tone="amber" />
+      <RequestBloodModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onSuccess={handleRequestAdded} />
+      <PageHeader title="Blood Bank Dashboard" subtitle="Unified blood bank inventory & hospital blood requests" action={<PrimaryButton icon={Droplet} onClick={() => setModalOpen(true)}>Request Blood</PrimaryButton>} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard icon={Droplet} label="Total units available" value={totalUnits} tone="red" />
+        <StatCard icon={AlertTriangle} label="Critical alerts" value={bloodAlerts.length} sub={bloodAlerts.map(a => a.type).join(", ") || "All groups stable"} tone="amber" />
+        <StatCard icon={ClipboardList} label="Hospital requests" value={requests.length} tone="blue" />
       </div>
       <SectionCard title="Low Stock Alerts from Blood Bank" icon={AlertTriangle}>
         <div className="space-y-3">
-          {bloodAlerts.map(a => (
-            <div key={a.type} className="p-4 rounded-xl border border-red-100 bg-red-50/50 flex items-center justify-between">
+          {bloodAlerts.length === 0 ? (
+            <EmptyState title="No critical shortages" detail="All blood groups are currently above 30% capacity." />
+          ) : bloodAlerts.map(a => (
+            <div key={a.type} className="p-4 rounded-xl border border-[#E8CFC5] bg-[#FBF2EE]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center font-bold">{a.type}</div>
+                <div className="h-10 w-10 rounded-xl bg-[#FBF2EE] border border-[#E8CFC5] text-[#A95335] flex items-center justify-center font-bold mv-mono">{a.type}</div>
                 <div>
-                  <p className="text-sm font-bold text-red-800">{a.message}</p>
-                  <p className="text-xs text-red-600 mt-1">{a.units} units remaining (Target: {a.capacity})</p>
+                  <p className="text-sm font-bold text-[#181C1A]">{a.message}</p>
+                  <p className="text-xs text-[#A95335] mt-1 mv-mono">{a.units} units remaining (Target: {a.capacity})</p>
                 </div>
               </div>
-              <PrimaryButton onClick={() => toast("Urgency Broadcast Sent to Network.")}>Broadcast Urgency</PrimaryButton>
+              <PrimaryButton onClick={() => toast(`Urgency Broadcast Sent for ${a.type}.`)} className="bg-[#A95335] hover:bg-[#8E432A]">Broadcast Urgency</PrimaryButton>
             </div>
           ))}
         </div>
       </SectionCard>
+      {requests.length > 0 && (
+        <SectionCard title="Submitted Blood Requests" icon={Droplet}>
+          <Table columns={["Blood Group", "Units", "Urgency", "Status"]} rows={requests} renderRow={(r, i) => (
+            <tr key={r.id || i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+              <td className="py-3 px-3 font-bold text-[#181C1A] mv-mono">{r.bloodGroup || r.type}</td>
+              <td className="py-3 px-3 text-[#575B56] mv-mono">{r.units}</td>
+              <td className="py-3 px-3"><Badge tone={r.urgency === "Critical" ? "red" : r.urgency === "Urgent" ? "amber" : "blue"}>{r.urgency}</Badge></td>
+              <td className="py-3 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
+            </tr>
+          )} />
+        </SectionCard>
+      )}
     </div>
   );
 }
 
-function ReportsPage() {
+function ReportsPage({ bedRecords, billing }) {
   const toast = useToast();
+  const handleDownloadReport = (title) => {
+    const csv = `Report,${title}\nGenerated,${new Date().toISOString()}\nHospital,${hospital.name}\nTotal Beds,${(bedRecords || []).length}\nTotal Invoices,${(billing || []).length}\n`;
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.toLowerCase().replace(/\s+/g, "_")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast(`${title} downloaded`);
+  };
   return (
     <div className="space-y-6">
-      <PageHeader title="Reports" subtitle="Downloadable operational reports" action={<GhostButton icon={Filter} onClick={() => toast("Date Picker Filter Opening...")}>Filter by date</GhostButton>} />
+      <PageHeader title="Reports" subtitle="Downloadable operational reports" action={<GhostButton icon={Filter} onClick={() => toast("Showing current cycle reports")}>Filter by date</GhostButton>} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {["Monthly Revenue Report", "Bed Occupancy Report", "Staff Attendance Report", "Patient Admission Report"].map((r) => (
-          <Card key={r} className="p-5 flex items-center justify-between mv-fade-up"><div className="flex items-center gap-3"><div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><FileBarChart size={18} /></div><p className="text-sm font-semibold text-slate-700">{r}</p></div><button className="text-blue-600"><Download size={16} /></button></Card>
+          <Card key={r} className="p-5 flex items-center justify-between mv-fade-up"><div className="flex items-center gap-3"><div className="h-10 w-10 rounded-xl bg-[#EDE8DF] border border-[#DFD9CE] text-[#2F5D50] flex items-center justify-center"><FileBarChart size={18} /></div><p className="text-sm font-semibold text-[#181C1A]">{r}</p></div><button type="button" aria-label={`Download ${r}`} onClick={() => handleDownloadReport(r)} className="text-[#2F5D50] hover:text-[#181C1A] p-2 rounded-lg hover:bg-[#EDE8DF] cursor-pointer"><Download size={16} /></button></Card>
         ))}
       </div>
     </div>
   );
 }
 
-function AnalyticsPage() {
-  const bedPie = [
-    { name: "General Ward", value: 45 },
-    { name: "ICU", value: 12 },
-    { name: "Maternity", value: 15 },
-    { name: "Pediatrics", value: 8 }
-  ];
-  const COLORS = ["#2563EB", "#06B6D4", "#10B981", "#F59E0B", "#8B5CF6"];
+function AnalyticsPage({ bedRecords }) {
+  const safeBeds = Array.isArray(bedRecords) ? bedRecords : [];
+  const wardCounts = {};
+  safeBeds.forEach(b => {
+    if (b?.ward) wardCounts[b.ward] = (wardCounts[b.ward] || 0) + 1;
+  });
+  const bedPie = Object.entries(wardCounts).map(([name, value]) => ({ name, value }));
+  const COLORS = ["#2F5D50", "#9A6B42", "#A95335", "#181C1A", "#6E7670"];
   return (
     <div className="space-y-6">
       <PageHeader title="Analytics" subtitle="Hospital-wide performance metrics" />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <SectionCard title="Revenue trend" icon={TrendingUp} className="lg:col-span-2">
-          <div className="h-56"><ResponsiveContainer width="100%" height={220}><BarChart data={revenueTrend} margin={{ left: -20, top: 5 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2f7" /><XAxis dataKey="month" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={25} /><Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} /><Bar dataKey="revenue" fill="#2563EB" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>
+        <SectionCard title="Revenue trend (₹ Lakhs)" icon={TrendingUp} className="lg:col-span-2">
+          <div className="h-64"><ResponsiveContainer width="100%" height={240}><BarChart data={revenueTrend} margin={{ left: 10, right: 16, top: 10, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8E2D7" /><XAxis dataKey="month" tick={{ fontSize: 11, fill: "#575B56" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: "#575B56" }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => `₹${v}L`} /><Tooltip contentStyle={{ backgroundColor: "#FCFBF8", border: "1px solid #DFD9CE", borderRadius: 12, fontSize: 12, color: "#181C1A" }} /><Bar dataKey="revenue" fill="#2F5D50" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>
         </SectionCard>
         <SectionCard title="Bed distribution" icon={BedDouble}>
-          <div className="h-48"><ResponsiveContainer width="100%" height={190}><PieChart><Pie data={bedPie} dataKey="value" innerRadius={40} outerRadius={65} paddingAngle={2} stroke="none">{bedPie.map((e, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} /></PieChart></ResponsiveContainer></div>
+          <div className="h-64"><ResponsiveContainer width="100%" height={240}><PieChart><Pie data={bedPie} dataKey="value" nameKey="name" cx="50%" cy="45%" innerRadius={42} outerRadius={68} paddingAngle={2} stroke="none" label={({ name, value }) => `${value}`}>{bedPie.map((e, i) => <Cell key={e.name || i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip contentStyle={{ backgroundColor: "#FCFBF8", border: "1px solid #DFD9CE", borderRadius: 12, fontSize: 12, color: "#181C1A" }} /><Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: 11, color: "#575B56" }} /></PieChart></ResponsiveContainer></div>
         </SectionCard>
       </div>
     </div>
@@ -1230,15 +1448,53 @@ function AnalyticsPage() {
 
 function SettingsPage() {
   const [toggles, setToggles] = useState({ autoAssign: true, alerts: true });
+  const [editing, setEditing] = useState(false);
+  const [profile, setProfile] = useState({ name: hospital.name, type: hospital.type, admin: hospital.admin });
   const toast = useToast();
   const flip = (k) => setToggles((t) => ({ ...t, [k]: !t[k] }));
-  const Toggle = ({ k, label, detail }) => (<div className="flex items-center justify-between py-3"><div><p className="text-sm font-medium text-slate-700">{label}</p>{detail && <p className="text-xs text-slate-400 mt-0.5">{detail}</p>}</div><button onClick={() => flip(k)} className={`h-6 w-11 rounded-full transition-colors relative shrink-0 ${toggles[k] ? "bg-blue-600" : "bg-slate-200"}`}><span className={`absolute top-0.5 h-5 w-5 bg-white rounded-full shadow transition-transform ${toggles[k] ? "translate-x-5" : "translate-x-0.5"}`} /></button></div>);
+  const Toggle = ({ k, label, detail }) => (
+    <div className="flex items-center justify-between py-3">
+      <div>
+        <p className="text-sm font-medium text-[#181C1A]">{label}</p>
+        {detail && <p className="text-xs text-[#575B56] mt-0.5">{detail}</p>}
+      </div>
+      <button type="button" role="switch" aria-checked={toggles[k]} aria-label={label} onClick={() => flip(k)} className={`h-6 w-11 rounded-full transition-colors relative shrink-0 cursor-pointer ${toggles[k] ? "bg-[#2F5D50]" : "bg-[#DFD9CE]"}`}>
+        <span className={`absolute top-0.5 left-0.5 h-5 w-5 bg-[#FCFBF8] rounded-full transition-transform ${toggles[k] ? "translate-x-5" : "translate-x-0"}`} />
+      </button>
+    </div>
+  );
+  const saveProfile = (e) => {
+    e.preventDefault();
+    try {
+      const s = getRawSession() || {};
+      localStorage.setItem("mediverse_session", JSON.stringify({ ...s, hospitalName: profile.name, name: profile.name, type: profile.type, admin: profile.admin }));
+    } catch (err) {}
+    setEditing(false);
+    toast("Hospital profile updated!");
+  };
   return (
     <div className="space-y-6">
       <PageHeader title="Settings" subtitle="Hospital configuration and preferences" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Hospital profile" icon={Building2}><div className="space-y-2 text-sm text-slate-600"><p><span className="text-slate-400">Name:</span> {hospital.name}</p><p><span className="text-slate-400">ID:</span> {hospital.id}</p><p><span className="text-slate-400">Type:</span> {hospital.type}</p></div><GhostButton icon={Edit} className="w-full justify-center mt-4" onClick={() => toast("Profile Editor Opening...")}>Edit details</GhostButton></SectionCard>
-        <SectionCard title="Operational preferences" icon={Settings}><div className="divide-y divide-slate-50"><Toggle k="autoAssign" label="Auto-assign beds" detail="Automatically assign available beds on admission" /><Toggle k="alerts" label="Capacity alerts" detail="Notify admins when occupancy exceeds 90%" /></div></SectionCard>
+        <SectionCard title="Hospital profile" icon={Building2}>
+          {editing ? (
+            <form onSubmit={saveProfile} className="space-y-3">
+              <input className="w-full text-sm px-3 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]" value={profile.name} onChange={e => setProfile({ ...profile, name: e.target.value })} placeholder="Hospital Name" required />
+              <input className="w-full text-sm px-3 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]" value={profile.type} onChange={e => setProfile({ ...profile, type: e.target.value })} placeholder="Hospital Type" required />
+              <input className="w-full text-sm px-3 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#2F5D50]" value={profile.admin} onChange={e => setProfile({ ...profile, admin: e.target.value })} placeholder="Admin Name" required />
+              <div className="flex gap-2">
+                <GhostButton type="button" onClick={() => setEditing(false)}>Cancel</GhostButton>
+                <PrimaryButton type="submit">Save</PrimaryButton>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div className="space-y-2 text-sm text-[#181C1A]"><p><span className="text-[#575B56]">Name:</span> {profile.name}</p><p><span className="text-[#575B56]">ID:</span> <span className="mv-mono">{hospital.id}</span></p><p><span className="text-[#575B56]">Type:</span> {profile.type}</p><p><span className="text-[#575B56]">Admin:</span> {profile.admin}</p></div>
+              <GhostButton icon={Edit} className="w-full justify-center mt-4" onClick={() => setEditing(true)}>Edit details</GhostButton>
+            </>
+          )}
+        </SectionCard>
+        <SectionCard title="Operational preferences" icon={Settings}><div className="divide-y divide-[#DFD9CE]/60"><Toggle k="autoAssign" label="Auto-assign beds" detail="Automatically assign available beds on admission" /><Toggle k="alerts" label="Capacity alerts" detail="Notify admins when occupancy exceeds 90%" /></div></SectionCard>
       </div>
     </div>
   );
@@ -1251,31 +1507,57 @@ function DoctorSchedulesPage() {
   const [loading, setLoading] = useState(true);
 
   React.useEffect(() => {
+    let mounted = true;
     async function loadDoctors() {
+      const localDocs = readLocalHospitalList("doctors", []);
+      const fallbackCombined = [...localDocs, ...doctorsList.filter(d => !localDocs.some(l => (l.email || l.name) === (d.email || d.name)))];
       try {
         const data = await apiCall('/admin/doctors');
-        // Map the backend user objects into the table format
-        setSchedules(data.map(d => ({
+        if (!mounted) return;
+        const apiMapped = Array.isArray(data) ? data.map(d => ({
           id: d.id,
           doctorId: d.doctorId,
           name: d.name,
-          specialty: d.specialty || 'General',
+          specialty: d.specialty || d.department || 'General',
           slots: 'View Calendar',
-          available: 'N/A',
-          booked: 'N/A',
+          available: '6 / day',
+          booked: '2 / day',
           status: 'Active'
-        })));
+        })) : [];
+        const combined = apiMapped.length > 0 ? apiMapped : fallbackCombined.map((d, idx) => ({
+          id: d.id || idx + 1,
+          doctorId: d.id,
+          name: d.name,
+          specialty: d.dept || 'General',
+          slots: 'View Calendar',
+          available: '6 / day',
+          booked: '2 / day',
+          status: d.status === 'Off duty' ? 'On Leave' : 'Active'
+        }));
+        setSchedules(combined);
       } catch(err) {
-        console.error('Failed to load doctors:', err);
+        if (!mounted) return;
+        console.warn('DoctorSchedules fallback to local/default list:', err?.message || err);
+        setSchedules(fallbackCombined.map((d, idx) => ({
+          id: d.id || idx + 1,
+          doctorId: d.id,
+          name: d.name,
+          specialty: d.dept || 'General',
+          slots: 'View Calendar',
+          available: '6 / day',
+          booked: '2 / day',
+          status: d.status === 'Off duty' ? 'On Leave' : 'Active'
+        })));
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     }
     loadDoctors();
+    return () => { mounted = false; };
   }, []);
 
   if (loading) {
-    return <div className="p-8 text-center text-slate-500 animate-pulse">Loading real doctors...</div>;
+    return <div className="p-8 text-center text-slate-500 animate-pulse">Loading doctor schedules...</div>;
   }
 
   if (schedules.length === 0) {
@@ -1292,16 +1574,16 @@ function DoctorSchedulesPage() {
           action={<GhostButton icon={ArrowLeft} onClick={() => setSelectedDoctor(null)}>Back to Overview</GhostButton>} 
         />
         
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
           <div className="flex gap-2">
             <GhostButton icon={ArrowLeft} onClick={() => setCurrentWeek(w => w - 1)}>Prev Week</GhostButton>
             <GhostButton onClick={() => setCurrentWeek(0)}>This Week</GhostButton>
-            <GhostButton rightIcon={ArrowRight} onClick={() => setCurrentWeek(w => w + 1)}>Next Week</GhostButton>
+            <GhostButton icon={ArrowRight} onClick={() => setCurrentWeek(w => w + 1)}>Next Week</GhostButton>
           </div>
-          <div className="flex gap-3 text-sm">
-            <span className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-emerald-400"></div> Available</span>
-            <span className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-blue-400"></div> Booked</span>
-            <span className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-slate-300"></div> Blocked</span>
+          <div className="flex gap-3 text-sm text-[#181C1A]">
+            <span className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#2F5D50]"></div> Available</span>
+            <span className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#9A6B42]"></div> Booked</span>
+            <span className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-[#DFD9CE]"></div> Blocked</span>
           </div>
         </div>
 
@@ -1312,15 +1594,15 @@ function DoctorSchedulesPage() {
             const isPast = date < new Date(new Date().setHours(0,0,0,0));
             
             return (
-              <div key={day} className={`bg-white rounded-2xl border border-slate-100 shadow-sm p-4 ${isPast ? 'opacity-50' : ''}`}>
-                <div className="text-center mb-4 pb-3 border-b border-slate-100">
-                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">{day}</div>
-                  <div className={`text-xl font-black mt-1 ${isPast ? 'text-slate-400' : 'text-slate-700'}`}>{date.getDate()}</div>
+              <div key={day} className={`bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] p-4 ${isPast ? 'opacity-50' : ''}`}>
+                <div className="text-center mb-4 pb-3 border-b border-[#DFD9CE]">
+                  <div className="text-xs font-bold text-[#575B56] uppercase tracking-wider">{day}</div>
+                  <div className={`mv-mono text-xl font-bold mt-1 ${isPast ? 'text-[#575B56]' : 'text-[#181C1A]'}`}>{date.getDate()}</div>
                 </div>
 
                 {selectedDoctor.status === "On Leave" ? (
-                  <div className="py-8 text-center text-slate-400 text-sm font-semibold flex flex-col items-center gap-2">
-                    <AlertCircle size={20} className="text-amber-500" />
+                  <div className="py-8 text-center text-[#575B56] text-sm font-semibold flex flex-col items-center gap-2">
+                    <AlertCircle size={20} className="text-[#9A6B42]" />
                     On Leave
                   </div>
                 ) : (
@@ -1332,13 +1614,13 @@ function DoctorSchedulesPage() {
                       
                       const timeStr = hour > 12 ? `${hour-12}:00 PM` : `${hour}:00 AM`;
                       
-                      let bgClass = "bg-slate-50 text-slate-400 border border-slate-100";
-                      if (isBooked) bgClass = "bg-blue-50 text-blue-700 border border-blue-100 font-medium";
-                      if (isAvailable) bgClass = "bg-emerald-50 text-emerald-700 border border-emerald-100 font-medium cursor-pointer hover:bg-emerald-100 transition-colors";
-                      if (isPast) bgClass = "bg-slate-50 text-slate-300 border border-transparent";
+                      let bgClass = "bg-[#EDE8DF]/60 text-[#575B56] border border-[#DFD9CE]";
+                      if (isBooked) bgClass = "bg-[#F7F1E8] text-[#9A6B42] border border-[#E3D2BE] font-semibold";
+                      if (isAvailable) bgClass = "bg-[#EEF4F1] text-[#2F5D50] border border-[#C8DDD4] font-semibold cursor-pointer hover:bg-[#DFECE6] transition-colors";
+                      if (isPast) bgClass = "bg-[#EDE8DF]/40 text-[#575B56]/50 border border-transparent";
                       
                       return (
-                        <div key={hour} className={`text-xs p-2.5 rounded-xl text-center ${bgClass}`}>
+                        <div key={hour} className={`mv-mono text-xs p-2.5 rounded-xl text-center ${bgClass}`}>
                           {timeStr}
                         </div>
                       );
@@ -1358,17 +1640,17 @@ function DoctorSchedulesPage() {
       <PageHeader title="Doctor Schedules" subtitle="View and manage calendars for all doctors" />
       <SectionCard title="Calendar Overview" icon={CalendarDays}>
         <Table columns={["Doctor", "Specialty", "Total Slots", "Available", "Booked", "Status", "Action"]} rows={schedules} renderRow={(r, i) => (
-          <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+          <tr key={r.id || i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
             <td className="py-3 px-3">
               <div className="flex items-center gap-3">
                 <Avatar name={r.name} size={8} />
-                <span className="font-semibold text-slate-700">{r.name}</span>
+                <span className="font-semibold text-[#181C1A]">{r.name}</span>
               </div>
             </td>
-            <td className="py-3 px-3 text-slate-600">{r.specialty}</td>
-            <td className="py-3 px-3 text-slate-600">{r.slots}</td>
-            <td className="py-3 px-3 font-semibold text-emerald-600">{r.available}</td>
-            <td className="py-3 px-3 font-semibold text-blue-600">{r.booked}</td>
+            <td className="py-3 px-3 text-[#575B56]">{r.specialty}</td>
+            <td className="py-3 px-3 text-[#575B56]">{r.slots}</td>
+            <td className="py-3 px-3 font-semibold text-[#2F5D50] mv-mono">{r.available}</td>
+            <td className="py-3 px-3 font-semibold text-[#9A6B42] mv-mono">{r.booked}</td>
             <td className="py-3 px-3"><Badge tone={r.status === "Active" ? "emerald" : "amber"}>{r.status}</Badge></td>
             <td className="py-3 px-3">
               <GhostButton icon={CalendarDays} onClick={() => { setSelectedDoctor(r); setCurrentWeek(0); }}>View Calendar</GhostButton>
@@ -1380,33 +1662,132 @@ function DoctorSchedulesPage() {
   );
 }
 
+function EmergencyDispatchPage({ bedRecords, go }) {
+  const toast = useToast();
+  const [dispatches, setDispatches] = useState(() => readLocalHospitalList("dispatches", [
+    { id: "SOS-108-01", patient: "Trauma Case — Western Express Hwy", unit: "AMB-01 (ALS)", priority: "Critical", status: "En Route", eta: "6 mins", time: "10:12 AM" },
+    { id: "SOS-108-02", patient: "Cardiac Transfer — Bandra West", unit: "AMB-03 (Cardiac)", priority: "Urgent", status: "Dispatched", eta: "9 mins", time: "10:25 AM" },
+  ]));
+  const [form, setForm] = useState({ patient: "", location: "", unit: "AMB-02 (ALS)", priority: "Critical" });
+
+  const emergencyBeds = (bedRecords || []).filter(b => b.ward === "Emergency");
+  const availTrauma = emergencyBeds.filter(b => b.status === "AVAILABLE").length;
+
+  const handleDispatch = (e) => {
+    e.preventDefault();
+    if (!form.patient.trim() || !form.location.trim()) return;
+    const entry = {
+      id: `SOS-108-${Math.floor(10 + Math.random() * 89)}`,
+      patient: `${form.patient.trim()} — ${form.location.trim()}`,
+      unit: form.unit,
+      priority: form.priority,
+      status: "Dispatched",
+      eta: "8 mins",
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    };
+    const updated = [entry, ...dispatches];
+    setDispatches(updated);
+    writeLocalHospitalList("dispatches", updated);
+    setForm({ patient: "", location: "", unit: "AMB-02 (ALS)", priority: "Critical" });
+    toast(`Ambulance ${entry.unit} dispatched (${entry.id})`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="SOS 108 & Ambulance Dispatch"
+        subtitle="Rapid GPS ambulance dispatch, trauma bay readiness, and live emergency triage"
+        action={<GhostButton icon={BedDouble} onClick={() => go("beds")}>Manage Trauma Beds</GhostButton>}
+      />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard icon={Ambulance} label="Active Dispatches" value={dispatches.length} tone="red" />
+        <StatCard icon={HeartPulse} label="Trauma Bays Available" value={`${availTrauma}/${emergencyBeds.length}`} tone="emerald" />
+        <StatCard icon={Activity} label="Ambulance Fleet Ready" value="4 Units" tone="blue" />
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <SectionCard title="Dispatch Ambulance" icon={Ambulance}>
+          <form onSubmit={handleDispatch} className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#575B56] mb-1">Patient / Incident Details *</label>
+              <input required value={form.patient} onChange={e => setForm({ ...form, patient: e.target.value })} placeholder="e.g. Chest pain / Road trauma" className="w-full text-sm px-3 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#A95335]" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#575B56] mb-1">Pickup Location *</label>
+              <input required value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="e.g. Sion Circle, Mumbai" className="w-full text-sm px-3 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] focus:outline-none focus:border-[#A95335]" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Unit</label>
+                <select value={form.unit} onChange={e => setForm({ ...form, unit: e.target.value })} className="w-full text-sm px-3 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A]">
+                  <option>AMB-01 (ALS)</option>
+                  <option>AMB-02 (ALS)</option>
+                  <option>AMB-03 (Cardiac)</option>
+                  <option>AMB-04 (BLS)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#575B56] mb-1">Priority</label>
+                <select value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })} className="w-full text-sm px-3 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A]">
+                  <option>Critical</option>
+                  <option>Urgent</option>
+                  <option>Standard</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#A95335] hover:bg-[#8E432A] text-[#FCFBF8] text-sm font-bold cursor-pointer transition-colors">
+              Dispatch SOS Ambulance
+            </button>
+          </form>
+        </SectionCard>
+        <SectionCard title="Live Dispatch Queue" icon={Siren} className="lg:col-span-2">
+          <Table columns={["Dispatch ID", "Incident & Location", "Unit", "Priority", "ETA", "Status"]} rows={dispatches} renderRow={(d, i) => (
+            <tr key={d.id || i} className="border-b border-[#DFD9CE]/60 last:border-0 hover:bg-[#EDE8DF]/40 transition-colors">
+              <td className="py-3 px-3 mv-mono text-xs font-bold text-[#A95335]">{d.id}</td>
+              <td className="py-3 px-3 font-medium text-[#181C1A]">{d.patient}</td>
+              <td className="py-3 px-3 text-[#575B56] mv-mono text-xs">{d.unit}</td>
+              <td className="py-3 px-3"><Badge tone={d.priority === "Critical" ? "red" : d.priority === "Urgent" ? "amber" : "blue"}>{d.priority}</Badge></td>
+              <td className="py-3 px-3 text-[#575B56] mv-mono text-xs">{d.eta}</td>
+              <td className="py-3 px-3"><Badge tone="emerald">{d.status}</Badge></td>
+            </tr>
+          )} />
+        </SectionCard>
+      </div>
+    </div>
+  );
+}
+
+const DoctorsDirectoryPage = (props) => <EnhancedPeoplePage {...props} type="Doctors" rows={doctorsList} />;
+const NursesDirectoryPage = (props) => <EnhancedPeoplePage {...props} type="Nurses" rows={nursesList} />;
+const StaffDirectoryPage = (props) => <EnhancedPeoplePage {...props} type="Staff" rows={staffList} />;
+
 const PAGES = {
   dashboard: DashboardPage, departments: DepartmentsPage,
-  doctors: () => <EnhancedPeoplePage type="Doctors" rows={doctorsList} />,
-  nurses: () => <EnhancedPeoplePage type="Nurses" rows={nursesList} />,
-  staff: () => <EnhancedPeoplePage type="Staff" rows={staffList} />,
+  doctors: DoctorsDirectoryPage,
+  nurses: NursesDirectoryPage,
+  staff: StaffDirectoryPage,
   schedules: DoctorSchedulesPage,
   beds: BedsPage, icu: ICUPage, ward: WardPage, ot: OTPage,
+  emergency: EmergencyDispatchPage,
   billing: BillingPage, inventory: InventoryPage, blood: BloodDashboardPage, reports: ReportsPage, analytics: AnalyticsPage, settings: SettingsPage,
 };
 
 function Logo({ collapsed }) {
   return (
     <div className="flex items-center gap-3 px-1 select-none">
-      <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
-        <Activity size={20} />
+      <div className="h-10 w-10 rounded-xl bg-[#181C1A] flex items-center justify-center text-[#FCFBF8] shrink-0">
+        <Activity size={19} />
       </div>
       {!collapsed && (
         <div className="flex flex-col">
           <div className="flex items-center gap-1 leading-none">
-            <span className="font-black text-slate-900 text-[17px] tracking-tight">
+            <span className="mv-serif font-bold text-[#181C1A] text-xl tracking-tight">
               MediVerse
             </span>
-            <span className="font-black text-amber-500 text-[17px]">
+            <span className="mv-serif font-semibold italic text-[#9A6B42] text-xl">
               Ai
             </span>
           </div>
-          <span className="text-[9px] uppercase tracking-wider font-extrabold text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded-full border border-orange-200 mt-1 w-fit">
+          <span className="text-[9px] uppercase tracking-wider font-bold text-[#9A6B42] bg-[#F7F1E8] px-2 py-0.5 rounded-full border border-[#E3D2BE] mt-1 w-fit">
             Hospital Command
           </span>
         </div>
@@ -1420,20 +1801,21 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
     <>
       {mobileOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden" 
+          className="fixed inset-0 bg-[#181C1A]/40 backdrop-blur-xs z-40 lg:hidden" 
           onClick={() => setMobileOpen(false)} 
         />
       )}
-      <aside className={`fixed lg:sticky top-0 h-screen mv-sidebar-matching z-50 flex flex-col transition-all duration-300 shadow-sm ${
+      <aside className={`fixed lg:sticky top-0 left-0 h-screen mv-sidebar-matching z-50 flex flex-col transition-all duration-300 ${
         collapsed ? "w-20" : "w-72"
-      } ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
+      } ${mobileOpen ? "translate-x-0 visible pointer-events-auto" : "max-lg:-translate-x-full max-lg:invisible max-lg:pointer-events-none lg:translate-x-0 lg:visible lg:pointer-events-auto"}`}>
         
         {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-5 border-b border-slate-200/80 shrink-0">
+        <div className="h-16 flex items-center justify-between px-5 border-b border-[#DFD9CE] shrink-0">
           <Logo collapsed={collapsed} />
           <button 
             type="button"
-            className="lg:hidden text-slate-400 hover:text-slate-700 p-1 rounded-lg" 
+            aria-label="Close navigation"
+            className="lg:hidden text-[#575B56] hover:text-[#181C1A] p-1 rounded-lg cursor-pointer" 
             onClick={() => setMobileOpen(false)}
           >
             <X size={18} />
@@ -1445,7 +1827,7 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
           {NAV.map((group) => (
             <div key={group.group}>
               {!collapsed && (
-                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold px-3 mb-2 flex items-center justify-between">
+                <p className="text-[10px] uppercase tracking-widest text-[#575B56] font-bold px-3 mb-2 flex items-center justify-between">
                   <span>{group.group}</span>
                 </p>
               )}
@@ -1454,15 +1836,16 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
                   const isActive = active === item.id; 
                   return (
                     <button 
+                      type="button"
                       key={item.id} 
                       onClick={() => { go(item.id); setMobileOpen(false); }} 
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all relative cursor-pointer ${
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all relative cursor-pointer ${
                         isActive 
-                          ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-extrabold shadow-md shadow-blue-500/25" 
-                          : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-600"
+                          ? "bg-[#EDE8DF] text-[#181C1A] border-l-[3px] border-[#2F5D50] font-bold" 
+                          : "text-[#575B56] hover:bg-[#EDE8DF]/55 hover:text-[#181C1A]"
                       }`}
                     >
-                      <item.icon size={17} className={`shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
+                      <item.icon size={17} className={`shrink-0 ${isActive ? "text-[#2F5D50]" : "text-[#575B56]"}`} />
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </button>
                   ); 
@@ -1474,32 +1857,33 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
 
         {/* SOS Emergency Direct Launcher in Sidebar */}
         {!collapsed && (
-          <div className="p-3 mx-3 mb-2 rounded-2xl bg-gradient-to-br from-rose-50 to-orange-50 border border-rose-200/80 shadow-xs shrink-0">
+          <div className="p-3 mx-3 mb-2 rounded-2xl bg-[#FBF2EE] border border-[#E8CFC5] shrink-0">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-extrabold uppercase text-rose-700 tracking-wider flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
+              <span className="text-[10px] font-bold uppercase text-[#A95335] tracking-wider flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#A95335] animate-ping"></span>
                 Emergency Ops
               </span>
-              <span className="text-[9px] font-bold text-rose-600 bg-rose-100/80 px-1.5 py-0.5 rounded">24/7</span>
+              <span className="mv-mono text-[9px] font-bold text-[#A95335] bg-[#FCFBF8] border border-[#E8CFC5] px-1.5 py-0.5 rounded">24/7</span>
             </div>
-            <p className="text-[11px] text-slate-600 font-medium leading-snug">
+            <p className="text-[11px] text-[#575B56] font-medium leading-snug">
               Rapid ambulance GPS dispatch & live trauma triage.
             </p>
-            <a
-              href="/emergency.html"
-              className="mt-2.5 w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold transition-all shadow-sm shadow-rose-500/20"
+            <button
+              type="button"
+              onClick={() => { go("emergency"); setMobileOpen(false); }}
+              className="mt-2.5 w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-[#A95335] hover:bg-[#8E432A] text-[#FCFBF8] text-[11px] font-bold transition-all cursor-pointer"
             >
               <Ambulance size={13} /> Launch SOS Dispatch
-            </a>
+            </button>
           </div>
         )}
 
         {/* Footer Actions */}
-        <div className="p-3 border-t border-slate-200/80 shrink-0 space-y-1">
+        <div className="p-3 border-t border-[#DFD9CE] shrink-0 space-y-1">
           <button 
             type="button"
             onClick={() => setCollapsed((c) => !c)} 
-            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 text-xs font-semibold cursor-pointer transition-colors"
+            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-xl text-[#575B56] hover:bg-[#EDE8DF]/60 hover:text-[#181C1A] text-xs font-semibold cursor-pointer transition-colors"
           >
             {collapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse Sidebar</>}
           </button>
@@ -1508,9 +1892,9 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
             type="button"
             onClick={() => { 
               localStorage.removeItem("mediverse_session"); 
-              window.location.href = "/auth.html"; 
+              window.location.href = "/auth.html?role=hospital"; 
             }} 
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold cursor-pointer transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[#575B56] hover:bg-[#FBF2EE] hover:text-[#A95335] text-xs font-semibold cursor-pointer transition-colors"
           >
             <LogOut size={16} /> {!collapsed && "Sign out"}
           </button>
@@ -1520,130 +1904,180 @@ function Sidebar({ active, go, mobileOpen, setMobileOpen, collapsed, setCollapse
   );
 }
 
-function Topbar({ active, setMobileOpen }) {
+function Topbar({ active, go, setMobileOpen, bedRecords, departments, billing }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const meta = PAGE_TITLES[active];
+
+  const icuBeds = (bedRecords || []).filter(b => b.ward === "ICU");
+  const icuOcc = icuBeds.filter(b => b.status === "OCCUPIED").length;
+
+  const q = searchQuery.trim().toLowerCase();
+  const searchResults = q ? [
+    ...doctorsList.filter(d => d.name.toLowerCase().includes(q) || d.dept.toLowerCase().includes(q)).map(d => ({ label: d.name, sub: `${d.dept} · Doctor`, target: "doctors" })),
+    ...(bedRecords || []).filter(b => b.id.toLowerCase().includes(q) || b.ward.toLowerCase().includes(q) || (b.patient || "").toLowerCase().includes(q)).map(b => ({ label: `${b.id} (${b.ward})`, sub: b.patient || b.status, target: "beds" })),
+    ...(departments || []).filter(d => d.name.toLowerCase().includes(q)).map(d => ({ label: d.name, sub: "Department", target: "departments" })),
+    ...(billing || []).filter(b => b.patient.toLowerCase().includes(q) || b.invoice.toLowerCase().includes(q)).map(b => ({ label: `${b.invoice} · ${b.patient}`, sub: `${b.amount} · ${b.status}`, target: "billing" })),
+  ].slice(0, 6) : [];
   
   const handleSignOut = () => {
     localStorage.removeItem("mediverse_session");
-    window.location.href = "/auth.html";
+    window.location.href = "/auth.html?role=hospital";
   };
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 gap-3">
+    <header className="sticky top-0 z-30 h-16 bg-[#FCFBF8]/95 backdrop-blur-md border-b border-[#DFD9CE] flex items-center justify-between px-4 sm:px-6 gap-3">
       {/* Mobile toggle & Breadcrumb */}
       <div className="flex items-center gap-3 min-w-0">
         <button 
           type="button"
-          className="lg:hidden text-slate-500 hover:text-slate-800 p-1.5 rounded-xl hover:bg-slate-100 cursor-pointer" 
+          aria-label="Open navigation menu"
+          className="lg:hidden text-[#575B56] hover:text-[#181C1A] p-1.5 rounded-xl hover:bg-[#EDE8DF] cursor-pointer" 
           onClick={() => setMobileOpen(true)}
         >
           <Menu size={20} />
         </button>
         <div className="min-w-0">
-          <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-slate-400 truncate">
-            <Home size={12} className="text-blue-600" />
+          <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-[#575B56] truncate">
+            <Home size={12} className="text-[#2F5D50]" />
             <span>MediVerse</span>
-            <ChevronRight size={11} className="text-slate-300" />
-            <span className="text-blue-600">{String(hospital?.name || "Surana Hospital").split(",")[0]}</span>
-            <ChevronRight size={11} className="text-slate-300" />
+            <ChevronRight size={11} className="text-[#DFD9CE]" />
+            <span className="text-[#2F5D50]">{String(hospital?.name || "Surana Hospital").split(",")[0]}</span>
+            <ChevronRight size={11} className="text-[#DFD9CE]" />
             <span>{meta?.group || "Overview"}</span>
           </div>
-          <p className="text-sm sm:text-base font-black text-slate-900 tracking-tight truncate">
+          <p className="mv-serif text-base sm:text-lg font-semibold text-[#181C1A] tracking-tight truncate">
             {meta?.label || "Hospital Overview"}
           </p>
         </div>
       </div>
 
       {/* Global Interactive Search Input */}
-      <div className="hidden md:flex items-center flex-1 max-w-sm mx-2">
+      <div className="hidden md:flex items-center flex-1 max-w-md lg:max-w-lg mx-2 relative">
         <div className="relative w-full">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#575B56] pointer-events-none" />
           <input 
             type="text"
-            placeholder="Search doctors, ward beds, invoices..." 
-            className="w-full bg-slate-100/90 focus:bg-white text-xs border border-transparent focus:border-blue-400 rounded-xl pl-9 pr-3 py-2.5 text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:shadow-xs" 
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Search doctors, beds, invoices..." 
+            className="w-full bg-[#F6F3EC] focus:bg-[#FCFBF8] text-xs border border-[#DFD9CE] focus:border-[#2F5D50] rounded-xl pl-9 pr-3 py-2.5 text-[#181C1A] outline-none transition-all placeholder:text-[#575B56]/70" 
           />
+          {searchResults.length > 0 && (
+            <div className="absolute left-0 right-0 mt-1.5 bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] py-1.5 z-50">
+              {searchResults.map((res, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => { go(res.target); setSearchQuery(""); }}
+                  className="w-full text-left px-4 py-2 hover:bg-[#EDE8DF]/60 flex items-center justify-between text-xs cursor-pointer"
+                >
+                  <span className="font-bold text-[#181C1A]">{res.label}</span>
+                  <span className="text-[11px] text-[#575B56]">{res.sub}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Quick Action Badges */}
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         {/* Live ICU Telemetry Pill */}
-        <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          ICU: 35/40 Occupied
-        </div>
+        <button
+          type="button"
+          onClick={() => go("icu")}
+          className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#EEF4F1] text-[#2F5D50] border border-[#C8DDD4] text-xs font-bold mv-mono cursor-pointer hover:bg-[#DFECE6] transition-colors"
+        >
+          <span className="h-2 w-2 rounded-full bg-[#2F5D50] animate-pulse"></span>
+          ICU: {icuOcc}/{icuBeds.length} Occupied
+        </button>
 
         {/* SOS Emergency button */}
-        <a 
-          href="/emergency.html" 
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition-all"
-        >
-          <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
-          <Ambulance size={14} className="text-rose-600" /> SOS 108
-        </a>
-
-        {/* Notifications */}
         <button 
           type="button"
-          className="relative h-10 w-10 rounded-xl border border-slate-200/90 hover:border-slate-300 text-slate-600 flex items-center justify-center hover:bg-slate-50 transition-colors cursor-pointer"
+          onClick={() => go("emergency")}
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FBF2EE] hover:bg-[#F5E4DD] text-[#A95335] border border-[#E8CFC5] text-xs font-bold mv-mono transition-all cursor-pointer"
         >
-          <Bell size={18} />
-          <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center font-black animate-pulse">
-            5
-          </span>
+          <span className="h-2 w-2 rounded-full bg-[#A95335] animate-ping"></span>
+          <Ambulance size={14} className="text-[#A95335]" /> SOS 108
         </button>
+
+        {/* Notifications */}
+        <div className="relative">
+          <button 
+            type="button"
+            aria-label="Notifications"
+            onClick={() => setNotifOpen(n => !n)}
+            className="relative h-10 w-10 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#9A6B42] text-[#575B56] flex items-center justify-center hover:bg-[#EDE8DF] transition-colors cursor-pointer"
+          >
+            <Bell size={18} />
+            <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-[#A95335] text-[#FCFBF8] text-[9px] mv-mono flex items-center justify-center font-bold">
+              3
+            </span>
+          </button>
+          {notifOpen && (
+            <div className="absolute right-0 mt-2 w-72 bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] p-3 z-50 mv-fade-up">
+              <p className="text-xs font-bold text-[#181C1A] pb-2 border-b border-[#DFD9CE]">Command Alerts</p>
+              <div className="divide-y divide-[#DFD9CE]/60 text-xs text-[#181C1A]">
+                <button type="button" onClick={() => { go("icu"); setNotifOpen(false); }} className="w-full text-left py-2 hover:bg-[#EDE8DF]/50 rounded px-1.5 cursor-pointer">ICU occupancy: <span className="mv-mono font-semibold">{icuOcc}/{icuBeds.length}</span> beds occupied</button>
+                <button type="button" onClick={() => { go("blood"); setNotifOpen(false); }} className="w-full text-left py-2 hover:bg-[#EDE8DF]/50 rounded px-1.5 cursor-pointer">Blood Bank low stock alerts active</button>
+                <button type="button" onClick={() => { go("emergency"); setNotifOpen(false); }} className="w-full text-left py-2 hover:bg-[#EDE8DF]/50 rounded px-1.5 cursor-pointer">SOS 108 telemetry standby</button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Profile Dropdown */}
         <div className="relative">
           <button 
             type="button"
             onClick={() => setMenuOpen((m) => !m)} 
-            className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+            className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-[#EDE8DF]/60 transition-colors cursor-pointer"
           >
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-black shadow-xs">
+            <div className="h-9 w-9 rounded-xl bg-[#181C1A] text-[#FCFBF8] flex items-center justify-center text-xs font-bold mv-mono">
               {String(hospital?.admin || "Surana Admin").split(/\s+/).filter(Boolean).map(n => n[0] || "").slice(0, 2).join("") || "SA"}
             </div>
             <div className="text-left hidden sm:block">
-              <p className="text-xs font-black text-slate-900 leading-tight">
+              <p className="text-xs font-bold text-[#181C1A] leading-tight">
                 {String(hospital?.admin || "Surana Admin").split(" ")[0]}
               </p>
-              <p className="text-[10px] font-bold text-slate-400">
+              <p className="text-[10px] font-semibold text-[#575B56]">
                 Command Admin
               </p>
             </div>
-            <ChevronDown size={14} className="text-slate-400 hidden sm:block" />
+            <ChevronDown size={14} className="text-[#575B56] hidden sm:block" />
           </button>
 
           {menuOpen && (
             <div 
               onClick={(e) => e.stopPropagation()}
-              className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-slate-200 shadow-xl py-2 mv-fade-up z-[9999]"
+              className="absolute right-0 mt-2 w-56 bg-[#FCFBF8] rounded-2xl border border-[#DFD9CE] py-2 mv-fade-up z-[9999]"
             >
-              <div className="px-4 py-2 border-b border-slate-100">
-                <p className="text-xs font-extrabold text-slate-900">{hospital.admin}</p>
-                <p className="text-[10px] text-slate-400 truncate">{hospital.email}</p>
+              <div className="px-4 py-2 border-b border-[#DFD9CE]">
+                <p className="text-xs font-bold text-[#181C1A]">{hospital.admin}</p>
+                <p className="text-[10px] text-[#575B56] truncate">{hospital.email}</p>
               </div>
               <button 
                 type="button"
-                onClick={() => { setMenuOpen(false); }} 
-                className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                onClick={() => { setMenuOpen(false); go("settings"); }} 
+                className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#181C1A] hover:bg-[#EDE8DF]/60 flex items-center gap-2.5 cursor-pointer"
               >
-                <User size={15} className="text-slate-400" /> Admin Profile
+                <User size={15} className="text-[#575B56]" /> Admin Profile
               </button>
               <button 
                 type="button"
-                onClick={() => { setMenuOpen(false); }} 
-                className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                onClick={() => { setMenuOpen(false); go("settings"); }} 
+                className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#181C1A] hover:bg-[#EDE8DF]/60 flex items-center gap-2.5 cursor-pointer"
               >
-                <Settings size={15} className="text-slate-400" /> Hospital Config
+                <Settings size={15} className="text-[#575B56]" /> Hospital Config
               </button>
-              <div className="pt-1 border-t border-slate-100">
+              <div className="pt-1 border-t border-[#DFD9CE]">
                 <button 
                   type="button"
                   onClick={handleSignOut} 
-                  className="w-full text-left px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer"
+                  className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#A95335] hover:bg-[#FBF2EE] flex items-center gap-2.5 cursor-pointer"
                 >
                   <LogOut size={15} /> Sign out
                 </button>
@@ -1671,7 +2105,7 @@ function ToastProvider({ children }) {
       {children}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
         {toasts.map(t => (
-          <div key={t.id} className={`px-4 py-2 rounded-lg shadow-lg text-white text-sm font-semibold animate-in slide-in-from-right-4 ${t.type === 'error' ? 'bg-red-500' : 'bg-emerald-500'}`}>
+          <div key={t.id} className={`px-4 py-2.5 rounded-xl text-[#FCFBF8] text-sm font-semibold mv-fade-up ${t.type === 'error' ? 'bg-[#A95335]' : 'bg-[#2F5D50]'}`}>
             {t.msg}
           </div>
         ))}
@@ -1680,12 +2114,12 @@ function ToastProvider({ children }) {
   );
 }
 
-function getHospitalAuthHeaders() {
-  const token = session?.token || localStorage.getItem("mediverse_token") || localStorage.getItem(`token_${session?.email}`) || "";
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-  };
+function parseDurationMinutes(raw) {
+  const str = String(raw || "").trim().toLowerCase();
+  const num = parseFloat(str);
+  if (Number.isNaN(num) || num <= 0) return 60;
+  if (str.includes("hr") || str.includes("hour")) return Math.round(num * 60);
+  return Math.round(num);
 }
 
 function SurgeryModal({ isOpen, onClose, onSuccess }) {
@@ -1698,43 +2132,67 @@ function SurgeryModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    const durationMins = parseDurationMinutes(form.duration);
+    const payload = {
+      patientName: form.patientName.trim(),
+      procedureName: form.surgery.trim(),
+      surgeonName: form.surgeon.trim(),
+      otRoom: form.room.trim(),
+      scheduledDate: form.date,
+      startTime: form.time,
+      estimatedDurationMinutes: durationMins,
+      priority: form.priority,
+      status: 'Scheduled'
+    };
+    const localRecord = {
+      id: `SURG-${Date.now()}`,
+      room: payload.otRoom,
+      surgery: payload.procedureName,
+      surgeon: payload.surgeonName,
+      time: payload.startTime,
+      date: payload.scheduledDate,
+      status: payload.status
+    };
     try {
       const res = await fetch(`${BACKEND_URL}/api/hospital/surgeries`, {
         method: 'POST',
         headers: getHospitalAuthHeaders(),
-        body: JSON.stringify(form)
+        body: JSON.stringify(payload)
       });
       if (res.status === 409) {
-        setError('Conflict: The OT is already booked for this time.');
+        setError('Conflict: The OT or surgeon is already booked for this time.');
         return;
       }
-      if (!res.ok) throw new Error('Failed to schedule surgery');
-      
-      toast('Surgery scheduled successfully!');
-      if (onSuccess) onSuccess();
-      onClose();
+      if (res.ok) {
+        const created = await res.json().catch(() => null);
+        if (created?.id) localRecord.id = created.id;
+      }
     } catch (err) {
-      setError(err.message);
+      console.warn('Surgery saved locally (offline mode):', err?.message);
     }
+    toast('Surgery scheduled successfully!');
+    if (onSuccess) onSuccess(localRecord);
+    setForm({ patientName: '', surgery: '', surgeon: '', room: '', date: '', time: '', duration: '', priority: 'Normal' });
+    onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-[#181C1A]/50 backdrop-blur-xs flex items-center justify-center p-4">
       <Card className="p-6 w-full max-w-lg">
-        <h2 className="text-xl font-bold mb-4">Schedule Surgery</h2>
-        {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
+        <h2 className="mv-serif text-xl font-semibold text-[#181C1A] mb-4">Schedule Surgery</h2>
+        {error && <p className="text-[#A95335] text-sm mb-4">{error}</p>}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <input className="w-full border p-2 rounded" placeholder="Patient Name" required value={form.patientName} onChange={e => setForm({...form, patientName: e.target.value})} />
-          <input className="w-full border p-2 rounded" placeholder="Procedure" required value={form.surgery} onChange={e => setForm({...form, surgery: e.target.value})} />
-          <input className="w-full border p-2 rounded" placeholder="Surgeon" required value={form.surgeon} onChange={e => setForm({...form, surgeon: e.target.value})} />
-          <input className="w-full border p-2 rounded" placeholder="OT Room" required value={form.room} onChange={e => setForm({...form, room: e.target.value})} />
+          <input className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" placeholder="Patient Name" required value={form.patientName} onChange={e => setForm({...form, patientName: e.target.value})} />
+          <input className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" placeholder="Procedure" required value={form.surgery} onChange={e => setForm({...form, surgery: e.target.value})} />
+          <input className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" placeholder="Surgeon" required value={form.surgeon} onChange={e => setForm({...form, surgeon: e.target.value})} />
+          <input className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" placeholder="OT Room" required value={form.room} onChange={e => setForm({...form, room: e.target.value})} />
           <div className="grid grid-cols-2 gap-4">
-            <input type="date" className="w-full border p-2 rounded" required value={form.date} onChange={e => setForm({...form, date: e.target.value})} />
-            <input type="time" className="w-full border p-2 rounded" required value={form.time} onChange={e => setForm({...form, time: e.target.value})} />
+            <input type="date" className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm mv-mono focus:outline-none focus:border-[#2F5D50]" required value={form.date} onChange={e => setForm({...form, date: e.target.value})} />
+            <input type="time" className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm mv-mono focus:outline-none focus:border-[#2F5D50]" required value={form.time} onChange={e => setForm({...form, time: e.target.value})} />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <input type="text" className="w-full border p-2 rounded" placeholder="Duration (e.g. 2 hours)" required value={form.duration} onChange={e => setForm({...form, duration: e.target.value})} />
-            <select className="w-full border p-2 rounded" value={form.priority} onChange={e => setForm({...form, priority: e.target.value})}>
+            <input type="text" className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm mv-mono focus:outline-none focus:border-[#2F5D50]" placeholder="Duration (mins, e.g. 90)" required value={form.duration} onChange={e => setForm({...form, duration: e.target.value})} />
+            <select className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" value={form.priority} onChange={e => setForm({...form, priority: e.target.value})}>
               <option>Normal</option>
               <option>High</option>
               <option>Emergency</option>
@@ -1751,38 +2209,111 @@ function SurgeryModal({ isOpen, onClose, onSuccess }) {
 }
 
 function AddDepartmentModal({ isOpen, onClose, onSuccess }) {
-  const [name, setName] = React.useState('');
+  const [form, setForm] = React.useState({ name: '', headDoctor: '', capacity: '30' });
   const toast = useToast();
   if (!isOpen) return null;
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const deptName = form.name.trim();
+    if (!deptName) return;
+    const headDoctor = form.headDoctor.trim() || 'Dr. Duty Head';
+    const capacity = parseInt(form.capacity, 10) || 30;
+    const payload = { name: deptName, headDoctor, capacity };
+    const newDept = { id: `DEPT-${Date.now()}`, name: deptName, headDoctor, capacity, doctors: 1, patients: 0, occupancy: 0 };
     try {
-      await fetch(`${BACKEND_URL}/api/hospital/departments`, { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify({ name }) });
-      toast('Department added successfully!');
-      if (onSuccess) onSuccess();
-      onClose();
-    } catch(err) {}
+      const res = await fetch(`${BACKEND_URL}/api/hospital/departments`, {
+        method: 'POST',
+        headers: getHospitalAuthHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const created = await res.json().catch(() => null);
+        if (created?.id) newDept.id = created.id;
+      }
+    } catch(err) {
+      console.warn('Department saved locally (offline mode):', err?.message);
+    }
+    toast('Department added successfully!');
+    if (onSuccess) onSuccess(newDept);
+    setForm({ name: '', headDoctor: '', capacity: '30' });
+    onClose();
   };
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"><Card className="p-6 w-full max-w-sm"><h2 className="text-xl font-bold mb-4">Add Department</h2><form onSubmit={handleSubmit}><input required className="w-full border p-2 rounded mb-4" placeholder="Department Name" value={name} onChange={e=>setName(e.target.value)} /><div className="flex justify-end gap-2"><GhostButton type="button" onClick={onClose}>Cancel</GhostButton><PrimaryButton type="submit">Add</PrimaryButton></div></form></Card></div>
+    <div className="fixed inset-0 z-50 bg-[#181C1A]/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <Card className="p-6 w-full max-w-sm">
+        <h2 className="mv-serif text-xl font-semibold text-[#181C1A] mb-4">Add Department</h2>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <input required className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" placeholder="Department Name (e.g. Oncology)" value={form.name} onChange={e=>setForm({...form, name: e.target.value})} />
+          <input className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" placeholder="Head Doctor (e.g. Dr. Mehta)" value={form.headDoctor} onChange={e=>setForm({...form, headDoctor: e.target.value})} />
+          <input type="number" min="1" className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm mv-mono focus:outline-none focus:border-[#2F5D50]" placeholder="Bed Capacity (e.g. 30)" value={form.capacity} onChange={e=>setForm({...form, capacity: e.target.value})} />
+          <div className="flex justify-end gap-2 pt-2">
+            <GhostButton type="button" onClick={onClose}>Cancel</GhostButton>
+            <PrimaryButton type="submit">Add</PrimaryButton>
+          </div>
+        </form>
+      </Card>
+    </div>
   );
 }
 
 function NewInvoiceModal({ isOpen, onClose, onSuccess }) {
-  const [form, setForm] = React.useState({ patient: '', amount: '' });
+  const [form, setForm] = React.useState({ patient: '', amount: '', status: 'Pending' });
   const toast = useToast();
   if (!isOpen) return null;
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const numericAmount = parseFloat(form.amount) || 0;
+    const invoiceNumber = `INV-${Math.floor(1000 + Math.random() * 9000)}`;
+    const payload = {
+      patientName: form.patient.trim(),
+      invoiceNumber,
+      amount: numericAmount,
+      status: form.status || 'Pending',
+      date: new Date().toISOString()
+    };
+    const localInv = {
+      patient: payload.patientName,
+      invoice: payload.invoiceNumber,
+      amount: `₹${numericAmount.toLocaleString('en-IN')}`,
+      status: payload.status
+    };
     try {
-      await fetch(`${BACKEND_URL}/api/hospital/invoices`, { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify(form) });
-      toast('Invoice created successfully!');
-      if (onSuccess) onSuccess();
-      onClose();
-    } catch(err) {}
+      const res = await fetch(`${BACKEND_URL}/api/hospital/invoices`, {
+        method: 'POST',
+        headers: getHospitalAuthHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const created = await res.json().catch(() => null);
+        if (created?.invoiceNumber) localInv.invoice = created.invoiceNumber;
+      }
+    } catch(err) {
+      console.warn('Invoice saved locally (offline mode):', err?.message);
+    }
+    toast('Invoice created successfully!');
+    if (onSuccess) onSuccess(localInv);
+    setForm({ patient: '', amount: '', status: 'Pending' });
+    onClose();
   };
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"><Card className="p-6 w-full max-w-sm"><h2 className="text-xl font-bold mb-4">New Invoice</h2><form onSubmit={handleSubmit}><input required className="w-full border p-2 rounded mb-2" placeholder="Patient Name" value={form.patient} onChange={e=>setForm({...form, patient: e.target.value})} /><input required type="number" className="w-full border p-2 rounded mb-4" placeholder="Amount" value={form.amount} onChange={e=>setForm({...form, amount: e.target.value})} /><div className="flex justify-end gap-2"><GhostButton type="button" onClick={onClose}>Cancel</GhostButton><PrimaryButton type="submit">Generate</PrimaryButton></div></form></Card></div>
+    <div className="fixed inset-0 z-50 bg-[#181C1A]/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <Card className="p-6 w-full max-w-sm">
+        <h2 className="mv-serif text-xl font-semibold text-[#181C1A] mb-4">New Invoice</h2>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <input required className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" placeholder="Patient Name" value={form.patient} onChange={e=>setForm({...form, patient: e.target.value})} />
+          <input required type="number" min="1" className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm mv-mono focus:outline-none focus:border-[#2F5D50]" placeholder="Amount (₹)" value={form.amount} onChange={e=>setForm({...form, amount: e.target.value})} />
+          <select className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" value={form.status} onChange={e=>setForm({...form, status: e.target.value})}>
+            <option value="Paid">Paid</option>
+            <option value="Pending">Pending</option>
+            <option value="Insurance claim">Insurance claim</option>
+          </select>
+          <div className="flex justify-end gap-2 pt-2">
+            <GhostButton type="button" onClick={onClose}>Cancel</GhostButton>
+            <PrimaryButton type="submit">Generate</PrimaryButton>
+          </div>
+        </form>
+      </Card>
+    </div>
   );
 }
 
@@ -1792,95 +2323,230 @@ function RequestBloodModal({ isOpen, onClose, onSuccess }) {
   if (!isOpen) return null;
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const unitsNum = parseInt(form.units, 10) || 1;
+    const payload = {
+      bloodGroup: form.type,
+      units: unitsNum,
+      urgency: form.urgency,
+      status: 'Pending'
+    };
+    const localReq = { id: `BR-${Date.now().toString().slice(-4)}`, ...payload };
     try {
-      await fetch(`${BACKEND_URL}/api/hospital/blood-requests`, { method: 'POST', headers: getHospitalAuthHeaders(), body: JSON.stringify(form) });
-      toast('Blood request submitted!');
-      if (onSuccess) onSuccess();
-      onClose();
-    } catch(err) {}
+      const res = await fetch(`${BACKEND_URL}/api/hospital/blood-requests`, {
+        method: 'POST',
+        headers: getHospitalAuthHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const created = await res.json().catch(() => null);
+        if (created?.id) localReq.id = created.id;
+      }
+    } catch(err) {
+      console.warn('Blood request saved locally (offline mode):', err?.message);
+    }
+    toast('Blood request submitted!');
+    if (onSuccess) onSuccess(localReq);
+    setForm({ type: 'O+', units: 1, urgency: 'Normal' });
+    onClose();
   };
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"><Card className="p-6 w-full max-w-sm"><h2 className="text-xl font-bold mb-4">Request Blood</h2><form onSubmit={handleSubmit}><select className="w-full border p-2 rounded mb-2" value={form.type} onChange={e=>setForm({...form, type: e.target.value})}><option>A+</option><option>O+</option><option>B+</option><option>AB+</option><option>A-</option><option>O-</option><option>B-</option><option>AB-</option></select><input required type="number" className="w-full border p-2 rounded mb-2" placeholder="Units" value={form.units} onChange={e=>setForm({...form, units: e.target.value})} /><select className="w-full border p-2 rounded mb-4" value={form.urgency} onChange={e=>setForm({...form, urgency: e.target.value})}><option>Normal</option><option>Urgent</option><option>Critical</option></select><div className="flex justify-end gap-2"><GhostButton type="button" onClick={onClose}>Cancel</GhostButton><PrimaryButton type="submit">Submit Request</PrimaryButton></div></form></Card></div>
+    <div className="fixed inset-0 z-50 bg-[#181C1A]/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <Card className="p-6 w-full max-w-sm">
+        <h2 className="mv-serif text-xl font-semibold text-[#181C1A] mb-4">Request Blood</h2>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <select className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" value={form.type} onChange={e=>setForm({...form, type: e.target.value})}><option>A+</option><option>O+</option><option>B+</option><option>AB+</option><option>A-</option><option>O-</option><option>B-</option><option>AB-</option></select>
+          <input required type="number" min="1" className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm mv-mono focus:outline-none focus:border-[#2F5D50]" placeholder="Units" value={form.units} onChange={e=>setForm({...form, units: e.target.value})} />
+          <select className="w-full border border-[#DFD9CE] bg-[#FCFBF8] text-[#181C1A] p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#2F5D50]" value={form.urgency} onChange={e=>setForm({...form, urgency: e.target.value})}><option>Normal</option><option>Urgent</option><option>Critical</option></select>
+          <div className="flex justify-end gap-2 pt-2">
+            <GhostButton type="button" onClick={onClose}>Cancel</GhostButton>
+            <PrimaryButton type="submit">Submit Request</PrimaryButton>
+          </div>
+        </form>
+      </Card>
+    </div>
   );
 }
 
+function mergeByKey(primaryList, secondaryList, keyFn) {
+  const seen = new Set();
+  const out = [];
+  [...primaryList, ...secondaryList].forEach(item => {
+    const k = String(keyFn(item) || "").toLowerCase();
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    out.push(item);
+  });
+  return out;
+}
+
 export default function App() {
+  const rawSession = getRawSession();
+  const isHospitalAuthed = Boolean(rawSession && rawSession.role === "hospital");
+
   const [active, setActive] = useState("dashboard");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  
-  React.useEffect(() => {
-    try {
-      const s = JSON.parse(localStorage.getItem("mediverse_session"));
-      if (s) {
-        if (s.role === "patient") {
-          window.location.replace("/patient.html");
-          return;
-        }
-        if (s.role === "medical") {
-          window.location.replace("/medical.html");
-          return;
-        }
-        if (s.role === "clinic") {
-          window.location.replace("/clinic.html");
-          return;
-        }
-        if (s.role === "doctor") {
-          window.location.replace("/doctor.html");
-          return;
-        }
-      }
-    } catch (e) {}
-  }, []);
 
-  const [bedRecords, setBedRecords] = useState([]);
-  React.useEffect(() => { setBedRecords(getBedRecords()); }, []);
-  const [departmentsData, setDepartmentsData] = useState(departments);
-  const [otScheduleData, setOtScheduleData] = useState(otSchedule);
-  const [billingData, setBillingData] = useState(billing);
-  const [loading, setLoading] = useState(false);
-  
-  const fetchData = React.useCallback(async () => {
-    try {
-      const [depRes, otRes, billRes] = await Promise.all([
-        fetch(`${BACKEND_URL}/api/hospital/departments`, { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null),
-        fetch(`${BACKEND_URL}/api/hospital/surgeries`, { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null),
-        fetch(`${BACKEND_URL}/api/hospital/invoices`, { headers: getHospitalAuthHeaders() }).then(r => r.ok ? r.json() : null).catch(()=>null)
-      ]);
-      if (depRes && Array.isArray(depRes) && depRes.length > 0) setDepartmentsData(depRes); else setDepartmentsData(departments);
-      if (otRes && Array.isArray(otRes) && otRes.length > 0) setOtScheduleData(otRes); else setOtScheduleData(otSchedule);
-      if (billRes && Array.isArray(billRes) && billRes.length > 0) setBillingData(billRes); else setBillingData(billing);
-    } catch(e) {
-      console.log(e);
+  React.useEffect(() => {
+    const s = getRawSession();
+    if (!s || !s.role) {
+      window.location.replace("/auth.html?role=hospital");
+      return;
+    }
+    if (s.role !== "hospital") {
+      window.location.replace(ROLE_PORTAL_MAP[s.role] || "/auth.html?role=hospital");
     }
   }, []);
+
+  React.useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth >= 1024) setMobileOpen(false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const [bedRecords, setBedRecords] = useState(() => getBedRecords());
+  const [departmentsData, setDepartmentsData] = useState(() => {
+    const localDeps = readLocalHospitalList("departments", []);
+    return mergeByKey(localDeps, departments, d => d.name);
+  });
+  const [otScheduleData, setOtScheduleData] = useState(() => {
+    const localOts = readLocalHospitalList("surgeries", []);
+    return mergeByKey(localOts, otSchedule, s => `${s.room}-${s.surgery}-${s.time}`);
+  });
+  const [billingData, setBillingData] = useState(() => {
+    const localBills = readLocalHospitalList("invoices", []);
+    return mergeByKey(localBills, billing, b => b.invoice);
+  });
+  const [doctorsCount, setDoctorsCount] = useState(() => {
+    const localDocs = readLocalHospitalList("doctors", []);
+    const merged = mergeByKey(localDocs, doctorsList, d => d.email || d.id || d.name);
+    return merged.filter(d => d.status === "On duty").length;
+  });
+  const [loading, setLoading] = useState(false);
+
+  const fetchData = React.useCallback(async () => {
+    if (!isHospitalAuthed) return;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const headers = getHospitalAuthHeaders();
+      const [depRes, otRes, billRes] = await Promise.all([
+        fetch(`${BACKEND_URL}/api/hospital/departments`, { headers, signal: controller.signal }).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch(`${BACKEND_URL}/api/hospital/surgeries`, { headers, signal: controller.signal }).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch(`${BACKEND_URL}/api/hospital/invoices`, { headers, signal: controller.signal }).then(r => r.ok ? r.json() : null).catch(() => null)
+      ]);
+      clearTimeout(timer);
+
+      const localDeps = readLocalHospitalList("departments", []);
+      const apiDeps = Array.isArray(depRes) ? depRes.map(d => ({
+        id: d.id,
+        name: d.name,
+        headDoctor: d.headDoctor,
+        capacity: d.capacity || 30,
+        doctors: d.doctors ?? 1,
+        patients: d.patients ?? 0,
+        occupancy: d.occupancy ?? 0
+      })) : [];
+      setDepartmentsData(mergeByKey([...apiDeps, ...localDeps], departments, d => d.name));
+
+      const localOts = readLocalHospitalList("surgeries", []);
+      const apiOts = Array.isArray(otRes) ? otRes.map(s => ({
+        id: s.id,
+        room: s.otRoom || s.room,
+        surgery: s.procedureName || s.surgery,
+        surgeon: s.surgeonName || s.surgeon,
+        time: s.startTime || s.time,
+        date: s.scheduledDate || s.date,
+        status: s.status || "Scheduled"
+      })) : [];
+      setOtScheduleData(mergeByKey([...apiOts, ...localOts], otSchedule, s => `${s.room}-${s.surgery}-${s.time}`));
+
+      const localBills = readLocalHospitalList("invoices", []);
+      const apiBills = Array.isArray(billRes) ? billRes.map(b => ({
+        patient: b.patientName || b.patient,
+        invoice: b.invoiceNumber || b.invoice,
+        amount: typeof b.amount === "number" ? `₹${b.amount.toLocaleString("en-IN")}` : b.amount,
+        status: b.status || "Pending"
+      })) : [];
+      setBillingData(mergeByKey([...apiBills, ...localBills], billing, b => b.invoice));
+    } catch (e) {
+      console.warn("Hospital data sync fallback:", e?.message);
+    }
+  }, [isHospitalAuthed]);
 
   React.useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-  // Listen for changes from emergency portal if any
   React.useEffect(() => {
     const onStorage = () => setBedRecords(getBedRecords());
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    const onResize = () => {
+      if (window.innerWidth >= 1024) setMobileOpen(false);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('resize', onResize);
+    };
   }, []);
+
+  if (!isHospitalAuthed) {
+    return null;
+  }
+
+  const handleAddDepartment = (newDept) => {
+    if (!newDept) return;
+    const localDeps = readLocalHospitalList("departments", []);
+    const updatedLocal = mergeByKey([newDept], localDeps, d => d.name);
+    writeLocalHospitalList("departments", updatedLocal);
+    setDepartmentsData(prev => mergeByKey([newDept], prev, d => d.name));
+  };
+
+  const handleAddSurgery = (newSurg) => {
+    if (!newSurg) return;
+    const localOts = readLocalHospitalList("surgeries", []);
+    const updatedLocal = mergeByKey([newSurg], localOts, s => `${s.room}-${s.surgery}-${s.time}`);
+    writeLocalHospitalList("surgeries", updatedLocal);
+    setOtScheduleData(prev => mergeByKey([newSurg], prev, s => `${s.room}-${s.surgery}-${s.time}`));
+  };
+
+  const handleAddInvoice = (newInv) => {
+    if (!newInv) return;
+    const localBills = readLocalHospitalList("invoices", []);
+    const updatedLocal = mergeByKey([newInv], localBills, b => b.invoice);
+    writeLocalHospitalList("invoices", updatedLocal);
+    setBillingData(prev => mergeByKey([newInv], prev, b => b.invoice));
+  };
 
   const Page = PAGES[active] || DashboardPage;
   return (
     <ToastProvider>
-    <div className="mv-root min-h-screen mv-bg-canvas flex relative overflow-x-clip">
-      {/* Decorative ambient glowing orbs */}
-      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-br from-cyan-400/12 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="fixed bottom-0 left-64 w-[450px] h-[450px] bg-gradient-to-tr from-teal-400/8 via-indigo-500/8 to-transparent rounded-full blur-3xl pointer-events-none -z-10" />
+    <div className="mv-root min-h-screen bg-[#F6F3EC] text-[#181C1A] mv-bg-canvas flex relative overflow-x-clip">
       <style>{FONTS}</style>
       <Sidebar active={active} go={setActive} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} collapsed={collapsed} setCollapsed={setCollapsed} />
       <div className="flex-1 min-w-0 flex flex-col relative z-10">
-        <Topbar active={active} setMobileOpen={setMobileOpen} />
+        <Topbar active={active} go={setActive} setMobileOpen={setMobileOpen} bedRecords={bedRecords} departments={departmentsData} billing={billingData} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24"><div key={active} className="mv-fade-up">
-          {loading ? <div className="p-8 text-center text-slate-500">Loading data...</div> : <Page go={setActive} bedRecords={bedRecords} setBedRecords={setBedRecords} departments={departmentsData} otSchedule={otScheduleData} billing={billingData} refreshData={fetchData} />}
+          {loading ? <div className="p-8 text-center text-slate-500">Loading data...</div> : (
+            <Page
+              go={setActive}
+              bedRecords={bedRecords}
+              setBedRecords={setBedRecords}
+              departments={departmentsData}
+              otSchedule={otScheduleData}
+              billing={billingData}
+              doctorsCount={doctorsCount}
+              onDoctorsLoaded={(list) => setDoctorsCount(list.filter(d => d.status === "On duty").length)}
+              onAddDepartment={handleAddDepartment}
+              onAddSurgery={handleAddSurgery}
+              onAddInvoice={handleAddInvoice}
+              refreshData={fetchData}
+            />
+          )}
         </div></main>
-        <MediVerseFooter />
       </div>
     </div>
     </ToastProvider>

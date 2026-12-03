@@ -6,6 +6,8 @@ const Appointment = sequelize.define('Appointment', {
   patientName: { type: DataTypes.STRING, allowNull: true },
   patientPhone: { type: DataTypes.STRING, allowNull: true },
   patientEmail: { type: DataTypes.STRING, allowNull: true },
+  patientAge: { type: DataTypes.STRING, allowNull: true },
+  patientGender: { type: DataTypes.STRING, allowNull: true },
   clinicId: { type: DataTypes.STRING, allowNull: true },
   hospitalId: { type: DataTypes.STRING, allowNull: true },
   doctorId: { type: DataTypes.STRING, allowNull: false },
@@ -14,7 +16,7 @@ const Appointment = sequelize.define('Appointment', {
   startTime: { type: DataTypes.STRING, allowNull: false },
   endTime: { type: DataTypes.STRING, allowNull: false },
   type: { type: DataTypes.STRING, defaultValue: 'online' },
-  status: { type: DataTypes.STRING, defaultValue: 'scheduled' }, // 'scheduled', 'checked-in', 'serving', 'completed', 'late', 'missed', 'cancelled'
+  status: { type: DataTypes.STRING, defaultValue: 'scheduled' }, // 'scheduled', 'confirmed', 'checked-in', 'serving', 'completed', 'late', 'missed', 'cancelled'
   paymentStatus: { type: DataTypes.STRING, defaultValue: 'pending' },
   queueNumber: { type: DataTypes.STRING, allowNull: true },
   checkInTime: { type: DataTypes.DATE, allowNull: true },

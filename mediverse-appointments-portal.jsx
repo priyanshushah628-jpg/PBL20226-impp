@@ -105,7 +105,7 @@ function BookPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {doctorsDirectory.map((d) => (
           <Card key={d.name} className="p-5 mv-fade-up">
-            <div className="flex items-center gap-3"><div className="h-11 w-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><Stethoscope size={18} /></div><div><p className="text-sm font-semibold text-slate-700">{d.name}</p><p className="text-xs text-slate-400">{d.specialty} · ★ {d.rating}</p></div></div>
+            <div className="flex items-center gap-3"><div className="h-11 w-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><Stethoscope size={18} /></div><div><p className="text-sm font-semibold text-slate-700">{d.name}</p><p className="text-xs text-slate-400">{d.specialty} · Rating {d.rating}</p></div></div>
             <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100"><span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={12} /> Next: {d.nextSlot}</span><PrimaryButton className="!px-3 !py-1.5 text-xs">Book</PrimaryButton></div>
           </Card>
         ))}
@@ -119,7 +119,7 @@ function SchedulePage() {
     <div className="space-y-6">
       <PageHeader title="Doctor Schedule" subtitle="Availability across your medical team" />
       <SectionCard title="Doctors" icon={Stethoscope}>
-        <Table columns={["Doctor", "Specialty", "Next slot", "Rating"]} rows={doctorsDirectory} renderRow={(r, i) => (<tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"><td className="py-3 px-3 font-medium text-slate-700">{r.name}</td><td className="py-3 px-3 text-slate-500">{r.specialty}</td><td className="py-3 px-3 text-slate-500">{r.nextSlot}</td><td className="py-3 px-3 text-slate-500">★ {r.rating}</td></tr>)} />
+        <Table columns={["Doctor", "Specialty", "Next slot", "Rating"]} rows={doctorsDirectory} renderRow={(r, i) => (<tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"><td className="py-3 px-3 font-medium text-slate-700">{r.name}</td><td className="py-3 px-3 text-slate-500">{r.specialty}</td><td className="py-3 px-3 text-slate-500">{r.nextSlot}</td><td className="py-3 px-3 text-slate-500">{r.rating} / 5</td></tr>)} />
       </SectionCard>
     </div>
   );
