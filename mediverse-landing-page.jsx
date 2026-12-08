@@ -429,10 +429,10 @@ export default function MediVerseLandingPage() {
         </div>
       </section>
 
-      {/* Specialized Portals Showcase (#F7F4EC Connected 70% / 30% Interactive Circle & Panel) */}
+      {/* Specialized Portals Showcase (#F7F4EC Connected 70% / 30% Full-Width Interactive Circle & Panel) */}
       <section id="services" className="py-16 bg-[#F7F4EC] relative">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-5 border-b border-[#E5DFD3]">
+        <div className="w-full px-3 sm:px-6 lg:px-10">
+          <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-5 border-b border-[#E5DFD3]">
             <div className="max-w-xl space-y-2">
               <p className="mv-mono text-[10px] uppercase tracking-[0.2em] text-[#C88D58]">
                 Role-Dedicated Workspaces
@@ -446,7 +446,9 @@ export default function MediVerseLandingPage() {
             </p>
           </div>
 
-          <EcosystemPortalsShowcase portals={portals} />
+          <div className="w-full">
+            <EcosystemPortalsShowcase portals={portals} />
+          </div>
         </div>
       </section>
 

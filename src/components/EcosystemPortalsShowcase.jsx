@@ -22,6 +22,7 @@ const ROLE_DETAILS = {
     ],
     previewHeader: "Patient Care Workspace",
     previewSub: "Priyanshu Shah · Verified Longitudinal Record",
+    previewImage: "/previews/patient.png",
     previewStats: [
       { label: "Health Card", value: "Active · O+" },
       { label: "Next OPD", value: "Today, 4:30 PM" },
@@ -45,6 +46,7 @@ const ROLE_DETAILS = {
     ],
     previewHeader: "Doctor Clinical Workspace",
     previewSub: "Dr. Rohan Mehta · Surana Hospital · Cardiology",
+    previewImage: "/previews/doctor.png",
     previewStats: [
       { label: "Today OPD", value: "14 Patients" },
       { label: "Rx Engine", value: "NIH RxTerms" },
@@ -68,6 +70,7 @@ const ROLE_DETAILS = {
     ],
     previewHeader: "Hospital Command Center",
     previewSub: "Surana Hospital · Live Telemetry Feed",
+    previewImage: "/previews/hospital.png",
     previewStats: [
       { label: "ICU Beds", value: "1 / 3 Free" },
       { label: "Emergency", value: "1 / 2 Open" },
@@ -91,6 +94,7 @@ const ROLE_DETAILS = {
     ],
     previewHeader: "Clinic & Practice Hub",
     previewSub: "Bhavya Clinic · Outpatient Queue Engine",
+    previewImage: "/previews/clinic.png",
     previewStats: [
       { label: "Now Serving", value: "Token #04" },
       { label: "Avg Consult", value: "15 Mins" },
@@ -114,6 +118,7 @@ const ROLE_DETAILS = {
     ],
     previewHeader: "Medical Center & Pharmacy",
     previewSub: "Somaiya Medical Center · Licensed Dispensary",
+    previewImage: "/previews/medical.png",
     previewStats: [
       { label: "Pending Rx", value: "4 Orders" },
       { label: "GST Ledger", value: "Compliant" },
@@ -142,6 +147,8 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
   const dotAngleRef = useRef(0);
   const lastTickRef = useRef(0);
   const pausedRef = useRef(false);
+  const velFactorRef = useRef(1);
+  const leaveTimerRef = useRef(null);
   const pointerTypeRef = useRef("mouse");
 
   const [hoveredId, setHoveredId] = useState(null);
@@ -149,7 +156,7 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
   const [previewMode, setPreviewMode] = useState(false);
   const [orbitAngle, setOrbitAngle] = useState(0);
   const [dotAngle, setDotAngle] = useState(0);
-  const [stageBox, setStageBox] = useState({ width: 680, height: 520 });
+  const [stageBox, setStageBox] = useState({ width: 880, height: 520 });
   const [isVisible, setIsVisible] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -161,6 +168,12 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
   useEffect(() => {
     pausedRef.current = isExpanded;
   }, [isExpanded]);
+
+  useEffect(() => {
+    return () => {
+      if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.matchMedia) {
@@ -200,7 +213,7 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
     return () => io.disconnect();
   }, []);
 
-  // Smooth front-facing vertical 3D orbit animation loop
+  // Silky velocity-damped front-facing vertical 3D orbit animation loop
   useEffect(() => {
     if (!isVisible || reducedMotion) return;
     let rafId = null;
@@ -210,9 +223,12 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
       const dt = Math.min((now - lastTickRef.current) / 1000, 0.08);
       lastTickRef.current = now;
 
-      if (!pausedRef.current) {
-        angleRef.current = (angleRef.current + dt * 0.19) % (Math.PI * 2);
-        dotAngleRef.current = (dotAngleRef.current + dt * 0.27) % (Math.PI * 2);
+      const targetVel = pausedRef.current ? 0 : 1;
+      velFactorRef.current += (targetVel - velFactorRef.current) * Math.min(1, dt * 6.5);
+
+      if (velFactorRef.current > 0.002) {
+        angleRef.current = (angleRef.current + dt * 0.19 * velFactorRef.current) % (Math.PI * 2);
+        dotAngleRef.current = (dotAngleRef.current + dt * 0.27 * velFactorRef.current) % (Math.PI * 2);
         setOrbitAngle(angleRef.current);
         setDotAngle(dotAngleRef.current);
       }
@@ -225,14 +241,22 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
     };
   }, [isVisible, reducedMotion]);
 
-  // Responsive ellipse geometry so the 5 upright cards never clip or overlap center
+  // Responsive ellipse geometry across full 70% viewport width without center clutter
   const isCompact = stageBox.width < 520;
-  const rx = Math.max(105, Math.min(225, stageBox.width * 0.31));
-  const ry = Math.max(115, Math.min(165, stageBox.height * 0.31));
+  const rx = Math.max(98, Math.min(285, stageBox.width * 0.295));
+  const ry = Math.max(115, Math.min(165, stageBox.height * 0.315));
   const ringCx = stageBox.width / 2;
   const ringCy = stageBox.height / 2;
 
+  const clearLeaveGrace = () => {
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+  };
+
   const activatePortalHover = (id) => {
+    clearLeaveGrace();
     if (touchPinnedId && touchPinnedId !== id) {
       setTouchPinnedId(null);
     }
@@ -243,9 +267,12 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
   };
 
   const handleContainerMouseLeave = () => {
-    setTouchPinnedId(null);
-    setHoveredId(null);
-    setPreviewMode(false);
+    clearLeaveGrace();
+    leaveTimerRef.current = setTimeout(() => {
+      setTouchPinnedId(null);
+      setHoveredId(null);
+      setPreviewMode(false);
+    }, 65);
   };
 
   const handleListItemClick = (id) => {
@@ -282,8 +309,10 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
         pointerTypeRef.current = e.pointerType || "mouse";
       }}
       onPointerEnter={(e) => {
+        clearLeaveGrace();
         pointerTypeRef.current = e.pointerType || "mouse";
       }}
+      onMouseEnter={clearLeaveGrace}
       onMouseLeave={handleContainerMouseLeave}
       className="bg-[#F7F4EC] border border-[#E5DFD3] rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-[7fr_3fr] md:h-[520px]"
     >
@@ -296,12 +325,13 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
         <div
           aria-hidden={isExpanded}
           style={{
+            willChange: "transform, opacity",
             transition:
-              "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+              "opacity 560ms cubic-bezier(0.16, 1, 0.3, 1), transform 580ms cubic-bezier(0.16, 1, 0.3, 1)",
           }}
           className={`absolute inset-0 ${
             isExpanded
-              ? "opacity-0 scale-[0.94] pointer-events-none"
+              ? "opacity-0 scale-[0.91] pointer-events-none"
               : "opacity-100 scale-100"
           }`}
         >
@@ -394,17 +424,18 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
           </div>
         </div>
 
-        {/* LAYER B: Expanded Role Card OR Interactive Portal UI Preview */}
+        {/* LAYER B: Expanded Role Card OR Interactive Login Demo Portal Pic */}
         <div
           aria-hidden={!isExpanded}
           style={{
+            willChange: "transform, opacity",
             transition:
-              "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+              "opacity 560ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1)",
           }}
           className={`${
             isExpanded
-              ? "relative md:absolute md:inset-0 opacity-100 scale-100 pointer-events-auto"
-              : "absolute inset-0 opacity-0 scale-[0.96] pointer-events-none"
+              ? "relative md:absolute md:inset-0 opacity-100 scale-100 translate-y-0 pointer-events-auto"
+              : "absolute inset-0 opacity-0 scale-[0.93] translate-y-3 pointer-events-none"
           } p-4 sm:p-6 flex items-stretch justify-center`}
         >
           {activePortal && activeDetail && (
@@ -494,20 +525,21 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
                 </div>
               </div>
 
-              {/* Portal Visual Preview State (previewMode === true) */}
+              {/* Portal Demo Screenshot Preview State (previewMode === true) */}
               <div
                 style={{
+                  willChange: "transform, opacity",
                   transition:
-                    "opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), transform 360ms cubic-bezier(0.22, 1, 0.36, 1)",
+                    "opacity 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
                 }}
                 className={`flex flex-col justify-between h-full ${
                   previewMode
                     ? "opacity-100 scale-100 relative"
-                    : "opacity-0 scale-[1.02] pointer-events-none absolute inset-0 p-5 sm:p-7"
+                    : "opacity-0 scale-[1.03] pointer-events-none absolute inset-0 p-5 sm:p-7"
                 }`}
               >
-                {/* Mock Portal Window Chrome */}
-                <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#E5DFD3]">
+                {/* Compact Portal Preview Frame Header */}
+                <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E5DFD3]">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="h-8 w-8 rounded-lg bg-[#141513] text-[#FCFBF8] flex items-center justify-center shrink-0">
                       <activePortal.icon className="h-4 w-4 text-[#C88D58]" strokeWidth={1.45} />
@@ -534,47 +566,18 @@ export default function EcosystemPortalsShowcase({ portals = [] }) {
                   </button>
                 </div>
 
-                {/* Portal Visual Telemetry Tiles */}
-                <div className="my-auto py-3 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {activeDetail.previewStats.map((st, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl bg-[#F7F4EC] border border-[#E5DFD3] p-3"
-                      >
-                        <p className="mv-mono text-[9px] uppercase tracking-[0.14em] text-[#575B56]">
-                          {st.label}
-                        </p>
-                        <p className="mv-serif text-base sm:text-lg font-semibold text-[#181C1A] mt-0.5 truncate">
-                          {st.value}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="rounded-xl border border-[#E5DFD3] bg-[#F7F4EC] divide-y divide-[#E5DFD3] overflow-hidden">
-                    {activeDetail.previewRows.map((row, rIdx) => (
-                      <div
-                        key={rIdx}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-[#FCFBF8]"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-[#181C1A] truncate">
-                            {row.title}
-                          </p>
-                          <p className="text-[11px] text-[#575B56] truncate">{row.meta}</p>
-                        </div>
-                        <span className="mv-mono text-[9px] uppercase tracking-[0.12em] px-2.5 py-1 rounded-full bg-[#2E5A4F]/10 text-[#2E5A4F] border border-[#2E5A4F]/20 shrink-0 font-semibold">
-                          {row.tag}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                {/* Live Logged-In Demo Portal Screenshot Showcase */}
+                <div className="my-2.5 flex-1 min-h-[210px] md:min-h-0 rounded-xl border border-[#E5DFD3] bg-[#F7F4EC] overflow-hidden shadow-inner flex items-center justify-center">
+                  <img
+                    src={activeDetail.previewImage}
+                    alt={`${activePortal.title} live dashboard preview`}
+                    className="w-full h-full object-cover object-top"
+                  />
                 </div>
 
-                <div className="pt-3.5 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-3 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-[#575B56] font-medium">
-                    Click card to switch back to Role Card
+                    Click preview to switch back to Role Card
                   </span>
                   <a
                     href={activePortal.link}
