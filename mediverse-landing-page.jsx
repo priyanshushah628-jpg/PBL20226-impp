@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import MediVerseFooter from "./mediverse-footer.jsx";
+import EcosystemPortalsShowcase from "./src/components/EcosystemPortalsShowcase.jsx";
 import {
   Activity,
   Users,
@@ -428,16 +429,16 @@ export default function MediVerseLandingPage() {
         </div>
       </section>
 
-      {/* Specialized Portals Showcase (#F6F3EC Limestone Canvas) */}
-      <section id="services" className="py-16 relative">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 pb-6 border-b border-[#DFD9CE]">
+      {/* Specialized Portals Showcase (#F7F4EC Connected 70% / 30% Interactive Circle & Panel) */}
+      <section id="services" className="py-16 bg-[#F7F4EC] relative">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-5 border-b border-[#E5DFD3]">
             <div className="max-w-xl space-y-2">
-              <p className="mv-mono text-[10px] uppercase tracking-[0.2em] text-[#9A6B42]">
+              <p className="mv-mono text-[10px] uppercase tracking-[0.2em] text-[#C88D58]">
                 Role-Dedicated Workspaces
               </p>
               <h2 className="mv-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#181C1A] tracking-tight leading-[1.12]">
-                The Ecosystem, <em className="italic text-[#2F5D50]">Tailored to Every Role</em>
+                The Ecosystem, <em className="italic text-[#2E5A4F]">Tailored to Every Role</em>
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-[#575B56] max-w-xs leading-relaxed">
@@ -445,37 +446,7 @@ export default function MediVerseLandingPage() {
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {portals.map((p) => {
-              const Icon = p.icon;
-              return (
-                <div
-                  key={p.id}
-                  className="bg-[#FCFBF8] rounded-xl p-5 border border-[#DFD9CE] hover:border-[#9A6B42]/55 transition-all duration-300 flex flex-col justify-between group"
-                >
-                  <div className="space-y-3">
-                    <div className="h-9 w-9 rounded-lg bg-[#EDE8DF] border border-[#DFD9CE] text-[#181C1A] flex items-center justify-center transition-colors group-hover:bg-[#E3ECE8] group-hover:text-[#2F5D50]">
-                      <Icon className="h-4 w-4" strokeWidth={1.35} />
-                    </div>
-
-                    <h3 className="mv-serif text-lg sm:text-xl font-semibold text-[#181C1A] group-hover:text-[#2F5D50] transition-colors leading-snug">
-                      {p.title}
-                    </h3>
-                  </div>
-
-                  <div className="pt-4">
-                    <a
-                      href={p.link}
-                      className="w-full py-2.5 px-4 rounded-full text-center font-medium text-xs tracking-wide transition-all flex items-center justify-center gap-2 bg-[#181C1A] hover:bg-[#2F5D50] text-[#FCFBF8] cursor-pointer"
-                    >
-                      <span>{p.cta}</span>
-                      <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" strokeWidth={1.5} />
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <EcosystemPortalsShowcase portals={portals} />
         </div>
       </section>
 
