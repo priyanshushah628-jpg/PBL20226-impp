@@ -180,11 +180,11 @@ export default function MediVerseFooter() {
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
-      if (serverRes.ok) {
+      const resBody = await serverRes.json().catch(() => ({}));
+      if (serverRes.ok && resBody.delivered !== false) {
         sent = true;
       } else {
-        const errBody = await serverRes.json().catch(() => ({}));
-        serverErrorMsg = errBody.error || errBody.message || "";
+        serverErrorMsg = resBody.error || resBody.message || "";
       }
     } catch (err) {
       clearTimeout(timeoutId);
@@ -367,7 +367,7 @@ export default function MediVerseFooter() {
           <div className="mb-4">
             <h4 className="mv-mono text-[#FCFBF8] font-medium text-[11px] tracking-[0.18em] uppercase flex items-center gap-2">
               <Mail size={14} strokeWidth={1.5} className="text-[#C89B6E]" />
-              Need Medical Support?
+              Need Support
             </h4>
           </div>
 

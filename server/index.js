@@ -149,20 +149,21 @@ app.post('/api/contact', async (req, res) => {
 
     const emailSent = await sendEmail({
       to: 'priyanshu.shah@somaiya.edu',
-      subject: `[Contact Form] ${subject}`,
+      replyTo: email,
+      subject: `[MediVerse Support] ${subject}`,
       text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`
     });
 
     if (!emailSent) {
-      console.warn('⚠️  Contact inquiry logged locally (SMTP credentials inactive):', {
+      console.warn('⚠️  Contact inquiry failed SMTP dispatch:', {
         name,
         email,
         subject
       });
-      return res.json({
-        success: true,
+      return res.status(502).json({
+        success: false,
         delivered: false,
-        message: 'Message received and logged.'
+        error: 'SMTP email delivery failed.'
       });
     }
 
